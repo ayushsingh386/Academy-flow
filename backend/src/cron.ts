@@ -1,0 +1,423 @@
+import cron from 'node-cron';
+import { supabase } from './config/supabase';
+import { triggerDemoWhatsApp, triggerCoachDemoReminder, triggerAutoFollowUp, sendAdminNotification, triggerDailyDigest } from './utils/whatsapp';
+
+/**
+ * Cron 1: Overdue Lead Follow-up Check (Hourly)
+ * Finds leads where next_follow_up_at is past and marks them missed + creates alerts
+ */
+export const initOverdueCheckCron = () => {
+  console.log('[cron]: Overdue lead check scheduled (hourly)');
+
+  cron.schedule('0 * * * *', async () => {
+    try {
+      console.log('[cron]: Running hourly overdue lead check...');
+      const now = new Date().toISOString();
+
+      const { data: leads, error } = await supabase
+        .from('leads')
+        .select('id, student_name, academy_id, next_follow_up_at')
+        .lt('next_follow_up_at', now)
+        .neq('follow_up_status', 'missed')
+        .neq('stage', 'LOST')
+        .neq('stage', 'CONVERTED');
+
+      if (error) throw error;
+
+      if (leads && leads.length > 0) {
+        console.warn(`[cron ALERT]: Found ${leads.length} overdue follow-ups.`);
+        
+        const leadIds = leads.map(l => l.id);
+        
+        await supabase
+          .from('leads')
+          .update({ follow_up_status: 'missed' })
+          .in('id', leadIds);
+
+        const alertEntries = leads.map(lead => ({
+          academy_id: lead.academy_id,
+          type: 'MISSED_FOLLOWUP',
+          severity: 'HIGH',
+          content: `Missed follow-up for ${lead.student_name}. Was due at ${new Date(lead.next_follow_up_at!).toLocaleString()}.`,
+          linked_id: lead.id
+        }));
+
+        await supabase.from('alerts').insert(alertEntries);
+        console.log(`[cron]: Logged ${alertEntries.length} missed follow-up alerts.`);
+      }
+    } catch (err: any) {
+      console.error('[cron ERROR]: Overdue check failed:', err.message);
+    }
+  });
+};
+
+/**
+ * Cron 2: Lead Responsiveness Decay (Every 4 hours)
+ * 24h without contact → inactive
+ * 48h without contact → cold
+ */
+export const initLeadResponsivenessCron = () => {
+  console.log('[cron]: Lead responsiveness check scheduled (every 4 hours)');
+
+  cron.schedule('0 */4 * * *', async () => {
+    try {
+      console.log('[cron]: Running lead responsiveness check...');
+
+      const now = new Date();
+      const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+      const fortyEightHoursAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
+
+      // Mark as 'cold' (48h+)
+      await supabase
+        .from('leads')
+        .update({ lead_status: 'cold' })
+        .neq('lead_status', 'cold')
+        .neq('stage', 'LOST')
+        .neq('stage', 'CONVERTED')
+        .or(`last_contacted_at.lt.${fortyEightHoursAgo},and(last_contacted_at.is.null,created_at.lt.${fortyEightHoursAgo})`);
+
+      // Mark as 'inactive' (24h-48h)
+      await supabase
+        .from('leads')
+        .update({ lead_status: 'inactive' })
+        .eq('lead_status', 'active')
+        .neq('stage', 'LOST')
+        .neq('stage', 'CONVERTED')
+        .or(`last_contacted_at.lt.${twentyFourHoursAgo},and(last_contacted_at.is.null,created_at.lt.${twentyFourHoursAgo})`);
+
+      console.log('[cron]: Lead responsiveness check completed.');
+    } catch (err: any) {
+      console.error('[cron ERROR]: Responsiveness check failed:', err.message);
+    }
+  });
+};
+
+/**
+ * Cron 3: Demo Reminders (Every 5 minutes)
+ * Sends WhatsApp to BOTH lead AND coach before demo
+ * - 1 hour before: first reminder
+ * - 15 minutes before: final reminder
+ */
+export const initDemoReminderCron = () => {
+  console.log('[cron]: Demo WhatsApp reminders scheduled (every 5 mins)');
+
+  cron.schedule('*/5 * * * *', async () => {
+    try {
+      // Window: 55min-65min from now (catches ~1 hour before)
+      const oneHourStart = new Date(Date.now() + 55 * 60 * 1000).toISOString();
+      const oneHourEnd = new Date(Date.now() + 65 * 60 * 1000).toISOString();
+
+      // 1-hour reminders (haven't sent reminder yet)
+      const { data: hourDemos } = await supabase
+        .from('demos')
+        .select('id, status, reminder_sent')
+        .eq('status', 'SCHEDULED')
+        .eq('reminder_sent', false)
+        .gte('demo_time', oneHourStart)
+        .lte('demo_time', oneHourEnd);
+
+      if (hourDemos && hourDemos.length > 0) {
+        console.log(`[cron]: Sending 1-hour reminders for ${hourDemos.length} demos...`);
+        for (const demo of hourDemos) {
+          // Send to lead
+          await triggerDemoWhatsApp(demo.id, 'DEMO_REMINDER');
+          // Send to coach
+          await triggerCoachDemoReminder(demo.id);
+          // Mark reminder sent
+          await supabase.from('demos').update({ reminder_sent: true }).eq('id', demo.id);
+        }
+      }
+
+      // Window: 10min-20min from now (~15 minutes before)
+      const fifteenMinStart = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      const fifteenMinEnd = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+
+      // Final reminders (already sent 1-hour reminder)
+      const { data: finalDemos } = await supabase
+        .from('demos')
+        .select('id, status, reminder_sent')
+        .eq('status', 'SCHEDULED')
+        .eq('reminder_sent', true) // Already got 1-hour reminder
+        .gte('demo_time', fifteenMinStart)
+        .lte('demo_time', fifteenMinEnd);
+
+      if (finalDemos && finalDemos.length > 0) {
+        console.log(`[cron]: Sending final reminders for ${finalDemos.length} demos...`);
+        for (const demo of finalDemos) {
+          await triggerDemoWhatsApp(demo.id, 'DEMO_REMINDER');
+          await triggerCoachDemoReminder(demo.id);
+        }
+      }
+    } catch (err: any) {
+      console.error('[cron ERROR]: Demo reminder failed:', err.message);
+    }
+  });
+};
+
+/**
+ * Cron 4: NEW — 24hr Auto Follow-Up for Uncontacted Leads (Every 2 hours)
+ * If a lead is >24hrs old and never contacted → send them a WhatsApp + alert admin
+ */
+export const initNewLeadFollowUpCron = () => {
+  console.log('[cron]: New lead 24hr follow-up scheduled (every 2 hours)');
+
+  cron.schedule('0 */2 * * *', async () => {
+    try {
+      console.log('[cron]: Checking for uncontacted leads >24hrs...');
+
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+      const { data: leads, error } = await supabase
+        .from('leads')
+        .select('id, student_name, parent_name, phone, academy_id')
+        .eq('stage', 'NEW') // Still in NEW = never progressed
+        .is('last_contacted_at', null) // Never contacted
+        .lt('created_at', twentyFourHoursAgo) // Created >24 hrs ago
+        .eq('lead_status', 'active'); // Not already marked
+
+      if (error) throw error;
+
+      if (leads && leads.length > 0) {
+        console.log(`[cron]: Found ${leads.length} uncontacted leads >24hrs. Sending auto follow-ups...`);
+
+        for (const lead of leads) {
+          await triggerAutoFollowUp(lead.id);
+
+          // Mark as inactive to prevent re-sending
+          await supabase
+            .from('leads')
+            .update({ lead_status: 'inactive' })
+            .eq('id', lead.id);
+
+          // Create task for admin
+          await supabase.from('tasks').insert([{
+            academy_id: lead.academy_id,
+            title: `Urgent: Contact ${lead.student_name}`,
+            description: `Lead ${lead.student_name} (Parent: ${lead.parent_name}) has not been contacted for 24+ hours. Auto follow-up WhatsApp sent. Please assign a coach and call.`,
+            due_date: new Date().toISOString(),
+            lead_id: lead.id
+          }]);
+        }
+      }
+    } catch (err: any) {
+      console.error('[cron ERROR]: New lead follow-up failed:', err.message);
+    }
+  });
+};
+
+/**
+ * Cron 5: NEW — Daily Admin Digest (9 AM every day)
+ * Sends WhatsApp to admin with summary of pending work
+ */
+export const initDailyDigestCron = () => {
+  console.log('[cron]: Daily digest scheduled (9 AM)');
+
+  // Run at 9:00 AM IST every day
+  cron.schedule('30 3 * * *', async () => {  // 3:30 UTC = 9:00 IST
+    try {
+      console.log('[cron]: Sending daily admin digest...');
+
+      // Get all academies and send digest for each
+      const { data: academies } = await supabase
+        .from('academies')
+        .select('id');
+
+      if (academies) {
+        for (const academy of academies) {
+          await triggerDailyDigest(academy.id);
+        }
+      }
+
+      console.log('[cron]: Daily digest sent.');
+    } catch (err: any) {
+      console.error('[cron ERROR]: Daily digest failed:', err.message);
+    }
+  });
+};
+
+/**
+ * Cron 6: NEW — Scheduled Callback Reminders (Every 30 min)
+ * Sends admin a WhatsApp reminder for scheduled callbacks that are due
+ */
+export const initCallbackReminderCron = () => {
+  console.log('[cron]: Callback reminders scheduled (every 30 min)');
+
+  cron.schedule('*/30 * * * *', async () => {
+    try {
+      const now = new Date();
+      const thirtyMinLater = new Date(now.getTime() + 30 * 60 * 1000);
+
+      // Find leads with follow-up due in the next 30 minutes
+      const { data: dueCallbacks } = await supabase
+        .from('leads')
+        .select('id, student_name, parent_name, phone, academy_id, next_follow_up_at, follow_up_note')
+        .neq('stage', 'LOST')
+        .neq('stage', 'CONVERTED')
+        .eq('follow_up_status', 'on_time')
+        .gte('next_follow_up_at', now.toISOString())
+        .lte('next_follow_up_at', thirtyMinLater.toISOString());
+
+      if (dueCallbacks && dueCallbacks.length > 0) {
+        console.log(`[cron]: ${dueCallbacks.length} callbacks due in next 30 min`);
+
+        for (const lead of dueCallbacks) {
+          const time = new Date(lead.next_follow_up_at!).toLocaleString('en-IN', {
+            hour: '2-digit', minute: '2-digit', hour12: true
+          });
+
+          await sendAdminNotification(
+            `⏰ *Scheduled Callback Reminder*\n\n` +
+            `Call *${lead.parent_name}* (for ${lead.student_name}) NOW!\n` +
+            `📞 Phone: ${lead.phone}\n` +
+            `🕐 Scheduled: ${time}\n` +
+            (lead.follow_up_note ? `📝 Note: ${lead.follow_up_note}\n` : '') +
+            `\nPlease contact them and update the CRM.`
+          );
+        }
+      }
+    } catch (err: any) {
+      console.error('[cron ERROR]: Callback reminder failed:', err.message);
+    }
+  });
+};
+/**
+ * Cron 7: Fee Due Alerts (Daily 8 AM IST = 2:30 UTC)
+ * Finds payments due in the next 3 days and alerts admin
+ */
+export const initFeeAlertCron = () => {
+  console.log('[cron]: Fee due alert scheduled (8 AM daily)');
+
+  cron.schedule('30 2 * * *', async () => {
+    try {
+      console.log('[cron]: Checking for upcoming fee due dates...');
+      const now = new Date();
+      const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const today = now.toISOString().split('T')[0];
+
+      const { data: payments, error } = await supabase
+        .from('payments')
+        .select('id, student_id, amount, due_date, academy_id, students(name, parent_name)')
+        .eq('status', 'PENDING')
+        .gte('due_date', today)
+        .lte('due_date', threeDaysLater);
+
+      if (error) throw error;
+
+      if (payments && payments.length > 0) {
+        console.log(`[cron]: ${payments.length} fee(s) due in next 3 days`);
+
+        // Group by academy
+        const byAcademy: Record<string, typeof payments> = {};
+        payments.forEach((p: any) => {
+          if (!byAcademy[p.academy_id]) byAcademy[p.academy_id] = [];
+          byAcademy[p.academy_id].push(p);
+        });
+
+        for (const [academyId, feeList] of Object.entries(byAcademy)) {
+          const alertEntries = feeList.map((p: any) => ({
+            academy_id: academyId,
+            type: 'FEE_DUE',
+            severity: 'MEDIUM',
+            content: `Fee of ₹${Number(p.amount).toLocaleString()} due from ${(p.students as any)?.name || 'student'} on ${new Date(p.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.`,
+            linked_id: p.id
+          }));
+          await supabase.from('alerts').insert(alertEntries);
+        }
+        console.log(`[cron]: Fee due alerts created for ${payments.length} payment(s).`);
+      }
+    } catch (err: any) {
+      console.error('[cron ERROR]: Fee alert failed:', err.message);
+    }
+  });
+};
+
+/**
+ * Cron 8: Homework Pending Alerts (Mon, Wed, Fri at 7 AM IST = 1:30 UTC)
+ * Flags assignments where due_date has passed and no submission recorded
+ */
+export const initHomeworkAlertCron = () => {
+  console.log('[cron]: Homework pending alert scheduled (Mon/Wed/Fri 7 AM)');
+
+  cron.schedule('30 1 * * 1,3,5', async () => {
+    try {
+      console.log('[cron]: Checking overdue homework assignments...');
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+      const { data: overdueAssignments, error } = await supabase
+        .from('assignments')
+        .select('id, title, due_date, batch_id, academy_id, batches(name)')
+        .eq('status', 'ACTIVE')
+        .lte('due_date', yesterday)
+        .is('completed_at', null);
+
+      if (error) throw error;
+
+      if (overdueAssignments && overdueAssignments.length > 0) {
+        console.log(`[cron]: ${overdueAssignments.length} overdue assignment(s) found`);
+
+        const alertEntries = overdueAssignments.map((a: any) => ({
+          academy_id: a.academy_id,
+          type: 'HOMEWORK_OVERDUE',
+          severity: 'LOW',
+          content: `Assignment "${a.title}" for ${(a.batches as any)?.name || 'a batch'} was due on ${new Date(a.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} and has not been marked complete.`,
+          linked_id: a.id
+        }));
+
+        // Upsert to avoid duplicate alerts for same assignment
+        await supabase.from('alerts').upsert(alertEntries, {
+          onConflict: 'academy_id, type, linked_id',
+          ignoreDuplicates: true
+        });
+        console.log(`[cron]: Homework overdue alerts created.`);
+      }
+    } catch (err: any) {
+      console.error('[cron ERROR]: Homework alert failed:', err.message);
+    }
+  });
+};
+
+/**
+ * Cron 9: Extra Session Reminder (Every 30 minutes)
+ * Sends admin notification for extra sessions starting in the next hour
+ */
+export const initExtraSessionReminderCron = () => {
+  console.log('[cron]: Extra session reminders scheduled (every 30 min)');
+
+  cron.schedule('*/30 * * * *', async () => {
+    try {
+      const oneHourStart = new Date(Date.now() + 50 * 60 * 1000).toISOString();
+      const oneHourEnd   = new Date(Date.now() + 70 * 60 * 1000).toISOString();
+
+      const { data: sessions } = await supabase
+        .from('extra_sessions')
+        .select('id, scheduled_at, duration_minutes, reason, academy_id, students(name), coaches(name)')
+        .eq('status', 'SCHEDULED')
+        .eq('reminder_sent', false)
+        .gte('scheduled_at', oneHourStart)
+        .lte('scheduled_at', oneHourEnd);
+
+      if (sessions && sessions.length > 0) {
+        console.log(`[cron]: ${sessions.length} extra session(s) starting in ~1 hour`);
+
+        for (const s of sessions as any[]) {
+          const time = new Date(s.scheduled_at).toLocaleString('en-IN', {
+            hour: '2-digit', minute: '2-digit', hour12: true, day: 'numeric', month: 'short'
+          });
+          await sendAdminNotification(
+            `📚 *Extra Session Reminder*\n\n` +
+            `Student: *${s.students?.name || 'Unknown'}*\n` +
+            `Coach: ${s.coaches?.name || 'TBD'}\n` +
+            `Reason: ${s.reason?.replace('_', ' ')}\n` +
+            `🕐 Scheduled: ${time} (${s.duration_minutes} min)\n\n` +
+            `Please ensure coach and student are informed.`
+          );
+
+          // Mark reminder sent to avoid duplicate
+          await supabase.from('extra_sessions').update({ reminder_sent: true }).eq('id', s.id);
+        }
+      }
+    } catch (err: any) {
+      console.error('[cron ERROR]: Extra session reminder failed:', err.message);
+    }
+  });
+};

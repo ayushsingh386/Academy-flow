@@ -1,0 +1,310 @@
+import { Router } from 'express';
+import { AuthRequest, requireAuth, requireRole } from '../middleware/auth';
+import { sendSuccess, sendError } from '../utils/response';
+
+const router = Router();
+
+// GET all batches
+router.get('/', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const { academyId } = req;
+    
+    // Get batches and their coach names
+    const { data: batches, error } = await req.supabase!
+      .from('batches')
+      .select('*, coaches(name, email)')
+      .eq('academy_id', academyId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    // Get student counts for all batches in this academy
+    const { data: studentCounts, error: countErr } = await req.supabase!
+      .from('students')
+      .select('batch_id')
+      .eq('academy_id', academyId)
+      .not('batch_id', 'is', null);
+
+    if (countErr) throw countErr;
+
+    // Map counts to batches
+    const countsMap = (studentCounts || []).reduce((acc: any, s: any) => {
+      acc[s.batch_id] = (acc[s.batch_id] || 0) + 1;
+      return acc;
+    }, {});
+
+    const enrichedBatches = (batches || []).map(b => ({
+      ...b,
+      student_count: countsMap[b.id] || 0
+    }));
+
+    sendSuccess(res, enrichedBatches, 'Batches retrieved successfully');
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+// GET one batch
+router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    const { data, error } = await req.supabase!
+      .from('batches')
+      .select('*, coaches(name)')
+      .match({ id, academy_id: academyId })
+      .single();
+
+    if (error) throw error;
+    if (!data) return sendError(res, 'Batch not found', 404);
+    sendSuccess(res, data, 'Batch retrieved successfully');
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+// GET members of a batch (students enrolled + session info)
+router.get('/:id/members', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+
+    const { data, error } = await req.supabase!
+      .from('students')
+      .select('id, name, age, level, rating, total_sessions, sessions_used, phone, parent_name')
+      .match({ batch_id: id, academy_id: academyId })
+      .order('name');
+
+    if (error) throw error;
+
+    // Enrich with session status
+    const enriched = (data || []).map((s: any) => ({
+      ...s,
+      sessions_remaining: s.total_sessions > 0 ? Math.max(0, s.total_sessions - s.sessions_used) : null,
+      session_status: s.total_sessions === 0 ? 'NO_PACKAGE' 
+        : s.sessions_used >= s.total_sessions ? 'EXHAUSTED' 
+        : (s.total_sessions - s.sessions_used) <= 2 ? 'LOW' 
+        : 'ACTIVE'
+    }));
+
+    sendSuccess(res, enriched, 'Batch members retrieved successfully');
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+// CREATE batch
+router.post('/', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+  try {
+    const { name, level, time_slot, capacity, coach_id, days } = req.body;
+    const { academyId } = req;
+
+    if (!name) return sendError(res, 'Batch name is required', 400);
+
+    // Trial Limit Check
+    if (req.academy?.subscription_status === 'trial') {
+      const { count, error: countErr } = await req.supabase!
+        .from('batches')
+        .select('*', { count: 'exact', head: true })
+        .eq('academy_id', academyId);
+      
+      if (countErr) throw countErr;
+      if ((count || 0) >= 2) {
+        return sendError(res, 'Trial limit reached: Maximum 2 active batches allowed. Upgrade to Pro for unlimited batches.', 403);
+      }
+    }
+
+    const { data, error } = await req.supabase!
+      .from('batches')
+      .insert([{ 
+          name, level, time_slot, capacity, coach_id, 
+          academy_id: academyId,
+          days: days || [],
+          is_active: true
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+    sendSuccess(res, data, 'Batch created successfully', 201);
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+// UPDATE batch
+router.put('/:id', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    // Whitelist allowed fields to prevent academy_id/id overwrite
+    const ALLOWED_FIELDS = ['name', 'level', 'time_slot', 'capacity', 'coach_id', 'days', 'is_active'];
+    const updates: Record<string, any> = {};
+    ALLOWED_FIELDS.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
+
+    if (Object.keys(updates).length === 0) {
+      return sendError(res, 'No valid fields to update', 400);
+    }
+
+    const { data, error } = await req.supabase!
+      .from('batches')
+      .update(updates)
+      .match({ id, academy_id: academyId })
+      .select()
+      .single();
+
+    if (error) throw error;
+    sendSuccess(res, data, 'Batch updated successfully');
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+// TOGGLE batch active status
+router.patch('/:id/toggle', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+
+    // Get current status
+    const { data: batch, error: fetchErr } = await req.supabase!
+      .from('batches')
+      .select('is_active')
+      .match({ id, academy_id: academyId })
+      .single();
+
+    if (fetchErr || !batch) return sendError(res, 'Batch not found', 404);
+
+    const { data, error } = await req.supabase!
+      .from('batches')
+      .update({ is_active: !batch.is_active })
+      .match({ id, academy_id: academyId })
+      .select()
+      .single();
+
+    if (error) throw error;
+    sendSuccess(res, data, `Batch ${data.is_active ? 'activated' : 'deactivated'} successfully`);
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+// DELETE batch
+router.delete('/:id', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+
+    // Unassign students first
+    await req.supabase!
+      .from('students')
+      .update({ batch_id: null })
+      .match({ batch_id: id, academy_id: academyId });
+
+    const { error } = await req.supabase!
+      .from('batches')
+      .delete()
+      .match({ id, academy_id: academyId });
+
+    if (error) throw error;
+    sendSuccess(res, null, 'Batch deleted successfully');
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+// ── SYLLABUS MANAGEMENT ──
+
+// GET syllabus for a batch
+router.get('/:id/syllabus', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    const { data, error } = await req.supabase!
+      .from('batch_syllabus')
+      .select('*')
+      .match({ batch_id: id, academy_id: academyId })
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+    sendSuccess(res, data, 'Batch syllabus retrieved');
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+// ADD topic to syllabus
+router.post('/:id/syllabus', requireAuth, requireRole(['Admin', 'Coach']), async (req: AuthRequest, res) => {
+  try {
+    const { id } = req.params;
+    const { topic } = req.body;
+    const { academyId } = req;
+
+    if (!topic) return sendError(res, 'Topic description is required', 400);
+
+    const { data, error } = await req.supabase!
+      .from('batch_syllabus')
+      .insert([{ 
+          batch_id: id, 
+          academy_id: academyId, 
+          topic, 
+          status: 'COMPLETED',
+          completed_at: new Date().toISOString()
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+    sendSuccess(res, data, 'Syllabus topic added', 201);
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+// UPDATE topic status
+router.patch('/syllabus/:syllabusId', requireAuth, requireRole(['Admin', 'Coach']), async (req: AuthRequest, res) => {
+  try {
+    const { syllabusId } = req.params;
+    const { status } = req.body;
+    const { academyId } = req;
+
+    const updates: any = { status };
+    if (status === 'COMPLETED') {
+      updates.completed_at = new Date().toISOString();
+    } else {
+      updates.completed_at = null;
+    }
+
+    const { data, error } = await req.supabase!
+      .from('batch_syllabus')
+      .update(updates)
+      .match({ id: syllabusId, academy_id: academyId })
+      .select()
+      .single();
+
+    if (error) throw error;
+    sendSuccess(res, data, 'Syllabus status updated');
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+// DELETE topic
+router.delete('/syllabus/:syllabusId', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+  try {
+    const { syllabusId } = req.params;
+    const { academyId } = req;
+
+    const { error } = await req.supabase!
+      .from('batch_syllabus')
+      .delete()
+      .match({ id: syllabusId, academy_id: academyId });
+
+    if (error) throw error;
+    sendSuccess(res, null, 'Topic removed from syllabus');
+  } catch (err: any) {
+    sendError(res, err.message, 500);
+  }
+});
+
+export default router;
+

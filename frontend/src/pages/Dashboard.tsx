@@ -1,0 +1,466 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { 
+  Users, UserPlus, DollarSign, Target, Zap,
+  Sparkles, BookOpen, TrendingUp, MessageSquare, CreditCard, ChevronRight, Loader2,
+  Calendar, Clock, Shield, Plus, CheckCircle, Magnet
+} from 'lucide-react';
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+  PieChart, Pie, Cell,
+} from 'recharts';
+import TodayTasks from '../components/TodayTasks';
+import { SkeletonStat, SkeletonChart } from '../components/Skeleton';
+import { useAuth } from '../hooks/useAuth';
+import { fetchWithAuth } from '../lib/api';
+import { useNavigate } from 'react-router-dom';
+import AddLeadModal from '../components/AddLeadModal';
+import AddStudentModal from '../components/AddStudentModal';
+
+// ── AI Quick Action Widget ──────────────────────────────────────────────
+const AiQuickActions: React.FC = () => {
+  const navigate = useNavigate();
+  const [scoring, setScoring] = useState(false);
+  const [scoreResult, setScoreResult] = useState<{ scored: number } | null>(null);
+
+  const scoreAllLeads = async () => {
+    setScoring(true);
+    try {
+      const res = await fetchWithAuth('/ai/score-all-leads', { method: 'POST' });
+      setScoreResult({ scored: res.scored || 0 });
+      setTimeout(() => setScoreResult(null), 4000);
+    } catch { /* ignore */ }
+    finally { setScoring(false); }
+  };
+
+  return (
+    <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-[2.5rem] p-10 text-white relative overflow-hidden shadow-2xl shadow-slate-900/40">
+      <div className="absolute -top-10 -right-10 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl" />
+      <div className="absolute -bottom-10 -left-10 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl" />
+      <div className="relative">
+        <div className="flex items-center gap-4 mb-8">
+          <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-[1.25rem] flex items-center justify-center shadow-lg shadow-blue-500/20">
+            <Sparkles size={20} className="text-white animate-pulse" />
+          </div>
+          <div>
+            <p className="text-[10px] font-semibold text-blue-400 uppercase tracking-[0.3em]">AI Engine</p>
+            <p className="text-lg font-semibold text-white italic">Smart Copilot</p>
+          </div>
+        </div>
+
+        <div className="space-y-3.5">
+          <button
+            onClick={scoreAllLeads}
+            disabled={scoring}
+            className="w-full flex items-center justify-between p-5 bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.05] rounded-[1.5rem] transition-all group active:scale-[0.98]"
+          >
+            <div className="flex items-center gap-4 text-left">
+              <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
+                <TrendingUp size={18} />
+              </div>
+              <div>
+                <p className="text-[13px] font-bold text-white uppercase tracking-tight">Who to call?</p>
+                <p className="text-[10px] text-slate-500 font-medium mt-0.5">Prioritize high-interest parents</p>
+              </div>
+            </div>
+            {scoring ? <Loader2 size={16} className="animate-spin text-blue-400" /> : <ChevronRight size={16} className="text-slate-600 group-hover:text-white group-hover:translate-x-1 transition-all" />}
+          </button>
+
+          {scoreResult && (
+            <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl text-[11px] font-bold text-emerald-400 flex items-center gap-3 animate-in slide-in-from-top-2">
+              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              Scored {scoreResult.scored} leads successfully!
+            </div>
+          )}
+
+          {[
+            { icon: BookOpen,       color: 'text-indigo-400',  label: 'Lesson Planner', sub: 'Generate curriculum targets', path: '/syllabus' },
+            { icon: MessageSquare,  color: 'text-emerald-400', label: 'Draft Feedback', sub: 'AI messages for parents',       path: '/students' },
+            { icon: CreditCard,     color: 'text-amber-400',   label: 'Revenue Sync',  sub: 'Check subscription health',       path: '/subscription' },
+          ].map(item => (
+            <button
+              key={item.label}
+              onClick={() => navigate(item.path)}
+              className="w-full flex items-center justify-between p-5 bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.05] rounded-[1.5rem] transition-all group active:scale-[0.98]"
+            >
+              <div className="flex items-center gap-4 text-left">
+                <div className={`w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center ${item.color} group-hover:scale-110 transition-transform`}>
+                  <item.icon size={18} />
+                </div>
+                <div>
+                  <p className="text-[13px] font-bold text-white uppercase tracking-tight">{item.label}</p>
+                  <p className="text-[10px] text-slate-500 font-medium mt-0.5">{item.sub}</p>
+                </div>
+              </div>
+              <ChevronRight size={16} className="text-slate-600 group-hover:text-white group-hover:translate-x-1 transition-all" />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── Subscription Status Banner ─────────────────────────────────────────
+const SubscriptionBanner: React.FC = () => {
+  const navigate = useNavigate();
+  const [usage, setUsage] = useState<{ plan: string } | null>(null);
+
+  useEffect(() => {
+    fetchWithAuth('/subscription/current').then(setUsage).catch(() => {});
+  }, []);
+
+  if (!usage || usage.plan !== 'FREE') return null;
+
+  return (
+    <div className="p-5 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-[2rem] text-white flex items-center justify-between flex-wrap gap-4">
+      <div className="flex items-center gap-3">
+        <Zap size={20} className="text-amber-300" />
+        <div>
+          <p className="font-bold text-sm">You're on the Free Plan</p>
+          <p className="text-[10px] text-blue-200 font-medium">Upgrade to unlock AI features, Lichess sync &amp; more for ₹2,000/month</p>
+        </div>
+      </div>
+      <button onClick={() => navigate('/subscription')} className="px-5 py-2.5 bg-white text-blue-600 rounded-xl font-bold text-sm hover:shadow-lg transition-all active:scale-95">
+        Upgrade Now →
+      </button>
+    </div>
+  );
+};
+
+// ── Main Dashboard ─────────────────────────────────────────────────────
+const DashboardPage = () => {
+  const { role, academy } = useAuth();
+  const navigate = useNavigate();
+  const [dbStats, setDbStats] = useState<{
+    leadCount: number;
+    studentCount: number;
+    totalRevenue: number;
+    levels: Record<string, number>;
+  } | null>(null);
+  const [leadTrendData, setLeadTrendData] = useState<{ date: string; count: number }[]>([]);
+  const [erpStats, setErpStats] = useState<{
+    demosScheduled: number; demosCompleted: number;
+    pendingFollowUps: number; openEmergencies: number;
+    extraSessionsUpcoming: number;
+    coachesCount: number; batchesCount: number;
+  } | null>(null);
+
+  const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
+  const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
+
+  const loadERP = useCallback(async () => {
+    try {
+      const [demos, followUps, emergencies, sessions, coaches, batches] = await Promise.all([
+        fetchWithAuth('/demos').catch(() => []),
+        fetchWithAuth('/follow-ups?status=pending').catch(() => []),
+        fetchWithAuth('/emergency-logs/open-count').catch(() => ({ count: 0 })),
+        fetchWithAuth('/extra-sessions?status=SCHEDULED').catch(() => []),
+        fetchWithAuth('/coaches').catch(() => []),
+        fetchWithAuth('/batches').catch(() => []),
+      ]);
+      const demoArr = Array.isArray(demos) ? demos : [];
+      setErpStats({
+        demosScheduled: demoArr.filter((d: { status: string }) => d.status === 'SCHEDULED').length,
+        demosCompleted: demoArr.filter((d: { status: string }) => d.status === 'COMPLETED').length,
+        pendingFollowUps: Array.isArray(followUps) ? followUps.length : 0,
+        openEmergencies: emergencies?.count ?? 0,
+        extraSessionsUpcoming: Array.isArray(sessions) ? sessions.length : 0,
+        coachesCount: Array.isArray(coaches) ? coaches.length : 0,
+        batchesCount: Array.isArray(batches) ? batches.length : 0,
+      });
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
+    const load = async () => {
+      if (!academy) return;
+      try {
+        const [statsData, trends] = await Promise.all([
+          fetchWithAuth('/academies/stats'),
+          fetchWithAuth('/academies/lead-trends'),
+        ]);
+        setDbStats(statsData);
+        setLeadTrendData(trends);
+      } catch (err: unknown) {
+        console.error('Dashboard load error', err instanceof Error ? err.message : 'Unknown error');
+      }
+    };
+    load();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadERP();
+  }, [academy, loadERP]);
+
+  const stats = [
+    { title: 'All Inquiries',  value: dbStats?.leadCount ?? '0',    change: '+0%', isPositive: true,  icon: UserPlus,    color: 'bg-blue-500',    lightColor: 'bg-blue-50' },
+    { title: 'All Students',   value: dbStats?.studentCount ?? '0', change: '+0%', isPositive: true,  icon: Users,       color: 'bg-emerald-500', lightColor: 'bg-emerald-50' },
+    ...(role !== 'Coach' ? [{ title: 'Total Collection',    value: `₹${dbStats?.totalRevenue?.toLocaleString() ?? '0'}`, change: '+0%', isPositive: true, icon: DollarSign, color: 'bg-amber-500', lightColor: 'bg-amber-50' }] : []),
+    { title: 'Success Rate',     value: dbStats?.leadCount ? `${((dbStats.studentCount / dbStats.leadCount) * 100).toFixed(1)}%` : '0%', change: '0%', isPositive: true, icon: Target, color: 'bg-purple-500', lightColor: 'bg-purple-50' },
+  ];
+
+  const studentLevelData = dbStats?.levels ? [
+    { name: 'Beginner',     value: dbStats.levels.Beginner || 0 },
+    { name: 'Intermediate', value: dbStats.levels.Intermediate || 0 },
+    { name: 'Advanced',     value: dbStats.levels.Advanced || 0 },
+    { name: 'Elite',        value: dbStats.levels.Elite || 0 },
+  ] : [{ name: 'Beginner', value: 0 }, { name: 'Intermediate', value: 0 }, { name: 'Advanced', value: 0 }, { name: 'Elite', value: 0 }];
+
+  const totalStudents = dbStats?.studentCount || 0;
+  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
+
+  return (
+    <div className="p-4 sm:p-6 space-y-6 sm:space-y-8 max-w-7xl mx-auto animate-in fade-in duration-700">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
+            <Zap className="text-blue-600 fill-blue-600" size={24} />
+            {role} Dashboard
+          </h1>
+          <p className="text-xs font-medium text-slate-400 mt-1">
+            Welcome back! Here's what's happening today.
+          </p>
+        </div>
+        
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-xl border border-slate-100 text-[10px] font-bold uppercase tracking-wider">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            System Live
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Actions Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <button 
+          onClick={() => setIsAddLeadOpen(true)}
+          className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-blue-200 hover:shadow-lg hover:shadow-blue-500/5 transition-all group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all">
+              <Magnet size={18} />
+            </div>
+            <div className="text-left">
+              <p className="text-xs font-bold text-slate-900">Add Inquiry</p>
+              <p className="text-[10px] text-slate-400 font-medium">New lead record</p>
+            </div>
+          </div>
+          <Plus size={16} className="text-slate-300 group-hover:text-blue-600 transition-colors" />
+        </button>
+
+        <button 
+          onClick={() => setIsAddStudentOpen(true)}
+          className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-emerald-200 hover:shadow-lg hover:shadow-emerald-500/5 transition-all group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-all">
+              <UserPlus size={18} />
+            </div>
+            <div className="text-left">
+              <p className="text-xs font-bold text-slate-900">Add Student</p>
+              <p className="text-[10px] text-slate-400 font-medium">Enrol new student</p>
+            </div>
+          </div>
+          <Plus size={16} className="text-slate-300 group-hover:text-emerald-600 transition-colors" />
+        </button>
+
+        <button 
+          onClick={() => navigate('/attendance-monthly')}
+          className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-amber-200 hover:shadow-lg hover:shadow-amber-500/5 transition-all group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-all">
+              <CheckCircle size={18} />
+            </div>
+            <div className="text-left">
+              <p className="text-xs font-bold text-slate-900">Attendance</p>
+              <p className="text-[10px] text-slate-400 font-medium">Mark student presence</p>
+            </div>
+          </div>
+          <ChevronRight size={16} className="text-slate-300 group-hover:text-amber-600 transition-colors" />
+        </button>
+      </div>
+
+      {/* Subscription Banner */}
+      <SubscriptionBanner />
+
+      {/* Onboarding Wizard (Empty State) */}
+      {dbStats && dbStats.studentCount === 0 && dbStats.leadCount === 0 && (role === 'Owner' || role === 'Admin') && (
+        <div className="bg-gradient-to-br from-indigo-600 to-blue-700 rounded-[2.5rem] p-8 sm:p-10 text-white shadow-xl shadow-blue-500/20 relative overflow-hidden">
+          <div className="absolute -top-10 -right-10 w-48 h-48 bg-white/10 rounded-full blur-3xl" />
+          <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
+            <div className="max-w-md">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">Welcome to AcademyFlow! Let's get you set up.</h2>
+              <p className="text-blue-100 mt-3 text-sm font-medium">Follow these three steps to activate your academy and start managing students.</p>
+            </div>
+            <div className="flex flex-col gap-4 w-full md:w-auto">
+              {/* Step 1: Add Coach */}
+              <button 
+                onClick={() => navigate('/coaches')}
+                className={`flex items-center justify-between gap-6 px-6 py-4 rounded-[1.5rem] transition-all w-full md:w-80 ${(erpStats?.coachesCount || 0) > 0 ? 'bg-white/10 border border-white/20' : 'bg-white text-blue-600 shadow-lg hover:scale-105 active:scale-95'}`}
+              >
+                <div className="flex items-center gap-4 text-left">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${(erpStats?.coachesCount || 0) > 0 ? 'bg-emerald-500 text-white' : 'bg-blue-100 text-blue-600'}`}>
+                    {(erpStats?.coachesCount || 0) > 0 ? <CheckCircle size={16} /> : '1'}
+                  </div>
+                  <div>
+                    <p className={`font-bold text-sm ${(erpStats?.coachesCount || 0) > 0 ? 'text-white' : 'text-slate-900'}`}>Add Your First Coach</p>
+                    <p className={`text-[10px] font-bold uppercase tracking-wider ${(erpStats?.coachesCount || 0) > 0 ? 'text-white/60' : 'text-slate-500'}`}>Required for batches</p>
+                  </div>
+                </div>
+                <ChevronRight size={18} className={(erpStats?.coachesCount || 0) > 0 ? 'text-white/40' : 'text-blue-400'} />
+              </button>
+
+              {/* Step 2: Create Batch */}
+              <button 
+                onClick={() => navigate('/batches')}
+                className={`flex items-center justify-between gap-6 px-6 py-4 rounded-[1.5rem] transition-all w-full md:w-80 ${(erpStats?.batchesCount || 0) > 0 ? 'bg-white/10 border border-white/20' : ((erpStats?.coachesCount || 0) > 0 ? 'bg-white text-blue-600 shadow-lg hover:scale-105 active:scale-95' : 'bg-white/5 border border-white/10 text-white/50 cursor-not-allowed')}`}
+              >
+                <div className="flex items-center gap-4 text-left">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${(erpStats?.batchesCount || 0) > 0 ? 'bg-emerald-500 text-white' : ((erpStats?.coachesCount || 0) > 0 ? 'bg-blue-100 text-blue-600' : 'bg-white/10 text-white/50')}`}>
+                    {(erpStats?.batchesCount || 0) > 0 ? <CheckCircle size={16} /> : '2'}
+                  </div>
+                  <div>
+                    <p className={`font-bold text-sm ${(erpStats?.batchesCount || 0) > 0 ? 'text-white' : ((erpStats?.coachesCount || 0) > 0 ? 'text-slate-900' : 'text-white/50')}`}>Create a Class Batch</p>
+                    <p className={`text-[10px] font-bold uppercase tracking-wider ${(erpStats?.batchesCount || 0) > 0 ? 'text-white/60' : ((erpStats?.coachesCount || 0) > 0 ? 'text-slate-500' : 'text-white/40')}`}>Required for students</p>
+                  </div>
+                </div>
+                <ChevronRight size={18} className={(erpStats?.batchesCount || 0) > 0 ? 'text-white/40' : ((erpStats?.coachesCount || 0) > 0 ? 'text-blue-400' : 'text-white/20')} />
+              </button>
+
+              {/* Step 3: Add Lead */}
+              <button 
+                onClick={() => navigate('/leads')}
+                className={`flex items-center justify-between gap-6 px-6 py-4 rounded-[1.5rem] transition-all w-full md:w-80 ${(dbStats?.leadCount || 0) > 0 ? 'bg-white/10 border border-white/20' : ((erpStats?.batchesCount || 0) > 0 ? 'bg-white text-blue-600 shadow-lg hover:scale-105 active:scale-95' : 'bg-white/5 border border-white/10 text-white/50 cursor-not-allowed')}`}
+              >
+                <div className="flex items-center gap-4 text-left">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${(dbStats?.leadCount || 0) > 0 ? 'bg-emerald-500 text-white' : ((erpStats?.batchesCount || 0) > 0 ? 'bg-blue-100 text-blue-600' : 'bg-white/10 text-white/50')}`}>
+                    {(dbStats?.leadCount || 0) > 0 ? <CheckCircle size={16} /> : '3'}
+                  </div>
+                  <div>
+                    <p className={`font-bold text-sm ${(dbStats?.leadCount || 0) > 0 ? 'text-white' : ((erpStats?.batchesCount || 0) > 0 ? 'text-slate-900' : 'text-white/50')}`}>Add Your First Lead</p>
+                    <p className={`text-[10px] font-bold uppercase tracking-wider ${(dbStats?.leadCount || 0) > 0 ? 'text-white/60' : ((erpStats?.batchesCount || 0) > 0 ? 'text-slate-500' : 'text-white/40')}`}>Start growing your academy</p>
+                  </div>
+                </div>
+                <ChevronRight size={18} className={(dbStats?.leadCount || 0) > 0 ? 'text-white/40' : ((erpStats?.batchesCount || 0) > 0 ? 'text-blue-400' : 'text-white/20')} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Metrics Grid */}
+      {!dbStats ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {[...Array(4)].map((_, i) => <SkeletonStat key={i} />)}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          {stats.map((stat, idx) => (
+            <div key={idx} className="p-6 bg-white rounded-2xl shadow-sm border border-slate-100 hover:shadow-xl hover:shadow-blue-500/10 transition-all duration-300 group">
+              <div className="flex items-start justify-between">
+                <div className={`p-2.5 rounded-xl ${stat.lightColor} group-hover:bg-blue-600 transition-all`}>
+                  <stat.icon className={`w-5 h-5 ${stat.color.replace('bg-', 'text-')} group-hover:text-white transition-colors`} />
+                </div>
+                <div className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-tight ${stat.isPositive ? 'text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-lg' : 'text-rose-500 bg-rose-50 px-2 py-0.5 rounded-lg'}`}>
+                  {stat.change}
+                </div>
+              </div>
+              <div className="mt-4">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{stat.title}</p>
+                <h3 className="text-2xl font-bold text-slate-900 mt-0.5 tracking-tight">{stat.value}</h3>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Today's Focus (ERP Status) */}
+      <div className="bg-slate-50/50 p-6 rounded-[2rem] border border-slate-100">
+        <div className="flex items-center justify-between mb-4 px-2">
+          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
+            <Clock size={14} className="text-blue-600" />
+            Today's Focus
+          </h3>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {[
+            { label: 'Trials Booked', value: erpStats?.demosScheduled ?? '—', icon: Calendar, color: 'text-blue-600', bg: 'bg-blue-50', path: '/demos' },
+            { label: 'Trials Over', value: erpStats?.demosCompleted ?? '—', icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50', path: '/demos' },
+            { label: 'Pending Follow-Ups', value: erpStats?.pendingFollowUps ?? '—', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50', path: '/leads', pulse: (erpStats?.pendingFollowUps ?? 0) > 0 },
+            { label: 'Extra Sessions', value: erpStats?.extraSessionsUpcoming ?? '—', icon: Plus, color: 'text-purple-600', bg: 'bg-purple-50', path: '/extra-sessions' },
+            { label: 'Emergencies', value: erpStats?.openEmergencies ?? '—', icon: Shield, color: 'text-red-600', bg: 'bg-red-50', path: '/emergency-log', pulse: (erpStats?.openEmergencies ?? 0) > 0 },
+          ].filter(w => role !== 'Coach' || ['Extra Sessions', 'Emergencies'].includes(w.label)).map(w => (
+            <button key={w.label} onClick={() => navigate(w.path)}
+              className="bg-white rounded-xl border border-slate-100 p-4 flex flex-col gap-2 hover:border-blue-200 transition-all text-left">
+              <div className={`w-8 h-8 ${w.bg} rounded-lg flex items-center justify-center relative`}>
+                <w.icon size={14} className={w.color} />
+                {w.pulse && <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full animate-pulse border-2 border-white" />}
+              </div>
+              <div>
+                <p className="text-lg font-bold text-slate-900">{w.value}</p>
+                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{w.label}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Charts + AI Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 pb-4">
+        {/* Lead Velocity Chart */}
+        <div className="lg:col-span-2 p-5 sm:p-8 bg-white rounded-2xl shadow-sm border border-slate-100">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Lead Velocity</h3>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Enrollment Conversion</p>
+            </div>
+          </div>
+          {leadTrendData.length === 0 ? (
+            <SkeletonChart height={280} />
+          ) : (
+            <div className="h-[280px] w-full min-h-[280px] relative">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={leadTrendData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f8fafc" />
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} />
+                  <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 40px -8px rgba(0,0,0,0.12)', padding: '12px' }} />
+                  <Bar dataKey="leads" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={22} />
+                  <Bar dataKey="enrolled" fill="#10b981" radius={[6, 6, 0, 0]} barSize={22} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-6">
+          <TodayTasks />
+          <div className="p-5 bg-white rounded-2xl shadow-sm border border-slate-100">
+            <h3 className="text-sm font-bold text-slate-900 tracking-tight">Student Levels</h3>
+            <div className="h-[140px] w-full relative mt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={studentLevelData} cx="50%" cy="50%" innerRadius={40} outerRadius={55} paddingAngle={8} dataKey="value" stroke="none">
+                    {studentLevelData.map((_, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-lg font-bold text-slate-900">{totalStudents}</span>
+                <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Total</span>
+              </div>
+            </div>
+          </div>
+          <AiQuickActions />
+        </div>
+      </div>
+
+      {/* Modals */}
+      <AddLeadModal isOpen={isAddLeadOpen} onClose={() => setIsAddLeadOpen(false)} />
+      <AddStudentModal isOpen={isAddStudentOpen} onClose={() => setIsAddStudentOpen(false)} onSuccess={() => { setIsAddStudentOpen(false); loadERP(); }} />
+    </div>
+  );
+};
+
+export default DashboardPage;

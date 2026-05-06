@@ -1,0 +1,181 @@
+import express from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import { tenantMiddleware } from './middleware/auth';
+import academiesRouter from './routes/academies';
+import leadsRouter from './routes/leads';
+import studentsRouter from './routes/students';
+import batchesRouter from './routes/batches';
+import coachesRouter from './routes/coaches';
+import demosRouter from './routes/demos';
+import attendanceRouter from './routes/attendance';
+import activitiesRouter from './routes/activities';
+import tasksRouter from './routes/tasks';
+import paymentsRouter from './routes/payments';
+import alertsRouter from './routes/alerts';
+import coachAvailabilityRouter from './routes/coach_availability';
+import lichessRouter from './routes/lichess';
+import subscriptionRouter from './routes/subscription';
+import aiRouter from './routes/ai';
+import swipeRouter from './routes/swipe';
+import syllabusRouter from './routes/syllabus';
+import fideRouter from './routes/fide';
+import stripeRouter from './routes/stripe';
+import whatsappRouter from './routes/whatsapp';
+import assignmentsRouter from './routes/assignments';
+import communicationsRouter from './routes/communications';
+import attendanceSessionsRouter from './routes/attendance-sessions';
+import automationRouter from './routes/automation';
+// ── Phase 1-3 New Routes ──
+import followUpsRouter from './routes/follow-ups';
+import coachAbsencesRouter from './routes/coach-absences';
+import emergencyLogsRouter from './routes/emergency-logs';
+import extraSessionsRouter from './routes/extra-sessions';
+import tournamentsRouter from './routes/tournaments';
+import coachPaymentsRouter from './routes/coach-payments';
+import { initOverdueCheckCron, initDemoReminderCron, initLeadResponsivenessCron, initNewLeadFollowUpCron, initDailyDigestCron, initCallbackReminderCron, initFeeAlertCron, initHomeworkAlertCron, initExtraSessionReminderCron } from './cron';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import { initPaymentCron } from './jobs/paymentCron';
+import { setupAutomationJobs } from './jobs/automation-jobs';
+
+import queriesRouter from './routes/queries';
+import authRouter from './routes/auth';
+import staffRouter from './routes/staff';
+import saasRouter from './routes/saas';
+import messagesRouter from './routes/messages';
+import superAdminRouter from './routes/superAdmin';
+
+
+dotenv.config();
+
+const app = express();
+const port = process.env.PORT || 5000;
+
+// ── HEALTH CHECK (At the top to avoid middlewares) ──
+app.get('/api/health', (req, res) => {
+  res.json({ success: true, message: 'AcademyFlow API is running' });
+});
+
+// ── CORS CONFIGURATION (Strict in Production) ──
+const allowedOrigins = process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',') : ['http://localhost:5173', 'http://localhost:3000'];
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== 'production') {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true
+}));
+
+// ── SECURITY HEADERS (Helmet) ──
+app.use(helmet({
+  crossOriginResourcePolicy: false,
+}));
+
+// ── RATE LIMITING ──
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 1000, // Increased for development
+  message: { error: 'Too many requests, please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const sensitiveLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 50, // Increased for development
+  message: { error: 'Too many sensitive requests. Please wait an hour.' }
+});
+
+app.use('/api/', globalLimiter);
+app.use('/api/ai/', sensitiveLimiter);
+app.use('/api/leads/scrape-pdf', sensitiveLimiter);
+app.use('/api/leads/bulk', sensitiveLimiter);
+
+// H2/H3: Strict rate limiting for auth and public endpoints
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10,
+  message: { error: 'Too many login attempts. Please try again in 15 minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const pinLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 5,
+  message: { error: 'Too many check-in attempts. Please wait a moment.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use('/api/auth/unified-login', authLimiter);
+app.use('/api/auth/staff-login', authLimiter);
+app.use('/api/attendance-sessions/pin-checkin', pinLimiter);
+
+// Raw body for Stripe webhook signature verification (MUST be before express.json)
+app.use('/api/stripe/webhook', express.raw({ type: 'application/json' }));
+
+app.use(express.json());
+app.use(tenantMiddleware);
+
+// Routes Registration
+app.use('/api/academies', academiesRouter);
+app.use('/api/leads', leadsRouter);
+app.use('/api/activities', activitiesRouter);
+app.use('/api/tasks', tasksRouter);
+app.use('/api/students', studentsRouter);
+app.use('/api/batches', batchesRouter);
+app.use('/api/coaches', coachesRouter);
+app.use('/api/demos', demosRouter);
+app.use('/api/attendance', attendanceRouter);
+app.use('/api/payments', paymentsRouter);
+app.use('/api/alerts', alertsRouter);
+app.use('/api/coach-availability', coachAvailabilityRouter);
+app.use('/api/lichess', lichessRouter);
+app.use('/api/subscription', subscriptionRouter);
+app.use('/api/ai', aiRouter);
+app.use('/api/swipe', swipeRouter);
+app.use('/api/syllabus', syllabusRouter);
+app.use('/api/fide', fideRouter);
+app.use('/api/stripe', stripeRouter);
+app.use('/api/whatsapp', whatsappRouter);
+app.use('/api/assignments', assignmentsRouter);
+app.use('/api/communications', communicationsRouter);
+app.use('/api/attendance-sessions', attendanceSessionsRouter);
+app.use('/api/queries', queriesRouter);
+app.use('/api/auth', authRouter);
+app.use('/api/staff', staffRouter);
+app.use('/api/saas', saasRouter);
+app.use('/api/automation', automationRouter);
+app.use('/api/superadmin', superAdminRouter);
+
+// ── Phase 1-3 New Routes ──
+app.use('/api/follow-ups', followUpsRouter);
+app.use('/api/coach-absences', coachAbsencesRouter);
+app.use('/api/emergency-logs', emergencyLogsRouter);
+app.use('/api/extra-sessions', extraSessionsRouter);
+app.use('/api/tournaments', tournamentsRouter);
+app.use('/api/coach-payments', coachPaymentsRouter);
+app.use('/api/messages', messagesRouter);
+
+
+// Initialization — All Cron Jobs
+initOverdueCheckCron();
+initDemoReminderCron();
+initLeadResponsivenessCron();
+initNewLeadFollowUpCron();
+initDailyDigestCron();
+initCallbackReminderCron();
+initPaymentCron();
+initFeeAlertCron();
+initHomeworkAlertCron();
+initExtraSessionReminderCron();
+setupAutomationJobs();
+
+app.listen(Number(port), '0.0.0.0', () => {
+  console.log(`[server]: Server is running at http://0.0.0.0:${port}`);
+});

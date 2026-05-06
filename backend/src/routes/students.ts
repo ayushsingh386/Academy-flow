@@ -1,0 +1,296 @@
+import { Router, Response } from 'express';
+import { z } from 'zod';
+import { AuthRequest, requireAuth } from '../middleware/auth';
+import { sendSuccess, sendError } from '../utils/response';
+import { messagingService } from '../services/messaging';
+
+const router = Router();
+
+// ── VALIDATION SCHEMAS ──
+const StudentSchema = z.object({
+  name: z.string().min(2).max(100),
+  age: z.number().min(3).max(120).optional().nullable(),
+  parent_name: z.string().min(2).max(100),
+  phone: z.string().regex(/^\+?[\d\s-]{10,15}$/, 'Invalid phone format'),
+  email: z.string().email().or(z.literal('')).optional().nullable(),
+  level: z.string().max(50).optional().default('Beginner'),
+  rating: z.number().min(100).max(3500).optional().default(800),
+  lichess_username: z.string().max(100).optional().nullable(),
+  batch_id: z.string().uuid().optional().nullable(),
+  coach_id: z.string().uuid().optional().nullable(),
+  session_rate: z.number().min(0).optional().default(0),
+});
+
+const BulkStudentSchema = z.object({
+  students: z.array(z.object({
+    name: z.string().min(2).max(100),
+    age: z.union([z.number(), z.string()]).optional().nullable(),
+    parent_name: z.string().optional(),
+    parentName: z.string().optional(),
+    phone: z.string().regex(/^\+?[\d\s-]{10,15}$/, 'Invalid phone format'),
+    email: z.string().email().or(z.literal('')).optional().nullable(),
+    level: z.string().max(50).optional(),
+    rating: z.number().optional(),
+    session_rate: z.number().optional(),
+    sessionRate: z.number().optional(),
+  })).min(1, 'At least one student is required'),
+});
+
+
+// GET all students (Tenant isolated via RLS)
+router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    const { lead_id } = req.query;
+    let query = req.supabase!
+      .from('students')
+      .select('*, batches(name), coaches(name)')
+      .eq('academy_id', academyId);
+
+    if (lead_id) query = query.eq('lead_id', lead_id as string);
+
+    const { data, error } = await query;
+    if (error) throw error;
+    sendSuccess(res, data, 'Students retrieved successfully');
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
+  }
+});
+
+// GET one student (Tenant isolated via RLS)
+router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    const { data, error } = await req.supabase!
+      .from('students')
+      .select('*, batches(name), coaches(name)')
+      .match({ id, academy_id: academyId })
+      .single();
+
+    if (error) throw error;
+    if (!data) return sendError(res, 'Student not found or access denied', 404);
+    sendSuccess(res, data, 'Student retrieved successfully');
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
+  }
+});
+
+// CREATE student (Validated + RLS)
+router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const validation = StudentSchema.safeParse(req.body);
+    if (!validation.success) {
+      return sendError(res, validation.error.issues[0].message, 400);
+    }
+
+    const academyId = req.academyId;
+
+    // Trial Limit Check
+    if (req.academy?.subscription_status === 'trial') {
+      const { count, error: countErr } = await req.supabase!
+        .from('students')
+        .select('*', { count: 'exact', head: true })
+        .eq('academy_id', academyId);
+      
+      if (countErr) throw countErr;
+      if ((count || 0) >= 5) {
+        return sendError(res, 'Trial limit reached: Maximum 5 students allowed. Upgrade to Pro for unlimited access.', 403);
+      }
+    }
+
+    const { data, error } = await req.supabase!
+      .from('students')
+      .insert([{ 
+          ...validation.data,
+          academy_id: academyId 
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    if (data.phone || data.email) {
+      messagingService.send({
+        to: (data.phone || data.email) as string,
+        academyId: academyId as string,
+        type: 'whatsapp',
+        body: `Welcome to Imperial Chess Academy, ${data.name}! We're excited to have you on board.`
+      }).catch(e => console.error('[Student Creation Alert Error]', e.message));
+    }
+
+    sendSuccess(res, data, 'Student created successfully', 201);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
+  }
+});
+
+// CONVERT lead to student (Validated + RLS)
+router.post('/convert', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const validation = StudentSchema.extend({
+      lead_id: z.string().uuid()
+    }).safeParse(req.body);
+
+    if (!validation.success) {
+      return sendError(res, validation.error.issues[0].message, 400);
+    }
+
+    const academyId = req.academyId;
+
+    // Trial Limit Check
+    if (req.academy?.subscription_status === 'trial') {
+      const { count, error: countErr } = await req.supabase!
+        .from('students')
+        .select('*', { count: 'exact', head: true })
+        .eq('academy_id', academyId);
+      
+      if (countErr) throw countErr;
+      if ((count || 0) >= 5) {
+        return sendError(res, 'Trial limit reached: Maximum 5 students allowed. Upgrade to Pro to convert leads.', 403);
+      }
+    }
+
+    const { data, error } = await req.supabase!
+      .from('students')
+      .insert([{ 
+          ...validation.data,
+          academy_id: academyId 
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    await req.supabase!.from('leads')
+      .update({ stage: 'CONVERTED' })
+      .match({ id: validation.data.lead_id, academy_id: academyId });
+
+    sendSuccess(res, data, 'Lead converted to student successfully', 201);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
+  }
+});
+
+// Update student profile (Validated + RLS)
+router.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+      const { id } = req.params;
+      const { academyId } = req;
+      const validation = StudentSchema.partial().safeParse(req.body);
+
+      if (!validation.success) {
+        return sendError(res, validation.error.issues[0].message, 400);
+      }
+
+      if (Object.keys(validation.data).length === 0) {
+        return sendError(res, 'No valid fields provided for update', 400);
+      }
+
+      const { data, error } = await req.supabase!
+          .from('students')
+          .update(validation.data)
+          .match({ id, academy_id: academyId })
+          .select()
+          .single();
+
+      if (error) throw error;
+      if (!data) return sendError(res, 'Student not found or access denied', 404);
+
+      sendSuccess(res, data, 'Student profile updated successfully');
+  } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      sendError(res, message, 500);
+  }
+});
+
+// Bulk create students (Import feature)
+router.post('/bulk', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const validation = BulkStudentSchema.safeParse(req.body);
+    if (!validation.success) {
+      return sendError(res, validation.error.issues[0].message, 400);
+    }
+
+    const { students } = validation.data;
+    const { academyId } = req;
+
+    const mappedStudents = students.map(s => ({
+      name: s.name,
+      age: typeof s.age === 'string' ? parseInt(s.age) : s.age,
+      parent_name: s.parentName || s.parent_name || 'Parent',
+      phone: s.phone,
+      email: s.email || '',
+      level: s.level || 'Beginner',
+      rating: s.rating || 800,
+      session_rate: s.session_rate || s.sessionRate || 0,
+      academy_id: academyId,
+      created_at: new Date().toISOString()
+    }));
+
+    // Trial Limit Check
+    if (req.academy?.subscription_status === 'trial') {
+      const { count, error: countErr } = await req.supabase!
+        .from('students')
+        .select('*', { count: 'exact', head: true })
+        .eq('academy_id', academyId);
+      
+      if (countErr) throw countErr;
+      const currentCount = count || 0;
+      if (currentCount + mappedStudents.length > 5) {
+        return sendError(res, `Trial limit exceeded: You can only add ${5 - currentCount} more students. Upgrade to Pro for bulk imports.`, 403);
+      }
+    }
+
+    const { data, error } = await req.supabase!
+      .from('students')
+      .insert(mappedStudents)
+      .select();
+
+    if (error) throw error;
+
+    if (data && data.length > 0) {
+      data.forEach(s => {
+        if (s.phone || s.email) {
+          messagingService.send({
+            to: (s.phone || s.email) as string,
+            academyId: academyId as string,
+            type: 'whatsapp',
+            body: `Welcome to Imperial Chess Academy, ${s.name}! Your account has been registered.`
+          }).catch((e: Error) => console.error('[Bulk Student Alert Error]', e.message));
+        }
+      });
+    }
+
+    sendSuccess(res, data, `${data.length} students imported successfully`, 201);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error during bulk import';
+    sendError(res, message, 500);
+  }
+});
+
+
+// DELETE student
+router.delete('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    const { error } = await req.supabase!
+      .from('students')
+      .delete()
+      .match({ id, academy_id: academyId });
+
+    if (error) throw error;
+    sendSuccess(res, null, 'Student deleted successfully');
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
+  }
+});
+
+export default router;
+
