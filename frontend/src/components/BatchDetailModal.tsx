@@ -156,7 +156,7 @@ const BatchDetailModal: React.FC<BatchDetailModalProps & { academy?: any }> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-300">
       <div className="bg-white w-full max-w-4xl rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col h-[85vh] animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
@@ -231,7 +231,7 @@ const BatchDetailModal: React.FC<BatchDetailModalProps & { academy?: any }> = ({
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-8">
+        <div className="flex-1 overflow-y-auto p-8" data-lenis-prevent>
           {activeTab === 'members' && (
             <div className="space-y-4">
               <div className="flex justify-between items-center mb-4">

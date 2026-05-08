@@ -146,7 +146,7 @@ const ScheduleModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-md p-0 sm:p-4">
       <div className="modal-sheet bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full sm:max-w-lg overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-250">
 
         {/* Header */}
@@ -179,7 +179,7 @@ const ScheduleModal: React.FC<{
         </div>
 
         {/* Step content */}
-        <div className="p-5 max-h-[60vh] overflow-y-auto space-y-4">
+        <div className="p-5 max-h-[60vh] overflow-y-auto space-y-4 custom-scrollbar" data-lenis-prevent>
           
 
           {/* Step 1 — Select Student */}
@@ -193,7 +193,7 @@ const ScheduleModal: React.FC<{
                 />
                 <Users size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               </div>
-              <div className="space-y-1.5 max-h-64 overflow-y-auto">
+              <div className="space-y-1.5 max-h-64 overflow-y-auto" data-lenis-prevent>
                 {filteredStudents.map(s => (
                   <button key={s.id} onClick={() => setSelectedStudent(s)}
                     className={`w-full flex items-center justify-between p-3.5 rounded-xl border-2 text-left transition-all ${

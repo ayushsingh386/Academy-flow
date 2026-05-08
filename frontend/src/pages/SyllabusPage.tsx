@@ -300,7 +300,7 @@ const SyllabusPage: React.FC = () => {
 
       {/* Form Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
           <div className="w-full max-w-lg bg-white rounded-[2.5rem] shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300 overflow-hidden border border-slate-100">
             {/* Header */}
             <div className="flex justify-between items-center px-10 py-8 bg-slate-900 text-white shrink-0">
@@ -311,8 +311,8 @@ const SyllabusPage: React.FC = () => {
               <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
             </div>
             
-            <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-              <div className="p-10 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
+            <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="p-10 space-y-6 overflow-y-auto flex-1 custom-scrollbar bg-white" data-lenis-prevent>
                 <div className="space-y-2">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Level <span className="text-rose-400">*</span></label>
                   <select 

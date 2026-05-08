@@ -257,9 +257,9 @@ router.get('/users', async (req, res) => {
       id: u.id,
       email: u.email,
       role: u.user_metadata?.role || u.app_metadata?.role || 'Staff',
-      academyName: academyMap.get(u.user_metadata?.academy_id || u.app_metadata?.academy_id) || 'Unknown',
-      lastSignIn: u.last_sign_in_at,
-      createdAt: u.created_at
+      academy_name: academyMap.get(u.user_metadata?.academy_id || u.app_metadata?.academy_id) || 'System Admin',
+      last_login: u.last_sign_in_at,
+      created_at: u.created_at
     }));
 
     sendSuccess(res, enhancedUsers);
@@ -274,17 +274,17 @@ router.get('/users', async (req, res) => {
 router.post('/user/:id/reset-password', async (req, res) => {
   try {
     const { id } = req.params;
-    
-    // In a real system, we'd send a reset email or return a temp password
-    // Using Supabase Admin to generate a password reset link
+    const { data: userRes, error: userError } = await supabaseAdmin.auth.admin.getUserById(id);
+    if (userError || !userRes?.user) throw new Error('User not found');
+
     const { data, error } = await supabaseAdmin.auth.admin.generateLink({
       type: 'recovery',
-      email: (await supabaseAdmin.auth.admin.getUserById(id)).data.user?.email || ''
+      email: userRes.user.email || ''
     });
 
     if (error) throw error;
 
-    await logSystemEvent('USER_PASSWORD_RESET', `Password reset link generated for user ID: ${id}`);
+    await logSystemEvent('USER_PASSWORD_RESET', `Password reset link generated for user: ${userRes.user.email}`);
     sendSuccess(res, { link: data.properties?.action_link }, 'Password reset link generated');
   } catch (err: any) {
     sendError(res, err.message);
@@ -304,6 +304,28 @@ router.post('/user/:id/logout', async (req, res) => {
 
     await logSystemEvent('USER_FORCE_LOGOUT', `User ID: ${id} forced logout by Super Admin`);
     sendSuccess(res, null, 'User logged out from all devices');
+  } catch (err: any) {
+    sendError(res, err.message);
+  }
+});
+
+/**
+ * PATCH /api/superadmin/user/:id/role
+ */
+router.patch('/user/:id/role', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { role } = req.body;
+
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(id, {
+      user_metadata: { role },
+      app_metadata: { role }
+    });
+
+    if (error) throw error;
+
+    await logSystemEvent('USER_ROLE_UPDATE', `User ID: ${id} role updated to ${role}`);
+    sendSuccess(res, null, 'User role updated');
   } catch (err: any) {
     sendError(res, err.message);
   }
@@ -358,11 +380,11 @@ router.get('/billing', async (req, res) => {
     sendSuccess(res, {
       payments: payments.slice(0, 50),
       stats: {
-        totalRevenue,
-        pendingInvoices,
-        activeSubscriptions: academiesCount?.count || 0
+        totalRevenue: totalRevenue || 0,
+        pendingInvoices: pendingInvoices || 0,
+        activeSubscriptions: academiesCount.count || 0
       },
-      revenueByMonth
+      revenueByMonth: revenueByMonth || []
     });
   } catch (err: any) {
     sendError(res, err.message);
@@ -399,6 +421,30 @@ router.get('/logs', async (req, res) => {
 });
 
 /**
+ * PATCH /api/superadmin/academy/:id
+ */
+router.patch('/academy/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+
+    const { data, error } = await supabaseAdmin
+      .from('academies')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    await logSystemEvent('ACADEMY_UPDATE', `Academy ${data.academy_name} updated: ${JSON.stringify(updates)}`, id);
+    sendSuccess(res, data, 'Academy updated successfully');
+  } catch (err: any) {
+    sendError(res, err.message);
+  }
+});
+
+/**
  * POST /api/superadmin/academy/:id/approve
  */
 router.post('/academy/:id/approve', async (req, res) => {
@@ -426,6 +472,54 @@ router.post('/academy/:id/approve', async (req, res) => {
 const academiesCount = { count: 0 };
 supabaseAdmin.from('academies').select('*', { count: 'exact', head: true }).eq('subscription_status', 'active').then(({ count }) => {
   academiesCount.count = count || 0;
+});
+
+/**
+ * DELETE /api/superadmin/academy/:id
+ */
+router.delete('/academy/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // First get the academy name for logging
+    const { data: academy } = await supabaseAdmin
+      .from('academies')
+      .select('academy_name')
+      .eq('id', id)
+      .single();
+
+    const { error } = await supabaseAdmin
+      .from('academies')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+    
+    await logSystemEvent('ACADEMY_DELETED', `Academy ${academy?.academy_name || id} was permanently deleted`);
+    sendSuccess(res, null, 'Academy deleted successfully');
+  } catch (err: any) {
+    sendError(res, err.message);
+  }
+});
+
+/**
+ * DELETE /api/superadmin/user/:id
+ */
+router.delete('/user/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const { data: userRes, error: userError } = await supabaseAdmin.auth.admin.getUserById(id);
+    const userEmail = userRes?.user?.email || id;
+
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(id);
+    if (error) throw error;
+    
+    await logSystemEvent('USER_DELETED', `User ${userEmail} was permanently deleted from the platform`);
+    sendSuccess(res, null, 'User deleted successfully');
+  } catch (err: any) {
+    sendError(res, err.message);
+  }
 });
 
 export default router;

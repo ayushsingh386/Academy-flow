@@ -70,8 +70,8 @@ const AddBatchModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
-      <div className="w-full max-w-lg bg-white rounded-[2.5rem] shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300 overflow-hidden border border-slate-100">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
+      <div className="w-full max-w-lg bg-white rounded-[2.5rem] shadow-2xl flex flex-col h-full max-h-[90vh] animate-in zoom-in-95 duration-300 overflow-hidden border border-slate-100">
         <div className="flex justify-between items-center px-10 py-8 bg-slate-900 text-white shrink-0">
           <div>
             <h2 className="text-xl font-bold italic uppercase tracking-tight">Create Batch</h2>
@@ -80,8 +80,8 @@ const AddBatchModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-8 space-y-5 overflow-y-auto flex-1 custom-scrollbar">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
+          <div className="p-8 space-y-6 overflow-y-auto flex-1 custom-scrollbar bg-white relative" data-lenis-prevent>
             {errors.submit && (
               <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold uppercase tracking-widest flex items-center">
                 <AlertCircle size={18} className="mr-3 shrink-0" /> {errors.submit}

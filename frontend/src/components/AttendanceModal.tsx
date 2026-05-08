@@ -185,7 +185,7 @@ const AttendanceModal: React.FC<Props> = ({ batchId, batchName, students, onClos
         </div>
 
         {/* Student list */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-2">
+        <div className="flex-1 overflow-y-auto p-4 space-y-2" data-lenis-prevent>
           {students.length === 0 ? (
             <div className="text-center py-10 text-gray-400">
               <Users size={32} className="mx-auto mb-2 opacity-40" />

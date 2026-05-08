@@ -208,5 +208,74 @@ router.get('/session/:sessionId', requireAuth, async (req: AuthRequest, res: Res
   }
 });
 
+/**
+ * POST /stripe/portal
+ * Creates a Stripe Billing Portal session for the academy owner
+ */
+router.post('/portal', requireAuth, async (req: AuthRequest, res: Response) => {
+  const { academyId } = req;
+
+  if (!stripe) {
+    return sendError(res, 'Stripe is not configured on this server. Please contact support.', 503);
+  }
+
+  const stripeClient = stripe;
+
+  try {
+    // 1. Fetch academy to check for existing customer ID
+    const { data: academy, error: academyErr } = await req.supabase!
+      .from('academies')
+      .select('academy_name, stripe_customer_id, email')
+      .eq('id', academyId)
+      .single();
+
+    if (academyErr || !academy) {
+      return sendError(res, 'Academy not found or unauthorized', 404);
+    }
+
+    let customerId = academy.stripe_customer_id;
+
+    // 2. If no customer ID exists, we should ideally have one from a previous subscription.
+    // If they are on a trial or manual plan, we might need to create one.
+    if (!customerId) {
+      // For safety, let's try to find by email first to avoid duplicates
+      const customers = await stripeClient.customers.list({
+        email: academy.email || undefined,
+        limit: 1
+      });
+
+      if (customers.data.length > 0) {
+        customerId = customers.data[0].id;
+      } else {
+        // Create new customer
+        const customer = await stripeClient.customers.create({
+          name: academy.academy_name || 'Academy Owner',
+          email: academy.email || undefined,
+          metadata: { academy_id: academyId }
+        });
+        customerId = customer.id;
+      }
+
+      // Update academy record with the new customer ID
+      await req.supabase!
+        .from('academies')
+        .update({ stripe_customer_id: customerId })
+        .eq('id', academyId);
+    }
+
+    // 3. Create Portal Session
+    const session = await stripeClient.billingPortal.sessions.create({
+      customer: customerId,
+      return_url: `${FRONTEND_URL}/settings?tab=billing`,
+    });
+
+    sendSuccess(res, { url: session.url }, 'Billing portal session created');
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to open billing portal';
+    console.error('[Stripe Portal Error]', message);
+    sendError(res, message, 500);
+  }
+});
+
 export default router;
 

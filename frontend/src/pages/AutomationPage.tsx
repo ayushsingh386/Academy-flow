@@ -11,6 +11,7 @@ import { useToast } from '../context/ToastContext';
 // ── Types ──────────────────────────────────────────────────────────────────
 interface AutomationRule {
   id: string;
+  name: string;
   trigger_event: string;
   action_type: string;
   action_config: any;
@@ -90,7 +91,14 @@ const AutomationPage: React.FC = () => {
   useEffect(() => { loadData(); }, [loadData]);
 
   const handleSaveRule = async () => {
-    if (!editingRule?.trigger_event || !editingRule?.action_type) return;
+    if (!editingRule?.name || editingRule.name.trim() === '') {
+      toast('Please provide a name for this automation rule', 'error');
+      return;
+    }
+    if (!editingRule?.trigger_event || !editingRule?.action_type) {
+      toast('Please select a trigger and an action', 'error');
+      return;
+    }
     setSaving(true);
     try {
       const method = editingRule.id ? 'PUT' : 'POST';
@@ -163,7 +171,7 @@ const AutomationPage: React.FC = () => {
           <button 
             onClick={() => {
               if (activeTab === 'workflows') {
-                setEditingRule({ trigger_event: 'lead_created', action_type: 'send_whatsapp', delay_minutes: 0, is_active: true });
+                setEditingRule({ name: '', trigger_event: 'lead_created', action_type: 'send_whatsapp', delay_minutes: 0, is_active: true });
                 setShowRuleModal(true);
               } else if (activeTab === 'templates') {
                 setEditingTemplate({ trigger_event: 'lead_created', message_body: '', is_active: true });
@@ -220,7 +228,7 @@ const AutomationPage: React.FC = () => {
                 <p className="text-sm text-slate-500 max-w-sm">Automate your lead follow-ups, demo reminders, and team assignments to save time and convert more leads.</p>
                 <button 
                   onClick={() => {
-                    setEditingRule({ trigger_event: 'lead_created', action_type: 'send_whatsapp', delay_minutes: 0, is_active: true });
+                    setEditingRule({ name: '', trigger_event: 'lead_created', action_type: 'send_whatsapp', delay_minutes: 0, is_active: true });
                     setShowRuleModal(true);
                   }}
                   className="mt-6 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-blue-700 transition-all"
@@ -240,10 +248,12 @@ const AutomationPage: React.FC = () => {
                           {TRIGGER_EVENTS.find(e => e.id === rule.trigger_event)?.icon ? React.createElement(TRIGGER_EVENTS.find(e => e.id === rule.trigger_event)!.icon, { size: 18 }) : <Zap size={18} />}
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-xs font-bold text-slate-900">
+                          <span className="text-sm font-bold text-slate-900">
+                            {rule.name}
+                          </span>
+                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
                             {TRIGGER_EVENTS.find(e => e.id === rule.trigger_event)?.label || rule.trigger_event}
                           </span>
-                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Trigger Event</span>
                         </div>
                       </div>
                       
@@ -419,6 +429,18 @@ const AutomationPage: React.FC = () => {
             </div>
             
             <div className="p-8 space-y-6 overflow-y-auto">
+              {/* Name */}
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-3">Rule Name</label>
+                <input 
+                  type="text"
+                  value={editingRule?.name || ''}
+                  onChange={e => setEditingRule(prev => ({ ...prev!, name: e.target.value }))}
+                  className="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-600 transition-all"
+                  placeholder="e.g. Welcome Message for New Leads"
+                />
+              </div>
+
               {/* Trigger */}
               <div>
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-3">Trigger Event</label>

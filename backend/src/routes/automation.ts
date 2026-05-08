@@ -25,15 +25,30 @@ router.get('/rules', requireAuth, async (req: AuthRequest, res: Response) => {
 router.post('/rules', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
-    const ruleData = req.body;
+    const { id, ...ruleData } = req.body;
+    
+    // Construct valid record
+    const record: any = {
+      ...ruleData,
+      academy_id: academyId,
+      updated_at: new Date().toISOString()
+    };
+
+    // Ensure name is present to avoid not-null constraint violation
+    if (!record.name || record.name.trim() === '') {
+      record.name = `${record.trigger_event || 'New Rule'} - ${new Date().toLocaleDateString()}`;
+    }
+
+    // Only include ID if it's a valid string (for updates)
+    if (id && typeof id === 'string' && id.trim() !== '') {
+      record.id = id;
+    }
+    
+    console.log('[Automation Rule Create/Update]', { academyId, record });
 
     const { data, error } = await req.supabase!
       .from('automation_rules')
-      .upsert({
-        ...ruleData,
-        academy_id: academyId,
-        updated_at: new Date().toISOString()
-      })
+      .upsert(record)
       .select()
       .single();
 
@@ -51,12 +66,21 @@ router.put('/rules/:id', requireAuth, async (req: AuthRequest, res: Response) =>
     const { id } = req.params;
     const ruleData = req.body;
 
+    // Ensure name is present to avoid not-null constraint violation
+    const updates: any = {
+      ...ruleData,
+      updated_at: new Date().toISOString()
+    };
+
+    if (!updates.name || updates.name.trim() === '') {
+      // Don't overwrite if it's already there but just missing from this update
+      // but in PUT we usually get the full object
+      delete updates.name; 
+    }
+
     const { data, error } = await req.supabase!
       .from('automation_rules')
-      .update({
-        ...ruleData,
-        updated_at: new Date().toISOString()
-      })
+      .update(updates)
       .eq('id', id)
       .eq('academy_id', academyId)
       .select()
@@ -95,7 +119,7 @@ router.get('/activity/:id', requireAuth, async (req: AuthRequest, res: Response)
     const { academyId } = req;
 
     const { data, error } = await req.supabase!
-      .from('lead_activity_log')
+      .from('lead_activities')
       .select('*')
       .eq('lead_id', id)
       .eq('academy_id', academyId)

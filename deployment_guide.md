@@ -1,4 +1,4 @@
-# 🚀 Production Deployment Guide: Chess CRM
+# 🚀 Production Deployment Guide: AcademyFlow
 
 This guide provides a step-by-step roadmap to deploying the Chess Academy CRM to production using the best-in-class platforms for uptime, speed, and security.
 

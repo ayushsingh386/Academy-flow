@@ -16,6 +16,7 @@ const StudentSchema = z.object({
   level: z.string().max(50).optional().default('Beginner'),
   rating: z.number().min(100).max(3500).optional().default(800),
   lichess_username: z.string().max(100).optional().nullable(),
+  fide_id: z.string().max(50).optional().nullable(),
   batch_id: z.string().uuid().optional().nullable(),
   coach_id: z.string().uuid().optional().nullable(),
   session_rate: z.number().min(0).optional().default(0),

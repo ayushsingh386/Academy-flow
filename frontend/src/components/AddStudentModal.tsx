@@ -15,13 +15,14 @@ const VALID_LEVELS = ['Beginner', 'Adv Beginner', 'Intermediate', 'Semi-Advance'
 const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
   const [formData, setFormData] = useState({
     name: '', age: '', parent_name: '', phone: '', email: '',
-    level: 'Beginner', rating: '800', lichess_username: '', batch_id: '',
+    level: 'Beginner', rating: '800', lichess_username: '', batch_id: '', coach_id: '',
     fide_id: '', scholarship_amount: '0', discount_type: 'NONE'
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [batches, setBatches] = useState<{ id: string; name: string }[]>([]);
+  const [coaches, setCoaches] = useState<{ id: string; name: string }[]>([]);
 
   const [render, setRender] = useState(isOpen);
 
@@ -30,6 +31,9 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
       setRender(true);
       fetchWithAuth('/batches')
         .then((data: unknown) => setBatches(Array.isArray(data) ? (data as { id: string; name: string }[]) : []))
+        .catch(console.error);
+      fetchWithAuth('/coaches')
+        .then((data: unknown) => setCoaches(Array.isArray(data) ? (data as { id: string; name: string }[]) : []))
         .catch(console.error);
       setErrors({});
     } else {
@@ -94,6 +98,7 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
           lichess_username: formData.lichess_username.trim() || undefined,
           fide_id: formData.fide_id.trim() || undefined,
           batch_id: formData.batch_id || null,
+          coach_id: formData.coach_id || null,
           scholarship_amount: formData.scholarship_amount ? parseFloat(formData.scholarship_amount) : 0,
           discount_type: formData.discount_type
         })
@@ -114,7 +119,7 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
 
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4">
       <div className="w-full max-w-lg bg-white rounded-[2.5rem] shadow-2xl flex flex-col max-h-[90vh] overflow-hidden border border-slate-100">
         {/* Header */}
         <div className="flex justify-between items-center px-10 py-8 bg-slate-900 text-white shrink-0">
@@ -125,8 +130,8 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden">
-          <div className="p-8 space-y-5 overflow-y-auto flex-1 custom-scrollbar">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
+          <div className="p-8 space-y-5 overflow-y-auto flex-1 custom-scrollbar bg-white" data-lenis-prevent>
             {errors.submit && (
               <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold flex items-center">
                 <AlertCircle size={18} className="mr-3 shrink-0" /> {errors.submit}
@@ -193,14 +198,21 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
                   placeholder="800" value={formData.rating} onChange={e => handleChange('rating', e.target.value)} />
                 {errors.rating && <p className="text-[10px] text-rose-400 font-bold uppercase tracking-widest ml-1">{errors.rating}</p>}
               </div>
-              <div className="space-y-1 col-span-2">
+              <div className="space-y-1">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Select Batch</label>
                 <select className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 transition-all appearance-none"
                   value={formData.batch_id} onChange={e => handleChange('batch_id', e.target.value)}>
                   <option value="">No Batch Assigned</option>
                   {batches.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
                 </select>
-                <p className="text-[9px] text-slate-400 font-medium ml-1">Assigned coach will be notified</p>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Select Coach</label>
+                <select className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 transition-all appearance-none"
+                  value={formData.coach_id} onChange={e => handleChange('coach_id', e.target.value)}>
+                  <option value="">No Coach Assigned</option>
+                  {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
               </div>
               <div className="grid grid-cols-2 gap-4 col-span-2 p-4 bg-blue-50/50 rounded-2xl border border-blue-100/50">
                 <div className="space-y-1">

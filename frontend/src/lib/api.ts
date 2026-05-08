@@ -9,13 +9,13 @@ import { supabase } from './supabase';
  * API Configuration
  * Uses environment variable VITE_API_URL if present, otherwise defaults to localhost.
  */
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+export const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api';
 
 /**
  * Fetch Public (No Authentication)
  * Use this for login, signup, and public check-in pages.
  */
-export const fetchPublic = async (endpoint: string, options: RequestInit = {}) => {
+export const fetchPublic = async <T = any>(endpoint: string, options: RequestInit = {}): Promise<T> => {
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
     headers: {
@@ -37,7 +37,7 @@ export const fetchPublic = async (endpoint: string, options: RequestInit = {}) =
  * Fetch with Authentication
  * Automatically attaches Supabase or Staff tokens.
  */
-export const fetchWithAuth = async (endpoint: string, options: RequestInit & { isBlob?: boolean } = {}) => {
+export const fetchWithAuth = async <T = any>(endpoint: string, options: RequestInit & { isBlob?: boolean } = {}): Promise<T> => {
   // 1. Get current session or staff token
   const { data: { session } } = await supabase.auth.getSession();
   let token = session?.access_token;
@@ -96,7 +96,7 @@ export const fetchWithAuth = async (endpoint: string, options: RequestInit & { i
   }
 
   if (options.isBlob) {
-    return response;
+    return response as unknown as T;
   }
 
   const json = await response.json();

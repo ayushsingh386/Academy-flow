@@ -10,13 +10,14 @@ import {
 } from 'lucide-react';
 import { fetchWithAuth } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
+import type { SystemLog } from '../../types/super-admin';
 
 const Communications: React.FC = () => {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [type, setType] = useState('info');
   const [loading, setLoading] = useState(false);
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<SystemLog[]>([]);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -56,8 +57,8 @@ const Communications: React.FC = () => {
     <div className="space-y-8">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Platform Communications</h1>
-        <p className="text-slate-500">Send announcements and broadcasts to all academies</p>
+        <h1 className="text-sm font-bold text-slate-900 tracking-tight">Platform Communications</h1>
+        <p className="text-[11px] text-slate-500 font-medium uppercase tracking-widest mt-0.5">Global announcements and broadcasts</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -67,7 +68,7 @@ const Communications: React.FC = () => {
             <div className="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
               <Megaphone className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-slate-900">Create New Broadcast</h3>
+            <h3 className="text-sm font-bold text-slate-900">Create New Broadcast</h3>
           </div>
 
           <form onSubmit={handleBroadcast} className="space-y-4">

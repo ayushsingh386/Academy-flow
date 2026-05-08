@@ -40,7 +40,16 @@ export const LeadProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user, academy, fetchLeads]);
 
   const addLead = async (leadData: Partial<Lead> & { assigned_coach_id?: string }) => {
-    const payload: Record<string, any> = {
+    const payload: {
+      student_name?: string;
+      parent_name?: string;
+      phone?: string;
+      email?: string;
+      source: string;
+      student_age?: number;
+      student_level?: string;
+      assigned_coach_id?: string;
+    } = {
       student_name: leadData.studentName,
       parent_name: leadData.parentName,
       phone: leadData.phone,
@@ -134,7 +143,7 @@ export const LeadProvider: React.FC<{ children: React.ReactNode }> = ({ children
         method: 'PUT',
         body: JSON.stringify({ lead_status: status })
       });
-      setLeads(prev => prev.map(l => l.id === id ? { ...l, leadStatus: status as any } : l));
+      setLeads(prev => prev.map(l => l.id === id ? { ...l, leadStatus: status as 'active' | 'inactive' | 'cold' } : l));
     } catch (err) {
       console.error('Failed to update status:', err);
       await fetchLeads();

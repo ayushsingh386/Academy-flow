@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import { 
   Users, UserPlus, DollarSign, Target, Zap,
   Sparkles, BookOpen, TrendingUp, MessageSquare, CreditCard, ChevronRight, Loader2,
@@ -33,12 +34,12 @@ const AiQuickActions: React.FC = () => {
   };
 
   return (
-    <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-[2.5rem] p-10 text-white relative overflow-hidden shadow-2xl shadow-slate-900/40">
+    <div className="bg-slate-900 rounded-2xl p-8 text-white relative overflow-hidden shadow-xl shadow-slate-900/20">
       <div className="absolute -top-10 -right-10 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl" />
       <div className="absolute -bottom-10 -left-10 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl" />
       <div className="relative">
         <div className="flex items-center gap-4 mb-8">
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-[1.25rem] flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/10">
             <Sparkles size={20} className="text-white animate-pulse" />
           </div>
           <div>
@@ -51,7 +52,7 @@ const AiQuickActions: React.FC = () => {
           <button
             onClick={scoreAllLeads}
             disabled={scoring}
-            className="w-full flex items-center justify-between p-5 bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.05] rounded-[1.5rem] transition-all group active:scale-[0.98]"
+            className="w-full flex items-center justify-between p-4 bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.05] rounded-xl transition-all group active:scale-[0.98]"
           >
             <div className="flex items-center gap-4 text-left">
               <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
@@ -80,7 +81,7 @@ const AiQuickActions: React.FC = () => {
             <button
               key={item.label}
               onClick={() => navigate(item.path)}
-              className="w-full flex items-center justify-between p-5 bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.05] rounded-[1.5rem] transition-all group active:scale-[0.98]"
+              className="w-full flex items-center justify-between p-4 bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.05] rounded-xl transition-all group active:scale-[0.98]"
             >
               <div className="flex items-center gap-4 text-left">
                 <div className={`w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center ${item.color} group-hover:scale-110 transition-transform`}>
@@ -112,7 +113,7 @@ const SubscriptionBanner: React.FC = () => {
   if (!usage || usage.plan !== 'FREE') return null;
 
   return (
-    <div className="p-5 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-[2rem] text-white flex items-center justify-between flex-wrap gap-4">
+    <div className="p-4 bg-blue-600 rounded-2xl text-white flex items-center justify-between flex-wrap gap-4">
       <div className="flex items-center gap-3">
         <Zap size={20} className="text-amber-300" />
         <div>
@@ -137,7 +138,7 @@ const DashboardPage = () => {
     totalRevenue: number;
     levels: Record<string, number>;
   } | null>(null);
-  const [leadTrendData, setLeadTrendData] = useState<{ date: string; count: number }[]>([]);
+  const [leadTrendData, setLeadTrendData] = useState<{ month: string; leads: number; enrolled: number }[]>([]);
   const [erpStats, setErpStats] = useState<{
     demosScheduled: number; demosCompleted: number;
     pendingFollowUps: number; openEmergencies: number;
@@ -158,12 +159,12 @@ const DashboardPage = () => {
         fetchWithAuth('/coaches').catch(() => []),
         fetchWithAuth('/batches').catch(() => []),
       ]);
-      const demoArr = Array.isArray(demos) ? demos : [];
+      const demoArr: { status: string }[] = Array.isArray(demos) ? demos : [];
       setErpStats({
-        demosScheduled: demoArr.filter((d: { status: string }) => d.status === 'SCHEDULED').length,
-        demosCompleted: demoArr.filter((d: { status: string }) => d.status === 'COMPLETED').length,
+        demosScheduled: demoArr.filter(d => d.status === 'SCHEDULED').length,
+        demosCompleted: demoArr.filter(d => d.status === 'COMPLETED').length,
         pendingFollowUps: Array.isArray(followUps) ? followUps.length : 0,
-        openEmergencies: emergencies?.count ?? 0,
+        openEmergencies: (emergencies as { count: number })?.count ?? 0,
         extraSessionsUpcoming: Array.isArray(sessions) ? sessions.length : 0,
         coachesCount: Array.isArray(coaches) ? coaches.length : 0,
         batchesCount: Array.isArray(batches) ? batches.length : 0,
@@ -208,16 +209,21 @@ const DashboardPage = () => {
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 sm:space-y-8 max-w-7xl mx-auto animate-in fade-in duration-700">
+    <motion.div 
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6 }}
+      className="p-4 sm:p-6 space-y-6 sm:space-y-8 max-w-7xl mx-auto"
+    >
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
-            <Zap className="text-blue-600 fill-blue-600" size={24} />
-            {role} Dashboard
+          <h1 className="text-4xl font-bold text-slate-900 tracking-tight flex items-center gap-4">
+            <Zap className="text-blue-600 fill-blue-600" size={28} />
+            {role} Hub
           </h1>
-          <p className="text-xs font-medium text-slate-400 mt-1">
-            Welcome back! Here's what's happening today.
+          <p className="text-sm font-medium text-slate-400 mt-1">
+            System pulse: Normal. All modules synchronized.
           </p>
         </div>
         
@@ -285,18 +291,18 @@ const DashboardPage = () => {
 
       {/* Onboarding Wizard (Empty State) */}
       {dbStats && dbStats.studentCount === 0 && dbStats.leadCount === 0 && (role === 'Owner' || role === 'Admin') && (
-        <div className="bg-gradient-to-br from-indigo-600 to-blue-700 rounded-[2.5rem] p-8 sm:p-10 text-white shadow-xl shadow-blue-500/20 relative overflow-hidden">
+        <div className="bg-blue-600 rounded-2xl p-6 sm:p-8 text-white shadow-xl shadow-blue-600/10 relative overflow-hidden">
           <div className="absolute -top-10 -right-10 w-48 h-48 bg-white/10 rounded-full blur-3xl" />
           <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
             <div className="max-w-md">
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight">Welcome to AcademyFlow! Let's get you set up.</h2>
-              <p className="text-blue-100 mt-3 text-sm font-medium">Follow these three steps to activate your academy and start managing students.</p>
+              <h2 className="text-3xl font-bold tracking-tight leading-tight">Initialize AcademyFlow.</h2>
+              <p className="text-blue-100 mt-3 text-sm font-medium">Follow the tactical roadmap to activate your premium management suite.</p>
             </div>
             <div className="flex flex-col gap-4 w-full md:w-auto">
               {/* Step 1: Add Coach */}
               <button 
                 onClick={() => navigate('/coaches')}
-                className={`flex items-center justify-between gap-6 px-6 py-4 rounded-[1.5rem] transition-all w-full md:w-80 ${(erpStats?.coachesCount || 0) > 0 ? 'bg-white/10 border border-white/20' : 'bg-white text-blue-600 shadow-lg hover:scale-105 active:scale-95'}`}
+                className={`flex items-center justify-between gap-6 px-6 py-4 rounded-xl transition-all w-full md:w-80 ${(erpStats?.coachesCount || 0) > 0 ? 'bg-white/10 border border-white/20' : 'bg-white text-blue-600 shadow-lg hover:scale-105 active:scale-95'}`}
               >
                 <div className="flex items-center gap-4 text-left">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${(erpStats?.coachesCount || 0) > 0 ? 'bg-emerald-500 text-white' : 'bg-blue-100 text-blue-600'}`}>
@@ -313,7 +319,7 @@ const DashboardPage = () => {
               {/* Step 2: Create Batch */}
               <button 
                 onClick={() => navigate('/batches')}
-                className={`flex items-center justify-between gap-6 px-6 py-4 rounded-[1.5rem] transition-all w-full md:w-80 ${(erpStats?.batchesCount || 0) > 0 ? 'bg-white/10 border border-white/20' : ((erpStats?.coachesCount || 0) > 0 ? 'bg-white text-blue-600 shadow-lg hover:scale-105 active:scale-95' : 'bg-white/5 border border-white/10 text-white/50 cursor-not-allowed')}`}
+                className={`flex items-center justify-between gap-6 px-6 py-4 rounded-xl transition-all w-full md:w-80 ${(erpStats?.batchesCount || 0) > 0 ? 'bg-white/10 border border-white/20' : ((erpStats?.coachesCount || 0) > 0 ? 'bg-white text-blue-600 shadow-lg hover:scale-105 active:scale-95' : 'bg-white/5 border border-white/10 text-white/50 cursor-not-allowed')}`}
               >
                 <div className="flex items-center gap-4 text-left">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${(erpStats?.batchesCount || 0) > 0 ? 'bg-emerald-500 text-white' : ((erpStats?.coachesCount || 0) > 0 ? 'bg-blue-100 text-blue-600' : 'bg-white/10 text-white/50')}`}>
@@ -330,7 +336,7 @@ const DashboardPage = () => {
               {/* Step 3: Add Lead */}
               <button 
                 onClick={() => navigate('/leads')}
-                className={`flex items-center justify-between gap-6 px-6 py-4 rounded-[1.5rem] transition-all w-full md:w-80 ${(dbStats?.leadCount || 0) > 0 ? 'bg-white/10 border border-white/20' : ((erpStats?.batchesCount || 0) > 0 ? 'bg-white text-blue-600 shadow-lg hover:scale-105 active:scale-95' : 'bg-white/5 border border-white/10 text-white/50 cursor-not-allowed')}`}
+                className={`flex items-center justify-between gap-6 px-6 py-4 rounded-xl transition-all w-full md:w-80 ${(dbStats?.leadCount || 0) > 0 ? 'bg-white/10 border border-white/20' : ((erpStats?.batchesCount || 0) > 0 ? 'bg-white text-blue-600 shadow-lg hover:scale-105 active:scale-95' : 'bg-white/5 border border-white/10 text-white/50 cursor-not-allowed')}`}
               >
                 <div className="flex items-center gap-4 text-left">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${(dbStats?.leadCount || 0) > 0 ? 'bg-emerald-500 text-white' : ((erpStats?.batchesCount || 0) > 0 ? 'bg-blue-100 text-blue-600' : 'bg-white/10 text-white/50')}`}>
@@ -366,8 +372,8 @@ const DashboardPage = () => {
                 </div>
               </div>
               <div className="mt-4">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{stat.title}</p>
-                <h3 className="text-2xl font-bold text-slate-900 mt-0.5 tracking-tight">{stat.value}</h3>
+                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em]">{stat.title}</p>
+                <h3 className="text-3xl font-bold text-slate-900 mt-1 tracking-tighter">{stat.value}</h3>
               </div>
             </div>
           ))}
@@ -375,7 +381,7 @@ const DashboardPage = () => {
       )}
 
       {/* Today's Focus (ERP Status) */}
-      <div className="bg-slate-50/50 p-6 rounded-[2rem] border border-slate-100">
+      <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100">
         <div className="flex items-center justify-between mb-4 px-2">
           <h3 className="text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
             <Clock size={14} className="text-blue-600" />
@@ -408,11 +414,16 @@ const DashboardPage = () => {
       {/* Charts + AI Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 pb-4">
         {/* Lead Velocity Chart */}
-        <div className="lg:col-span-2 p-5 sm:p-8 bg-white rounded-2xl shadow-sm border border-slate-100">
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          className="lg:col-span-2 p-5 sm:p-8 bg-white rounded-2xl shadow-sm border border-slate-100"
+        >
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Lead Velocity</h3>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Enrollment Conversion</p>
+              <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Academy Velocity</h3>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Growth Conversion Engine</p>
             </div>
           </div>
           {leadTrendData.length === 0 ? (
@@ -431,7 +442,7 @@ const DashboardPage = () => {
               </ResponsiveContainer>
             </div>
           )}
-        </div>
+        </motion.div>
 
         <div className="space-y-6">
           <TodayTasks />
@@ -459,7 +470,7 @@ const DashboardPage = () => {
       {/* Modals */}
       <AddLeadModal isOpen={isAddLeadOpen} onClose={() => setIsAddLeadOpen(false)} />
       <AddStudentModal isOpen={isAddStudentOpen} onClose={() => setIsAddStudentOpen(false)} onSuccess={() => { setIsAddStudentOpen(false); loadERP(); }} />
-    </div>
+    </motion.div>
   );
 };
 

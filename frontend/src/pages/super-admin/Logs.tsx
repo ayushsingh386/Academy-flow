@@ -42,8 +42,8 @@ const Logs: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">System Audit Logs</h1>
-          <p className="text-slate-500">Track administrative actions and system events</p>
+          <h1 className="text-sm font-bold text-slate-900 tracking-tight">System Audit Logs</h1>
+          <p className="text-[11px] text-slate-500 font-medium uppercase tracking-widest mt-0.5">Track administrative actions</p>
         </div>
         <div className="flex items-center gap-3">
           <button className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-all">

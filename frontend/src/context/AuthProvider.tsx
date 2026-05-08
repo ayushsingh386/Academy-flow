@@ -4,6 +4,15 @@ import type { User } from '@supabase/supabase-js';
 import { AuthContext, type Role, type AcademyInfo, DEFAULT_ACADEMY } from './AuthContext';
 import { jwtDecode } from 'jwt-decode';
 
+interface StaffJWTPayload {
+  id: string;
+  username: string;
+  role: string;
+  academyId: string;
+  permissions: string[];
+  exp: number;
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<Role | null>(null);
@@ -59,8 +68,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshAcademy = async () => {
      let academyId = user?.user_metadata?.academy_id;
      if (!academyId && localStorage.getItem('staff_token')) {
-        const decoded: any = jwtDecode(localStorage.getItem('staff_token')!);
-        academyId = decoded.academyId;
+        const staffToken = localStorage.getItem('staff_token');
+        if (staffToken) {
+          const decoded = jwtDecode<StaffJWTPayload>(staffToken);
+          academyId = decoded.academyId;
+        }
      }
      if (academyId) await fetchAcademyDetails(academyId, false, true);
   };
@@ -102,18 +114,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
     };
 
-    if (academy.primary_color) {
-      root.style.setProperty('--primary', hexToHsl(academy.primary_color));
+    if (academy?.primary_color) {
+      const hsl = hexToHsl(academy.primary_color);
+      const l = parseInt(hsl.split(' ')[2]);
+      root.style.setProperty('--primary', hsl);
+      root.style.setProperty('--ring', hsl);
+      // Auto-calculate foreground for contrast
+      const fg = l > 70 ? '222.2 47.4% 11.2%' : '210 40% 98%';
+      root.style.setProperty('--primary-foreground', fg);
     }
-    if (academy.secondary_color) {
-      root.style.setProperty('--secondary', hexToHsl(academy.secondary_color));
+    if (academy?.secondary_color) {
+      const hsl = hexToHsl(academy.secondary_color);
+      root.style.setProperty('--secondary', hsl);
     }
   }, [academy]);
 
   useEffect(() => {
     let isMounted = true;
 
-    const handleSession = async (session: any) => {
+    const handleSession = async (session: { user: User | null } | null) => {
       if (!isMounted) return;
       
       const currentUser = session?.user ?? null;
@@ -155,9 +174,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const staffToken = localStorage.getItem('staff_token');
         if (staffToken) {
           try {
-            const decoded: any = jwtDecode(staffToken);
+            const decoded = jwtDecode<StaffJWTPayload>(staffToken);
             if (decoded.exp * 1000 > Date.now()) {
-              setUser({ id: decoded.id, email: decoded.username } as any);
+              setUser({ id: decoded.id, email: decoded.username } as User);
               setRole(decoded.role as Role);
               setPermissions(decoded.permissions || []);
               if (decoded.academyId) await fetchAcademyDetails(decoded.academyId);

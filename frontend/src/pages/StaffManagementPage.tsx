@@ -347,147 +347,149 @@ const StaffManagementPage: React.FC = () => {
 
       {/* Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl border border-gray-100 flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-300">
-            <div className="px-8 py-6 border-b border-slate-50 bg-slate-900">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl border border-gray-100 flex flex-col h-full max-h-[85vh] animate-in zoom-in-95 duration-300 overflow-hidden">
+            <div className="px-8 py-6 border-b border-slate-50 bg-slate-900 shrink-0">
               <h2 className="text-xl font-semibold text-white tracking-tight italic uppercase">
                 {editingStaff ? 'Edit Staff Details' : 'Add New Staff'}
               </h2>
             </div>
             
-            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
-              <div className="grid grid-cols-1 gap-4">
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Username *</label>
-                  <input 
-                    required 
-                    disabled={!!editingStaff}
-                    className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all disabled:opacity-50"
-                    placeholder="unique_username" 
-                    value={formData.username} 
-                    onChange={e => setFormData({ ...formData, username: e.target.value })} 
-                  />
-                </div>
-                {!editingStaff && (
+            <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
+              <div className="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar min-h-0 bg-white relative" data-lenis-prevent>
+                <div className="grid grid-cols-1 gap-4">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Password *</label>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Username *</label>
                     <input 
                       required 
-                      type="password"
-                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
-                      placeholder="••••••••" 
-                      value={formData.password} 
-                      onChange={e => setFormData({ ...formData, password: e.target.value })} 
+                      disabled={!!editingStaff}
+                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all disabled:opacity-50"
+                      placeholder="unique_username" 
+                      value={formData.username} 
+                      onChange={e => setFormData({ ...formData, username: e.target.value })} 
                     />
                   </div>
-                )}
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Full Name</label>
-                  <input 
-                    className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
-                    placeholder="John Doe" 
-                    value={formData.full_name} 
-                    onChange={e => setFormData({ ...formData, full_name: e.target.value })} 
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Email</label>
-                    <input 
-                      type="email"
-                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
-                      placeholder="admin@example.com" 
-                      value={formData.email} 
-                      onChange={e => setFormData({ ...formData, email: e.target.value })} 
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Phone</label>
-                    <input 
-                      type="tel"
-                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
-                      placeholder="+91..." 
-                      value={formData.phone} 
-                      onChange={e => setFormData({ ...formData, phone: e.target.value })} 
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Role *</label>
-                  <select 
-                    className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 font-bold outline-none"
-                    value={formData.role} 
-                    onChange={e => handleRoleChange(e.target.value as Staff['role'])}
-                  >
-                    <option value="Admin">Admin</option>
-                    <option value="Coach">Coach</option>
-                    <option value="Sales Person">Sales Person</option>
-                  </select>
-                </div>
-
-                <div className="space-y-3">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Page Access</label>
-                  <div className="grid grid-cols-2 gap-2 p-4 bg-slate-50 rounded-[2rem] border border-slate-100">
-                    {MODULES.map(module => (
-                      <button
-                        key={module}
-                        type="button"
-                        onClick={() => togglePermission(module)}
-                        className={`px-3 py-2 rounded-xl text-[9px] font-bold uppercase tracking-widest border transition-all flex items-center justify-between ${
-                          formData.permissions.includes(module)
-                            ? 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-200'
-                            : 'bg-white border-slate-200 text-slate-400 hover:border-blue-200'
-                        }`}
-                      >
-                        {module}
-                        {formData.permissions.includes(module) ? <Shield size={10} fill="currentColor" /> : <div className="w-2.5 h-2.5 rounded-full border border-slate-200" />}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-[9px] text-slate-400 font-medium italic ml-2">* Permissions are pre-filled based on role, but can be customized here.</p>
-                </div>
-
-                {formData.role === 'Coach' && (
-                  <div className="grid grid-cols-2 gap-4 animate-in slide-in-from-top-2 duration-300">
+                  {!editingStaff && (
                     <div>
-                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Experience (Years)</label>
+                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Password *</label>
                       <input 
-                        type="number"
+                        required 
+                        type="password"
                         className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
-                        placeholder="e.g. 5" 
-                        value={formData.experience_years} 
-                        onChange={e => setFormData({ ...formData, experience_years: e.target.value })} 
+                        placeholder="••••••••" 
+                        value={formData.password} 
+                        onChange={e => setFormData({ ...formData, password: e.target.value })} 
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Full Name</label>
+                    <input 
+                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
+                      placeholder="John Doe" 
+                      value={formData.full_name} 
+                      onChange={e => setFormData({ ...formData, full_name: e.target.value })} 
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Email</label>
+                      <input 
+                        type="email"
+                        className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
+                        placeholder="admin@example.com" 
+                        value={formData.email} 
+                        onChange={e => setFormData({ ...formData, email: e.target.value })} 
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Specialization</label>
+                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Phone</label>
                       <input 
+                        type="tel"
                         className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
-                        placeholder="e.g. Openings" 
-                        value={formData.specialization} 
-                        onChange={e => setFormData({ ...formData, specialization: e.target.value })} 
+                        placeholder="+91..." 
+                        value={formData.phone} 
+                        onChange={e => setFormData({ ...formData, phone: e.target.value })} 
                       />
                     </div>
                   </div>
-                )}
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Role *</label>
+                    <select 
+                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 font-bold outline-none"
+                      value={formData.role} 
+                      onChange={e => handleRoleChange(e.target.value as Staff['role'])}
+                    >
+                      <option value="Admin">Admin</option>
+                      <option value="Coach">Coach</option>
+                      <option value="Sales Person">Sales Person</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-3">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Page Access</label>
+                    <div className="grid grid-cols-2 gap-2 p-4 bg-slate-50 rounded-[2rem] border border-slate-100">
+                      {MODULES.map(module => (
+                        <button
+                          key={module}
+                          type="button"
+                          onClick={() => togglePermission(module)}
+                          className={`px-3 py-2 rounded-xl text-[9px] font-bold uppercase tracking-widest border transition-all flex items-center justify-between ${
+                            formData.permissions.includes(module)
+                              ? 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-200'
+                              : 'bg-white border-slate-200 text-slate-400 hover:border-blue-200'
+                          }`}
+                        >
+                          {module}
+                          {formData.permissions.includes(module) ? <Shield size={10} fill="currentColor" /> : <div className="w-2.5 h-2.5 rounded-full border border-slate-200" />}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[9px] text-slate-400 font-medium italic ml-2">* Permissions are pre-filled based on role, but can be customized here.</p>
+                  </div>
+
+                  {formData.role === 'Coach' && (
+                    <div className="grid grid-cols-2 gap-4 animate-in slide-in-from-top-2 duration-300">
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Experience (Years)</label>
+                        <input 
+                          type="number"
+                          className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
+                          placeholder="e.g. 5" 
+                          value={formData.experience_years} 
+                          onChange={e => setFormData({ ...formData, experience_years: e.target.value })} 
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1 mb-1 block">Specialization</label>
+                        <input 
+                          className="w-full px-4 py-3.5 rounded-2xl border border-slate-100 bg-slate-50/50 focus:bg-white focus:ring-2 focus:ring-blue-600 outline-none font-bold transition-all"
+                          placeholder="e.g. Openings" 
+                          value={formData.specialization} 
+                          onChange={e => setFormData({ ...formData, specialization: e.target.value })} 
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-8 border-t border-slate-50 flex gap-3 shrink-0">
+                <button 
+                  type="button" 
+                  onClick={() => setShowModal(false)}
+                  className="w-1/3 py-4 bg-white border border-slate-200 text-slate-900 font-bold text-[10px] uppercase tracking-widest rounded-2xl hover:bg-slate-50 transition-all"
+                >
+                  Cancel
+                </button>
+                <button 
+                  type="submit"
+                  className="flex-1 py-4 bg-slate-900 text-white font-bold text-[10px] uppercase tracking-widest rounded-2xl hover:bg-slate-800 shadow-xl shadow-slate-900/10 transition-all"
+                >
+                  {editingStaff ? 'Update Staff' : 'Add Staff'}
+                </button>
               </div>
             </form>
-
-            <div className="p-8 border-t border-slate-50 flex gap-3">
-              <button 
-                type="button" 
-                onClick={() => setShowModal(false)}
-                className="w-1/3 py-4 bg-white border border-slate-200 text-slate-900 font-bold text-[10px] uppercase tracking-widest rounded-2xl hover:bg-slate-50 transition-all"
-              >
-                Cancel
-              </button>
-              <button 
-                onClick={handleSubmit}
-                className="flex-1 py-4 bg-slate-900 text-white font-bold text-[10px] uppercase tracking-widest rounded-2xl hover:bg-slate-800 shadow-xl shadow-slate-900/10 transition-all"
-              >
-                {editingStaff ? 'Update Staff' : 'Add Staff'}
-              </button>
-            </div>
           </div>
         </div>
       )}

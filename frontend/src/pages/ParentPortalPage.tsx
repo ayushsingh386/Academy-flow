@@ -383,7 +383,7 @@ const ParentPortalPage: React.FC = () => {
                     ) : (
                       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         {/* Report List */}
-                        <div className="lg:col-span-1 space-y-2 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
+                        <div className="lg:col-span-1 space-y-2 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar" data-lenis-prevent>
                           {reports.map(r => (
                             <button
                               key={r.id}

@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { WhatsAppService } from './WhatsAppService';
+import { supabase as systemClient } from '../config/supabase';
 
 export type TriggerEvent = 
   | 'lead_created' 
@@ -14,6 +15,7 @@ export type TriggerEvent =
 export interface AutomationRule {
   id: string;
   academy_id: string;
+  name: string;
   trigger_event: TriggerEvent;
   condition: any;
   action_type: 'assign_sales' | 'auto_assign' | 'send_whatsapp' | 'create_task' | 'mark_next_action';
@@ -39,8 +41,8 @@ export class AutomationService {
       // 1. Log the activity
       await this.logActivity(academyId, leadId, event, context.description || `Event triggered: ${event}`);
 
-      // 2. Fetch active rules for this event
-      const { data: rules, error } = await this.supabase
+      // 2. Fetch active rules for this event using systemClient to bypass user-level RLS
+      const { data: rules, error } = await systemClient
         .from('automation_rules')
         .select('*')
         .eq('academy_id', academyId)
@@ -87,7 +89,7 @@ export class AutomationService {
         case 'assign_sales':
           const salesId = rule.action_config.sales_id;
           if (salesId) {
-            await this.supabase.from('leads').update({ assigned_sales_id: salesId }).eq('id', leadId);
+            await systemClient.from('leads').update({ assigned_sales_id: salesId }).eq('id', leadId).eq('academy_id', academyId);
             message = `Assigned sales representative: ${salesId}`;
           }
           break;
@@ -121,13 +123,13 @@ export class AutomationService {
               finalCoachId = Object.entries(coachCounts).sort((a, b) => a[1] - b[1])[0][0];
             }
             
-            await this.supabase.from('leads').update({ assigned_coach_id: finalCoachId }).eq('id', leadId);
+            await systemClient.from('leads').update({ assigned_coach_id: finalCoachId }).eq('id', leadId).eq('academy_id', academyId);
             message = `Auto-assigned to coach: ${finalCoachId}`;
           }
           break;
 
         case 'send_whatsapp':
-          const { data: leadData } = await this.supabase.from('leads').select('*').eq('id', leadId).single();
+          const { data: leadData } = await systemClient.from('leads').select('*').eq('id', leadId).eq('academy_id', academyId).single();
           if (leadData?.phone) {
             const result = await WhatsAppService.sendByTrigger({
               academyId,
@@ -146,7 +148,7 @@ export class AutomationService {
           break;
 
         case 'create_task':
-          await this.supabase.from('tasks').insert([{
+          await systemClient.from('tasks').insert([{
             academy_id: academyId,
             lead_id: leadId,
             title: rule.action_config.title || 'Automation Task',
@@ -157,9 +159,9 @@ export class AutomationService {
           break;
 
         case 'mark_next_action':
-          await this.supabase.from('leads').update({ 
+          await systemClient.from('leads').update({ 
             metadata: { ...rule.action_config.metadata, next_action_required: true } 
-          }).eq('id', leadId);
+          }).eq('id', leadId).eq('academy_id', academyId);
           message = 'Marked next action as required';
           break;
 
@@ -175,16 +177,16 @@ export class AutomationService {
   }
 
   private async logActivity(academyId: string, leadId: string, eventType: string, description: string) {
-    await this.supabase.from('lead_activity_log').insert([{
+    await systemClient.from('lead_activities').insert([{
       academy_id: academyId,
       lead_id: leadId,
-      event_type: eventType,
-      description
+      activity_type: eventType.toUpperCase(),
+      content: description
     }]);
   }
 
   private async logAutomation(academyId: string, ruleId: string, leadId: string, status: string, message: string) {
-    await this.supabase.from('automation_logs').insert([{
+    await systemClient.from('automation_logs').insert([{
       academy_id: academyId,
       rule_id: ruleId,
       lead_id: leadId,

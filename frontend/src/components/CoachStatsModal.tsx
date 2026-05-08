@@ -38,7 +38,7 @@ const CoachStatsModal: React.FC<CoachStatsModalProps> = ({ coach, onClose }) => 
           </button>
         </div>
 
-        <div className="p-8 max-h-[70vh] overflow-y-auto space-y-8">
+        <div className="p-8 max-h-[70vh] overflow-y-auto space-y-8 custom-scrollbar" data-lenis-prevent>
           {loading ? (
             <div className="py-20 flex flex-col items-center justify-center gap-4">
               <Loader2 className="animate-spin text-blue-600" size={40} />
@@ -93,6 +93,12 @@ const CoachStatsModal: React.FC<CoachStatsModalProps> = ({ coach, onClose }) => 
           )}
         </div>
       </div>
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #cbd5e1; }
+      `}</style>
     </div>
   );
 };

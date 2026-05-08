@@ -2,6 +2,7 @@ import express, { Response } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { sendSuccess, sendError } from '../utils/response';
 import { trackActivity } from './activities';
+import { supabase as serviceSupabase } from '../config/supabase';
 
 const router = express.Router();
 
@@ -33,30 +34,45 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
     const { lead_id, scheduled_at, notes, attempt_number } = req.body;
     const { academyId, user } = req;
 
+    if (!academyId) return sendError(res, 'Academy context required', 400);
     if (!lead_id || !scheduled_at) {
       return sendError(res, 'lead_id and scheduled_at are required', 400);
     }
 
-    const { data, error } = await req.supabase!
+    // Verify lead ownership before using service client
+    const { data: leadCheck } = await serviceSupabase
+      .from('leads')
+      .select('id')
+      .match({ id: lead_id, academy_id: academyId })
+      .single();
+
+    if (!leadCheck) return sendError(res, 'Access denied for this lead', 403);
+
+    const { data, error } = await serviceSupabase
       .from('follow_ups')
       .insert([{
         lead_id, scheduled_at, notes,
         attempt_number: attempt_number || 1,
         academy_id: academyId,
-        created_by: user?.id
+        created_by: user?.id,
+        status: 'pending'
       }])
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('[Manual Follow-up DB Error]', error);
+      throw error;
+    }
 
-    await trackActivity(req.supabase!, academyId as string, lead_id as string, 'FOLLOW_UP_SCHEDULED',
+    await trackActivity(serviceSupabase, academyId as string, lead_id as string, 'FOLLOW_UP_SCHEDULED',
       `Follow-up #${attempt_number || 1} scheduled for ${new Date(scheduled_at).toLocaleDateString('en-IN')}. ${notes || ''}`,
       user?.id);
 
     sendSuccess(res, data, 'Follow-up created', 201);
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Manual Follow-up Route Error]', err);
+    sendError(res, err.message || 'Failed to create follow-up', 500);
   }
 });
 
@@ -65,7 +81,21 @@ router.post('/auto', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { lead_id } = req.body;
     const { academyId, user } = req;
+    
+    if (!academyId) return sendError(res, 'Academy context required', 400);
     if (!lead_id) return sendError(res, 'lead_id is required', 400);
+
+    // Verify lead belongs to academy
+    const { data: lead, error: leadError } = await serviceSupabase
+      .from('leads')
+      .select('id')
+      .match({ id: lead_id, academy_id: academyId })
+      .single();
+    
+    if (leadError || !lead) {
+      console.warn(`[Auto Follow-up Security] User ${user?.id} access denied for lead ${lead_id}`);
+      return sendError(res, 'Lead not found or access denied', 404);
+    }
 
     // Standard CNR (Call Not Received) retry schedule: +2, +5, +7, +20 days
     const retryDays = [2, 5, 7, 20];
@@ -85,20 +115,32 @@ router.post('/auto', requireAuth, async (req: AuthRequest, res: Response) => {
       };
     });
 
-    const { data, error } = await req.supabase!
+    console.log('[Auto Follow-up Inserts]', inserts);
+    const { data, error } = await serviceSupabase
       .from('follow_ups')
       .insert(inserts)
       .select();
 
-    if (error) throw error;
+    if (error) {
+      console.error('[Auto Follow-up DB Error]', error);
+      throw error;
+    }
 
-    await trackActivity(req.supabase!, academyId as string, lead_id as string, 'FOLLOW_UP_SCHEDULED',
+    await trackActivity(serviceSupabase, academyId as string, lead_id as string, 'FOLLOW_UP_SCHEDULED',
       'Auto follow-up series created: Day 2, 5, 7, 20 (Call Not Received workflow)',
       user?.id);
 
     sendSuccess(res, data, '4 follow-up reminders scheduled (Day 2, 5, 7, 20)', 201);
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    console.error('[Auto Follow-up 500 Error Details]', {
+      message,
+      academyId: req.academyId,
+      userId: req.user?.id,
+      lead_id: req.body.lead_id,
+      error: err
+    });
+    sendError(res, message, 500);
   }
 });
 
@@ -114,7 +156,7 @@ router.patch('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     if (outcome) updates.outcome = outcome;
     if (notes !== undefined) updates.notes = notes;
 
-    const { data, error } = await req.supabase!
+    const { data, error } = await serviceSupabase
       .from('follow_ups')
       .update(updates)
       .match({ id, academy_id: academyId })
@@ -135,7 +177,7 @@ router.get('/pending', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
 
-    const { data, error } = await req.supabase!
+    const { data, error } = await serviceSupabase
       .from('follow_ups')
       .select('*, leads(student_name, parent_name, phone, call_status)')
       .eq('academy_id', academyId)

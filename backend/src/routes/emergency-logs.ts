@@ -21,8 +21,9 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     const { data, error } = await query;
     if (error) throw error;
     sendSuccess(res, data, 'Emergency logs retrieved');
-  } catch (err: any) {
-    sendError(res, err.message, 500);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
   }
 });
 
@@ -65,8 +66,9 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
     }
 
     sendSuccess(res, data, 'Emergency log created', 201);
-  } catch (err: any) {
-    sendError(res, err.message, 500);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
   }
 });
 
@@ -92,8 +94,9 @@ router.patch('/:id', requireAuth, requireRole(['Admin']), async (req: AuthReques
 
     if (error) throw error;
     sendSuccess(res, data, 'Emergency log updated');
-  } catch (err: any) {
-    sendError(res, err.message, 500);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
   }
 });
 
@@ -109,8 +112,9 @@ router.get('/open-count', requireAuth, async (req: AuthRequest, res: Response) =
 
     if (error) throw error;
     sendSuccess(res, { count: count || 0 }, 'Open emergency count');
-  } catch (err: any) {
-    sendError(res, err.message, 500);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
   }
 });
 

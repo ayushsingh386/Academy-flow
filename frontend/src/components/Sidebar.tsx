@@ -165,7 +165,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           fixed inset-y-0 left-0 z-50 bg-white border-r border-gray-100 flex flex-col
           shadow-[4px_0_24px_rgba(0,0,0,0.06)]
           transform transition-all duration-300 ease-out
-          md:relative md:translate-x-0 md:flex md:shadow-none
+          md:sticky md:top-0 md:h-screen md:translate-x-0 md:flex md:shadow-none
           ${open ? 'translate-x-0' : '-translate-x-full'}
           ${collapsed ? 'w-[64px]' : 'w-56'}
         `}
@@ -221,7 +221,10 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
         </button>
 
         {/* Navigation */}
-        <nav className={`flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar pb-4 ${collapsed ? 'px-2 pt-2' : 'px-3 pt-1'}`}>
+        <nav 
+          data-lenis-prevent
+          className={`flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar pb-4 ${collapsed ? 'px-2 pt-2' : 'px-3 pt-1'}`}
+        >
           {overview.length > 0 && renderSection('Overview', overview)}
           {crm.length > 0 && renderSection('Growth', crm)}
           {operations.length > 0 && renderSection('School Operations', operations)}

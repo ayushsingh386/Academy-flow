@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -6,36 +7,26 @@
   --color-ring: hsl(var(--ring));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
-
   --color-primary: hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
-
   --color-secondary: hsl(var(--secondary));
-  --color-secondary-foreground: hsl(var(--secondary-foreground));
 
-  --color-destructive: hsl(var(--destructive));
-  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  /* ── CRM Design Tokens (Standard) ── */
+  --radius-card: 0.75rem;
+  --radius-pill: 9999px;
 
-  --color-muted: hsl(var(--muted));
-  --color-muted-foreground: hsl(var(--muted-foreground));
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  
+  /* Standard CRM Typography */
+  --text-body: 0.875rem; /* 14px */
+  --text-h1: 1.875rem; /* 30px */
+  --text-h2: 1.5rem; /* 24px */
+  --text-h3: 1.25rem; /* 20px */
+  --text-h4: 1.125rem; /* 18px */
 
-  --color-accent: hsl(var(--accent));
-  --color-accent-foreground: hsl(var(--accent-foreground));
-
-  --color-popover: hsl(var(--popover));
-  --color-popover-foreground: hsl(var(--popover-foreground));
-
-  --color-card: hsl(var(--card));
-  --color-card-foreground: hsl(var(--card-foreground));
-
-  /* ── Global radius scale – lg for cards/buttons ── */
-  --radius: 0.5rem;       /* 8px – default (md) */
-  --radius-lg: 0.75rem;   /* 12px – cards, modals, panels */
-  --radius-md: 0.5rem;    /* 8px */
-  --radius-sm: 0.375rem;  /* 6px */
-
-  /* ── Times New Roman as the primary typeface ── */
-  --font-sans: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+  /* Antigravity Specific (Isolated) */
+  --ag-text-body: 1.09375rem;
+  --ag-text-h1: clamp(3.5rem, 8vw, 6.6875rem);
+  --ag-radius-card: 2.5rem;
 }
 
 @layer base {
@@ -46,7 +37,7 @@
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 222.2 47.4% 11.2%;
+    --primary: 221.2 83.2% 53.3%;
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
@@ -58,29 +49,7 @@
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
-  }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    --ring: 221.2 83.2% 53.3%;
   }
 }
 
@@ -89,75 +58,55 @@
     @apply border-border;
   }
   body {
-    font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
-    @apply bg-background text-foreground;
-    -webkit-font-smoothing: auto;
-    -moz-osx-font-smoothing: auto;
-    font-weight: 400;
+    @apply bg-background text-foreground font-sans;
+    font-size: var(--text-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* ── Semi-bold for headings ── */
-  h1, h2, h3, h4 {
-    font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
-    font-weight: 600;
-  }
-
-  /* ── Semi-bold for all buttons ── */
-  button {
-    font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
-    font-weight: 600;
-  }
-
-  /* ── Semi-bold for form labels ── */
-  label {
-    font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
-    font-weight: 600;
-  }
-
-  /* ── Semi-bold for table headers ── */
-  th {
-    font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
-    font-weight: 600;
-  }
-
-  /* ── Clean up weights ── */
-  .font-black     { font-weight: 900; }
-  .font-extrabold { font-weight: 800; }
-  .font-bold      { font-weight: 700; }
-  .font-semibold  { font-weight: 600; }
-  .font-medium    { font-weight: 500; }
-
-  /* ── Inputs & selects inherit TNR ── */
-  input, select, textarea {
-    font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
-  }
+  h1 { font-size: var(--text-h1); font-weight: 700; line-height: 1.2; }
+  h2 { font-size: var(--text-h2); font-weight: 600; line-height: 1.2; }
+  h3 { font-size: var(--text-h3); font-weight: 600; line-height: 1.2; }
+  h4 { font-size: var(--text-h4); font-weight: 600; line-height: 1.2; }
 }
 
-/* ════════════════════════════════════════════════════════════════
-   GLOBAL BORDER-RADIUS — rounded-lg = 12px, xl = 16px (clean & modern)
-   rounded-full preserved for avatars, badges, dots.
-   ════════════════════════════════════════════════════════════════ */
 @layer utilities {
-  /* Let Tailwind's built-in lg (8px), xl (12px) work naturally.
-     Only cap the very large ones (2xl+) at 16px for a refined look. */
-  .rounded-2xl { border-radius: 1rem !important; }   /* 16px */
-  .rounded-3xl { border-radius: 1rem !important; }   /* capped at 16px */
+  .antigravity-theme {
+    --radius-card: var(--ag-radius-card);
+    font-size: var(--ag-text-body);
+  }
 
-  /* Top-side */
-  .rounded-t-2xl { border-top-left-radius: 1rem !important; border-top-right-radius: 1rem !important; }
-  .rounded-t-3xl { border-top-left-radius: 1rem !important; border-top-right-radius: 1rem !important; }
+  .antigravity-theme h1 { font-size: var(--ag-text-h1); line-height: 1; letter-spacing: -0.02em; font-weight: 450; font-variation-settings: "wght" 450; }
+  .antigravity-theme h2 { font-size: 4.5rem; line-height: 1; letter-spacing: -0.02em; font-weight: 450; }
+  .antigravity-theme h3 { font-size: 3.375rem; line-height: 1.04; letter-spacing: -0.02em; font-weight: 450; }
 
-  /* Bottom-side */
-  .rounded-b-2xl { border-bottom-left-radius: 1rem !important; border-bottom-right-radius: 1rem !important; }
-  .rounded-b-3xl { border-bottom-left-radius: 1rem !important; border-bottom-right-radius: 1rem !important; }
+  .halo-glow-blue {
+    @apply absolute w-[600px] h-[600px] bg-[#3B82F6]/20 blur-[120px] rounded-full pointer-events-none opacity-50;
+  }
+  .halo-glow-purple {
+    @apply absolute w-[600px] h-[600px] bg-[#A855F7]/20 blur-[120px] rounded-full pointer-events-none opacity-50;
+  }
+  
+  .digital-dust {
+    background-image: radial-gradient(circle, #3B82F6 1px, transparent 1px);
+    background-size: 40px 40px;
+    @apply opacity-[0.03] absolute inset-0 pointer-events-none;
+  }
+
+  .pill-button {
+    @apply rounded-full px-8 py-3 font-semibold transition-all active:scale-95;
+  }
+
+  .glass-nav {
+    @apply sticky top-0 z-50 bg-white/70 backdrop-blur-xl border-b border-white/20;
+  }
+
+  .font-variation-settings-450 {
+    font-variation-settings: "wght" 450;
+  }
 }
 
-/* Arbitrary rounded-[…] values used in Dashboard / AI panel — cap at 1rem */
-[class*="rounded-["] {
-  border-radius: 1rem !important;
-}
-
-/* Custom scrollbar */
+/* ── Custom scrollbar ── */
 .custom-scrollbar::-webkit-scrollbar        { width: 4px; }
 .custom-scrollbar::-webkit-scrollbar-track  { background: transparent; }
 .custom-scrollbar::-webkit-scrollbar-thumb  { background: rgba(148,163,184,0.3); border-radius: 2px; }
@@ -179,7 +128,6 @@
 .table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  /* Right-edge scroll shadow */
   background:
     linear-gradient(to right,  white 30%, rgba(255,255,255,0)) left  center / 40px 100% no-repeat,
     linear-gradient(to left,   white 30%, rgba(255,255,255,0)) right center / 40px 100% no-repeat,
@@ -223,3 +171,31 @@
   scrollbar-width: none;
 }
 .scrollbar-hide::-webkit-scrollbar { display: none; }
+
+/* ── Lenis Smooth Scroll ── */
+html.lenis,
+html.lenis body {
+  height: auto !important;
+  overflow-y: visible !important;
+}
+
+html {
+  scroll-behavior: initial;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.lenis.lenis-stopped {
+  overflow: visible;
+}
+
+.lenis.lenis-scrolling iframe {
+  pointer-events: none;
+}

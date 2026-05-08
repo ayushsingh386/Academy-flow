@@ -99,7 +99,7 @@ const AssignmentForm: React.FC<AssignmentFormProps> = ({ onClose, onSuccess, bat
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={onClose}>
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={onClose}>
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300" onClick={e => e.stopPropagation()}>
         <div className="px-8 py-5 bg-slate-900 rounded-t-3xl flex justify-between items-center shrink-0">
           <div>
@@ -109,7 +109,7 @@ const AssignmentForm: React.FC<AssignmentFormProps> = ({ onClose, onSuccess, bat
           <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-full transition-all"><X size={20} /></button>
         </div>
 
-        <div className="p-8 space-y-5 overflow-y-auto flex-1">
+        <div className="p-8 space-y-5 overflow-y-auto flex-1 custom-scrollbar" data-lenis-prevent>
 
           {/* Title */}
           <div>

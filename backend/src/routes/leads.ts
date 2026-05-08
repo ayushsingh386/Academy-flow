@@ -9,9 +9,10 @@ import { PDFParse } from 'pdf-parse';
 import { callGemini, truncateText } from '../utils/gemini';
 import { z } from 'zod';
 import { AutomationService } from '../services/automation-service';
+import { supabase as serviceSupabase } from '../config/supabase';
 
 const router = express.Router();
-let automationService: AutomationService;
+// AutomationService is now instantiated per request to ensure correct Supabase client/tenant context
 
 // ── VALIDATION SCHEMAS ──
 const LeadSchema = z.object({
@@ -139,7 +140,7 @@ router.post('/scrape-pdf', requireAuth, (req: AuthRequest, res: Response, next: 
 
 // Get all leads (Tenant isolated via RLS)
 router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
-  if (!automationService) automationService = new AutomationService(req.supabase!);
+  const automationService = new AutomationService(req.supabase!);
   try {
     const { academyId } = req;
     const { data: leads, error } = await req.supabase!
@@ -248,7 +249,7 @@ router.post('/', requireAuth, requirePlanLimit('leads'), async (req: AuthRequest
 
     if (error) throw error;
 
-    if (!automationService) automationService = new AutomationService(req.supabase!);
+    const automationService = new AutomationService(req.supabase!);
     await automationService.trigger(academyId as string, 'lead_created', data.id, {
       lead: data,
       description: `New lead created from ${source || 'direct'}`
@@ -332,18 +333,18 @@ const updateLead = async (req: AuthRequest, res: Response) => {
     }
 
     if (sanitizedUpdates.stage) {
-      if (!automationService) automationService = new AutomationService(req.supabase!);
+      const automationService = new AutomationService(req.supabase!);
       await automationService.trigger(academyId as string, 'stage_changed', id as string, {
         lead: { stage: sanitizedUpdates.stage },
         description: `Stage changed to ${sanitizedUpdates.stage}`
       });
 
-      await trackActivity(req.supabase!, academyId as string, id as string, 'STAGE_CHANGE', `Lead stage changed to ${sanitizedUpdates.stage}`, req.user?.id);
+      await trackActivity(serviceSupabase, academyId as string, id as string, 'STAGE_CHANGE', `Lead stage changed to ${sanitizedUpdates.stage}`, req.user?.id);
       (sanitizedUpdates as any).last_contacted_at = new Date().toISOString();
       (sanitizedUpdates as any).last_interaction_at = new Date().toISOString();
       
       if (sanitizedUpdates.stage === 'LOST') {
-        await req.supabase!.from('follow_ups')
+        await serviceSupabase.from('follow_ups')
           .update({ status: 'skipped', notes: 'Auto-cancelled: Lead marked as LOST' })
           .match({ lead_id: id, academy_id: academyId })
           .in('status', ['pending', 'overdue']);
@@ -396,7 +397,7 @@ router.post('/:id/callback', requireAuth, async (req: AuthRequest, res: Response
     if (error) throw error;
     if (!lead) return sendError(res, 'Lead not found', 404);
 
-    await req.supabase!.from('tasks').insert([{
+    await serviceSupabase.from('tasks').insert([{
       academy_id: academyId,
       title: `Callback: ${lead.student_name}`,
       description: `Scheduled callback with ${lead.parent_name} for ${lead.student_name}. ${note ? 'Note: ' + note : ''}`,
@@ -404,7 +405,7 @@ router.post('/:id/callback', requireAuth, async (req: AuthRequest, res: Response
       lead_id: id
     }]);
 
-    await trackActivity(req.supabase!, academyId as string, id as string, 'CALLBACK_SCHEDULED', `Callback scheduled for ${cbDate.toLocaleString('en-IN')}. ${note || ''}`, req.user?.id);
+    await trackActivity(serviceSupabase, academyId as string, id as string, 'CALLBACK_SCHEDULED', `Callback scheduled for ${cbDate.toLocaleString('en-IN')}. ${note || ''}`, req.user?.id);
     sendSuccess(res, lead, 'Callback scheduled successfully');
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
@@ -433,12 +434,12 @@ router.post('/:id/mark-lost', requireAuth, async (req: AuthRequest, res: Respons
     if (error) throw error;
     if (!lead) return sendError(res, 'Lead not found', 404);
 
-    await req.supabase!.from('follow_ups')
+    await serviceSupabase.from('follow_ups')
       .update({ status: 'skipped', notes: 'Auto-cancelled: Lead marked as LOST' })
       .match({ lead_id: id, academy_id: academyId })
       .in('status', ['pending', 'overdue']);
 
-    await trackActivity(req.supabase!, academyId as string, id as string, 'STAGE_CHANGE', `Lead marked as LOST. Reason: ${reason || 'Not specified'}`, req.user?.id);
+    await trackActivity(serviceSupabase, academyId as string, id as string, 'STAGE_CHANGE', `Lead marked as LOST. Reason: ${reason || 'Not specified'}`, req.user?.id);
     sendSuccess(res, lead, 'Lead marked as lost');
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
@@ -457,7 +458,8 @@ router.post('/:id/call-outcome', requireAuth, async (req: AuthRequest, res: Resp
 
     const updateData: any = {
       last_contacted_at: new Date().toISOString(),
-      follow_up_note: notes || null
+      follow_up_note: notes || null,
+      call_outcome: outcome
     };
 
     if (outcome === 'DEMO_SCHEDULED') {
@@ -473,12 +475,23 @@ router.post('/:id/call-outcome', requireAuth, async (req: AuthRequest, res: Resp
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('[Call Outcome DB Error]', error);
+      throw error;
+    }
+    
     if (!data) return sendError(res, 'Lead not found', 404);
 
-    await trackActivity(req.supabase!, academyId as string, id as string, 'CALL_LOGGED', `Call Outcome: ${outcome}. ${notes || ''}`, req.user?.id);
+    await trackActivity(serviceSupabase, academyId as string, id as string, 'CALL_LOGGED', `Call Outcome: ${outcome}. ${notes || ''}`, req.user?.id);
     sendSuccess(res, data, 'Call outcome logged');
   } catch (err: unknown) {
+    console.error('[Call Outcome Route Error Details]', { 
+      id: req.params.id, 
+      academyId: req.academyId, 
+      outcome: req.body.outcome, 
+      error: err instanceof Error ? err.message : err,
+      stack: err instanceof Error ? err.stack : undefined
+    });
     const message = err instanceof Error ? err.message : 'Unknown error';
     sendError(res, message, 500);
   }
@@ -506,7 +519,7 @@ router.post('/:id/mark-not-interested', requireAuth, async (req: AuthRequest, re
     if (error) throw error;
     if (!data) return sendError(res, 'Lead not found', 404);
 
-    await trackActivity(req.supabase!, academyId as string, id as string, 'STAGE_CHANGE', `Lead marked as NOT INTERESTED. Reason: ${reason}. ${notes || ''}`, req.user?.id);
+    await trackActivity(serviceSupabase, academyId as string, id as string, 'STAGE_CHANGE', `Lead marked as NOT INTERESTED. Reason: ${reason}. ${notes || ''}`, req.user?.id);
     sendSuccess(res, data, 'Lead marked as not interested');
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
@@ -535,7 +548,7 @@ router.post('/:id/other-options', requireAuth, async (req: AuthRequest, res: Res
     if (error) throw error;
     if (!data) return sendError(res, 'Lead not found', 404);
 
-    await trackActivity(req.supabase!, academyId as string, id as string, 'FOLLOW_UP_SCHEDULED', `Lead exploring other options (${competitor_notes}). Follow-up set for ${follow_up_after || 'none'}`, req.user?.id);
+    await trackActivity(serviceSupabase, academyId as string, id as string, 'FOLLOW_UP_SCHEDULED', `Lead exploring other options (${competitor_notes}). Follow-up set for ${follow_up_after || 'none'}`, req.user?.id);
     sendSuccess(res, data, 'Other options logged');
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
@@ -566,8 +579,8 @@ router.post('/:id/whatsapp', requireAuth, async (req: AuthRequest, res: Response
       return sendError(res, result.error || 'Failed to send WhatsApp message', 400);
     }
 
-    await req.supabase!.from('leads').update({ last_contacted_at: new Date().toISOString() }).match({ id, academy_id: academyId });
-    await trackActivity(req.supabase!, academyId as string, id as string, 'WHATSAPP_SENT', `Manual WhatsApp sent: ${message.substring(0, 100)}...`, req.user?.id);
+    await serviceSupabase.from('leads').update({ last_contacted_at: new Date().toISOString() }).match({ id, academy_id: academyId });
+    await trackActivity(serviceSupabase, academyId as string, id as string, 'WHATSAPP_SENT', `Manual WhatsApp sent: ${message.substring(0, 100)}...`, req.user?.id);
 
     sendSuccess(res, result, 'WhatsApp sent successfully');
   } catch (err: unknown) {

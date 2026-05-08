@@ -199,19 +199,29 @@ const SettingsPage: React.FC = () => {
     };
 
     if (academyData.primary_color) {
-      root.style.setProperty('--primary', hexToHsl(academyData.primary_color));
+      const hsl = hexToHsl(academyData.primary_color);
+      const l = parseInt(hsl.split(' ')[2]);
+      root.style.setProperty('--primary', hsl);
+      root.style.setProperty('--ring', hsl);
+      const fg = l > 70 ? '222.2 47.4% 11.2%' : '210 40% 98%';
+      root.style.setProperty('--primary-foreground', fg);
     }
     if (academyData.secondary_color) {
-      root.style.setProperty('--secondary', hexToHsl(academyData.secondary_color));
+      const hsl = hexToHsl(academyData.secondary_color);
+      root.style.setProperty('--secondary', hsl);
     }
     
-    // Reset to academy theme on unmount if not saved
     return () => {
       if (academy?.primary_color) {
-        root.style.setProperty('--primary', hexToHsl(academy.primary_color));
+        const hsl = hexToHsl(academy.primary_color);
+        const l = parseInt(hsl.split(' ')[2]);
+        root.style.setProperty('--primary', hsl);
+        const fg = l > 70 ? '222.2 47.4% 11.2%' : '210 40% 98%';
+        root.style.setProperty('--primary-foreground', fg);
       }
       if (academy?.secondary_color) {
-        root.style.setProperty('--secondary', hexToHsl(academy.secondary_color));
+        const hsl = hexToHsl(academy.secondary_color);
+        root.style.setProperty('--secondary', hsl);
       }
     };
   }, [academyData.primary_color, academyData.secondary_color, academy]);
@@ -320,6 +330,25 @@ const SettingsPage: React.FC = () => {
       } finally {
         setLoading(false);
       }
+    }
+  };
+
+  const handleManagePlan = async () => {
+    setLoading(true);
+    try {
+      const response = await fetchWithAuth('/stripe/portal', {
+        method: 'POST'
+      });
+      
+      if (response && response.url) {
+        window.location.href = response.url;
+      } else {
+        toast('Could not generate billing portal link', 'error');
+      }
+    } catch (err: any) {
+      toast(err.message || 'Failed to open billing portal', 'error');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -770,10 +799,16 @@ const SettingsPage: React.FC = () => {
                      <div className="flex items-start justify-between relative z-10">
                         <div className="space-y-3">
                            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-primary-foreground/60 opacity-80">Subscription Status</p>
-                           <h2 className="text-5xl font-black italic uppercase tracking-tighter leading-none">Academy Pro</h2>
+                           <h2 className="text-5xl font-black italic uppercase tracking-tighter leading-none">{academy?.subscription_plan ? `${academy.subscription_plan} Plan` : 'Standard Plan'}</h2>
                            <div className="flex items-center gap-3 mt-4">
-                              <span className="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-[10px] font-bold uppercase border border-white/20">Active Plan</span>
-                              <p className="text-[11px] font-bold text-white uppercase tracking-tight opacity-90">Renews on Jan 12, 2025 • ₹1,999/mo</p>
+                              <span className={`px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-[10px] font-bold uppercase border border-white/20 ${academy?.subscription_status === 'active' ? 'text-green-300' : 'text-white'}`}>
+                                {academy?.subscription_status || 'Trial'}
+                              </span>
+                              {academy?.trial_expires_at && academy?.subscription_status === 'trial' && (
+                                <p className="text-[11px] font-bold text-white uppercase tracking-tight opacity-90">
+                                  Trial expires on {format(new Date(academy.trial_expires_at), 'MMM d, yyyy')}
+                                </p>
+                              )}
                            </div>
                         </div>
                         <div className="bg-white/10 backdrop-blur-md p-5 rounded-3xl border border-white/20 shadow-inner">
@@ -806,7 +841,14 @@ const SettingsPage: React.FC = () => {
                            </div>
                            <p className="text-xs font-bold text-gray-700 uppercase tracking-tight">Modify your subscription or <br />access billing archive.</p>
                         </div>
-                        <button className="w-full py-4 bg-slate-900 text-white rounded-2xl text-[11px] font-black uppercase tracking-widest shadow-xl shadow-slate-900/10 hover:bg-slate-800 transition-all active:scale-95">Manage Academy Plan</button>
+                        <button 
+                            onClick={handleManagePlan}
+                            disabled={loading}
+                            className="w-full py-4 bg-slate-900 text-white rounded-2xl text-[11px] font-black uppercase tracking-widest shadow-xl shadow-slate-900/10 hover:bg-slate-800 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
+                         >
+                            {loading && activeTab === 'billing' ? <Loader2 size={14} className="animate-spin" /> : null}
+                            Manage Academy Plan
+                         </button>
                      </div>
                   </div>
                 </div>
@@ -972,7 +1014,7 @@ const SettingsPage: React.FC = () => {
       {/* Staff Management Modal */}
       <AnimatePresence>
         {showStaffModal && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-md">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-md" data-lenis-prevent>
             <motion.div 
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -992,7 +1034,7 @@ const SettingsPage: React.FC = () => {
                 <button onClick={() => setShowStaffModal(false)} className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-slate-400 hover:text-white transition-all"><Trash2 size={20} /></button>
               </div>
               
-              <form onSubmit={handleStaffSubmit} className="flex-1 overflow-y-auto p-10 space-y-8 custom-scrollbar">
+              <form onSubmit={handleStaffSubmit} className="flex-1 overflow-y-auto p-10 space-y-8 custom-scrollbar" data-lenis-prevent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="md:col-span-2">
                     <Input label="Display Name *" value={staffFormData.full_name} onChange={v => setStaffFormData({...staffFormData, full_name: v})} required />

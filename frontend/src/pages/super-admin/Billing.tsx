@@ -9,15 +9,28 @@ import {
   CheckCircle,
   Clock,
   MoreVertical,
-  Loader2
+  Loader2,
+  Zap,
+  IndianRupee
 } from 'lucide-react';
 import { fetchWithAuth } from '../../lib/api';
+import { useToast } from '../../context/ToastContext';
+import ManagePlanModal from '../../components/super-admin/ManagePlanModal';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 const Billing: React.FC = () => {
   const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<any>({
+    totalRevenue: 0,
+    pendingInvoices: 0,
+    activeSubscriptions: 0,
+    revenueByMonth: []
+  });
   const [academies, setAcademies] = useState<any[]>([]);
+  const [selectedAcademy, setSelectedAcademy] = useState<any>(null);
+  const [showPlanModal, setShowPlanModal] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     loadData();
@@ -29,20 +42,27 @@ const Billing: React.FC = () => {
         fetchWithAuth('/superadmin/billing'),
         fetchWithAuth('/superadmin/academies')
       ]);
-      setStats(billingResponse.stats);
-      setAcademies(academyResponse);
+      
+      setStats({
+        totalRevenue: billingResponse?.stats?.totalRevenue || 0,
+        pendingInvoices: billingResponse?.stats?.pendingInvoices || 0,
+        activeSubscriptions: billingResponse?.stats?.activeSubscriptions || 0,
+        revenueByMonth: billingResponse?.revenueByMonth || []
+      });
+      setAcademies(academyResponse || []);
     } catch (err) {
       console.error('Failed to load billing data:', err);
+      toast('Failed to load financial data', 'error');
     } finally {
       setLoading(false);
     }
   };
 
   const revenueMetrics = [
-    { label: 'Total Revenue', value: `$${stats?.totalRevenue?.toLocaleString() || '0'}`, icon: DollarSign, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-    { label: 'Active Subscriptions', value: academies.filter(a => a.subscription_status === 'active').length, icon: CreditCard, color: 'text-blue-600', bg: 'bg-blue-50' },
-    { label: 'Pending Invoices', value: stats?.pendingInvoices || '0', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
-    { label: 'Academy Count', value: academies.length, icon: PieChart, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+    { label: 'Total Revenue', value: `₹${(stats?.totalRevenue || 0).toLocaleString()}`, icon: IndianRupee, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+    { label: 'Active Subscriptions', value: (academies || []).filter(a => a.subscription_status === 'active').length, icon: CreditCard, color: 'text-blue-600', bg: 'bg-blue-50' },
+    { label: 'Pending Invoices', value: stats?.pendingInvoices || 0, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
+    { label: 'Academy Count', value: (academies || []).length, icon: PieChart, color: 'text-indigo-600', bg: 'bg-indigo-50' },
   ];
 
   return (
@@ -50,8 +70,8 @@ const Billing: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Revenue & Billing</h1>
-          <p className="text-slate-500">Global subscription management and financial health</p>
+          <h1 className="text-[14px] font-bold text-slate-900 tracking-tight leading-none">Revenue & Billing</h1>
+          <p className="text-[11px] text-slate-500 font-medium">Global subscription management and financial health</p>
         </div>
         <button className="flex items-center gap-2 bg-slate-900 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-slate-800 transition-all shadow-sm">
           <Download className="w-4 h-4" />
@@ -66,8 +86,8 @@ const Billing: React.FC = () => {
             <div className={`p-3 w-fit rounded-xl ${metric.bg} ${metric.color} mb-4`}>
               <metric.icon className="w-6 h-6" />
             </div>
-            <p className="text-sm font-medium text-slate-500 mb-1">{metric.label}</p>
-            <h3 className="text-2xl font-bold text-slate-900">{metric.value}</h3>
+            <p className="text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">{metric.label}</p>
+            <h3 className="text-sm font-bold text-slate-900 tracking-tight">{metric.value}</h3>
           </div>
         ))}
       </div>
@@ -76,8 +96,8 @@ const Billing: React.FC = () => {
       <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h3 className="font-bold text-slate-900 text-lg">Revenue Trend</h3>
-            <p className="text-sm text-slate-500">Monthly platform subscription revenue</p>
+            <h3 className="text-[14px] font-bold text-slate-900 leading-none">Revenue Trend</h3>
+            <p className="text-[11px] text-slate-500">Monthly platform subscription revenue</p>
           </div>
           <select className="bg-slate-50 border-none rounded-lg text-sm font-bold text-slate-600 px-3 py-1.5 focus:ring-2 focus:ring-indigo-500/20">
             <option>Last 12 Months</option>
@@ -96,7 +116,7 @@ const Billing: React.FC = () => {
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
               <XAxis 
-                dataKey="month" 
+                dataKey="name" 
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: '#94a3b8', fontSize: 12 }}
@@ -106,7 +126,7 @@ const Billing: React.FC = () => {
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: '#94a3b8', fontSize: 12 }}
-                tickFormatter={(value) => `$${value}`}
+                tickFormatter={(value) => `₹${value}`}
               />
               <Tooltip 
                 contentStyle={{ 
@@ -132,7 +152,7 @@ const Billing: React.FC = () => {
       {/* Subscription Table */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-slate-900">Active Subscriptions</h3>
+          <h3 className="text-[14px] font-bold text-slate-900 leading-none">Active Subscriptions</h3>
           <div className="flex items-center gap-3">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -190,14 +210,60 @@ const Billing: React.FC = () => {
                     <td className="px-6 py-4 text-sm text-slate-500 font-medium">
                       {new Date().toLocaleDateString()}
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-6 py-4 text-right relative">
                       <div className="flex items-center justify-end gap-2">
-                        <button className="px-3 py-1.5 text-xs font-bold text-indigo-600 hover:bg-indigo-50 border border-indigo-100 rounded-lg transition-all">
+                        <button 
+                          onClick={() => {
+                            setSelectedAcademy(academy);
+                            setShowPlanModal(true);
+                          }}
+                          className="px-3 py-1.5 text-[11px] font-black text-indigo-600 hover:bg-indigo-50 border border-indigo-100 rounded-lg transition-all uppercase tracking-wider"
+                        >
                           Manage Plan
                         </button>
-                        <button className="p-2 text-slate-400 hover:bg-slate-50 rounded-lg transition-all">
+                        <button 
+                          onClick={() => setOpenDropdown(openDropdown === academy.id ? null : academy.id)}
+                          className={`p-2 rounded-lg transition-all ${openDropdown === academy.id ? 'bg-slate-100 text-slate-900 shadow-inner' : 'text-slate-400 hover:bg-slate-50 hover:text-slate-600'}`}
+                        >
                           <MoreVertical className="w-5 h-5" />
                         </button>
+
+                        {openDropdown === academy.id && (
+                          <div className="absolute right-6 top-14 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-50 py-1.5 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                            <button 
+                              onClick={() => {
+                                toast('Payment history feature coming soon', 'info');
+                                setOpenDropdown(null);
+                              }}
+                              className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors uppercase tracking-wider"
+                            >
+                              <Clock size={14} /> View History
+                            </button>
+                            
+                            <button 
+                              onClick={() => {
+                                toast('Downloading invoices...', 'success');
+                                setOpenDropdown(null);
+                              }}
+                              className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors uppercase tracking-wider"
+                            >
+                              <CreditCard size={14} /> Download Invoices
+                            </button>
+
+                            <div className="h-[1px] bg-slate-50 my-1" />
+                            
+                            <button 
+                              onClick={() => {
+                                setSelectedAcademy(academy);
+                                setShowPlanModal(true);
+                                setOpenDropdown(null);
+                              }}
+                              className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-indigo-600 hover:bg-indigo-50 transition-colors uppercase tracking-wider"
+                            >
+                              <Zap size={14} /> Update Plan
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -207,6 +273,24 @@ const Billing: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Manage Plan Modal */}
+      {showPlanModal && selectedAcademy && (
+        <ManagePlanModal
+          isOpen={showPlanModal}
+          onClose={() => {
+            setShowPlanModal(false);
+            setSelectedAcademy(null);
+          }}
+          academy={{
+            id: selectedAcademy.id,
+            academy_name: selectedAcademy.academy_name || 'Selected Academy',
+            subscription_plan: selectedAcademy.subscription_plan || 'Starter',
+            status: selectedAcademy.status || 'pending'
+          }}
+          onUpdate={loadData}
+        />
+      )}
     </div>
   );
 };

@@ -55,9 +55,10 @@ const Settings: React.FC = () => {
         body: JSON.stringify(settings)
       });
       toast('Settings saved successfully', 'success');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Save failed:', err);
-      toast(err.message || 'Failed to save settings', 'error');
+      const message = err instanceof Error ? err.message : 'Failed to save settings';
+      toast(message, 'error');
     } finally {
       setSaving(false);
     }
@@ -75,8 +76,8 @@ const Settings: React.FC = () => {
     <div className="max-w-4xl space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Platform Settings</h1>
-          <p className="text-slate-500">Configure global limits and system features</p>
+          <h1 className="text-sm font-bold text-slate-900 tracking-tight">Platform Settings</h1>
+          <p className="text-[11px] text-slate-500 font-medium uppercase tracking-widest mt-0.5">Configure global platform behavior</p>
         </div>
         <button 
           onClick={handleSave}
@@ -93,8 +94,8 @@ const Settings: React.FC = () => {
         {/* Trial & Limits */}
         <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
           <div className="flex items-center gap-2 text-slate-900 font-bold">
-            <Shield className="w-5 h-5 text-indigo-600" />
-            Registration & Limits
+            <Shield className="w-4 h-4 text-indigo-600" />
+            <span className="text-sm font-bold">Registration & Limits</span>
           </div>
           <div className="space-y-4">
             <div>

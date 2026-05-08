@@ -8,6 +8,7 @@ import ToastContainer from './components/Toast';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import Unauthorized from './components/Unauthorized';
+import SmoothScroll from './components/SmoothScroll';
 
 // Pages
 import Login from './pages/Login';
@@ -58,7 +59,9 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => 
       <AuthProvider>
         <AlertProvider>
           <LeadProvider>
-            {children}
+            <SmoothScroll>
+              {children}
+            </SmoothScroll>
             <ToastContainer />
           </LeadProvider>
         </AlertProvider>

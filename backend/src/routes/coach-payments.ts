@@ -27,6 +27,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     if (error) throw error;
     sendSuccess(res, data, 'Coach payments retrieved successfully');
   } catch (err: any) {
+    console.error('[Coach Payments GET Error]', err);
     sendError(res, err.message, 500);
   }
 });

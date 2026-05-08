@@ -190,8 +190,8 @@ const ScheduledAttendanceModal: React.FC<Props> = ({ isOpen, onClose, batch, stu
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200" onClick={e => e.stopPropagation()} data-lenis-prevent>
         {/* Header */}
         <div className="px-7 py-5 bg-slate-900 rounded-t-3xl text-white shrink-0">
           <div className="flex justify-between items-start mb-1">

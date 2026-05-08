@@ -68,7 +68,7 @@ const LogModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
       <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between px-8 py-6 bg-slate-900 text-white shrink-0">
           <h3 className="text-xl font-bold tracking-tight uppercase italic flex items-center gap-3">
@@ -76,7 +76,7 @@ const LogModal: React.FC<{
           </h3>
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={22} /></button>
         </div>
-        <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar flex-1 bg-white">
+        <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar flex-1 bg-white" data-lenis-prevent>
 
           <div>
             <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-2">Emergency Type *</label>
@@ -160,7 +160,7 @@ const DetailsModal: React.FC<{
           <h3 className="text-xl font-bold tracking-tight uppercase italic">Emergency Details</h3>
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={22} /></button>
         </div>
-        <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar flex-1 bg-white">
+        <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar flex-1 bg-white" data-lenis-prevent>
           <div className="flex justify-between items-start">
             <div>
               <span className={cn('px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest border mb-2 inline-block', statusCfg.badge)}>
@@ -246,7 +246,7 @@ const ResolveModal: React.FC<{
           <h3 className="text-xl font-bold tracking-tight uppercase italic">Update Emergency</h3>
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={22} /></button>
         </div>
-        <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar flex-1 bg-white">
+        <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar flex-1 bg-white" data-lenis-prevent>
           <div className="p-4 bg-slate-50 rounded-xl">
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">{log.type.replace('_', ' ')}</p>
             <p className="text-sm text-slate-700">{log.description}</p>

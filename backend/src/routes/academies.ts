@@ -9,10 +9,10 @@ import { SupabaseClient } from '@supabase/supabase-js';
 
 const AcademySettingsSchema = z.object({
   academy_name: z.string().min(2).optional(),
-  logo_url: z.string().url().optional().nullable(),
+  logo_url: z.string().url().or(z.literal('')).optional().nullable(),
   contact_number: z.string().optional(),
   academy_address: z.string().optional(),
-  academy_website: z.string().url().optional().nullable(),
+  academy_website: z.string().regex(/^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/).or(z.literal('')).optional().nullable(),
   description: z.string().optional(),
   primary_color: z.string().regex(/^#[0-9A-F]{6}$/i).optional(),
   secondary_color: z.string().regex(/^#[0-9A-F]{6}$/i).optional(),
@@ -24,7 +24,7 @@ const AcademySettingsSchema = z.object({
 
 const ProvisionAcademySchema = z.object({
   name: z.string().min(2),
-  website: z.string().url().optional().nullable(),
+  website: z.string().url().or(z.literal('')).optional().nullable(),
   address: z.string().optional(),
 });
 

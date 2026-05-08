@@ -73,7 +73,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   )?.[1] ?? 'Overview';
 
   return (
-    <div className="flex h-dvh bg-gray-50 overflow-hidden">
+    <div className="flex min-h-screen bg-gray-50">
       {/* ── Sidebar ── */}
       <Sidebar
         open={sidebarOpen}
@@ -83,10 +83,10 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       />
 
       {/* ── Main area ── */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0">
 
         {/* ── Top header ── */}
-        <header className="h-14 sm:h-16 bg-white border-b border-gray-100 flex items-center justify-between px-4 sm:px-6 z-30 shadow-sm shadow-gray-100/80 shrink-0">
+        <header className="sticky top-0 h-14 sm:h-16 bg-white/80 backdrop-blur-md border-b border-gray-100 flex items-center justify-between px-4 sm:px-6 z-30 shadow-sm shadow-gray-100/80 shrink-0">
           <div className="flex items-center gap-3">
             {/* Hamburger — mobile only */}
             <button
@@ -141,7 +141,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         </header>
 
         {/* ── Content area ── */}
-        <main className="flex-1 relative overflow-y-auto bg-gray-50/30">
+        <main className="flex-1 relative bg-gray-50/30">
           <div className="max-w-7xl mx-auto p-4 sm:p-6 md:p-8 pb-24 md:pb-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
             {children}
           </div>

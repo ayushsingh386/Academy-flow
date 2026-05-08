@@ -192,7 +192,7 @@ const StudentProfile: React.FC = () => {
               </div>
               <button onClick={() => setShowAssignModal(null)} className="p-2 hover:bg-slate-200 rounded-xl text-slate-400 transition-all"><X size={20}/></button>
             </div>
-            <div className="p-6 max-h-[400px] overflow-y-auto space-y-2 custom-scrollbar">
+            <div className="p-6 max-h-[400px] overflow-y-auto space-y-2 custom-scrollbar" data-lenis-prevent>
               {loadingOptions ? (
                 <div className="py-12 flex flex-col items-center gap-3">
                   <div className="w-6 h-6 border-2 border-slate-200 border-t-blue-600 rounded-full animate-spin"></div>

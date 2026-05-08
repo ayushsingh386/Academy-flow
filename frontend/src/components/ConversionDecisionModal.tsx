@@ -49,7 +49,7 @@ const ConversionDecisionModal: React.FC<Props> = ({ isOpen, onClose, demoId, lea
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-md p-0 sm:p-4">
       <div className="modal-sheet bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full sm:max-w-md overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-250">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <div>
@@ -59,7 +59,7 @@ const ConversionDecisionModal: React.FC<Props> = ({ isOpen, onClose, demoId, lea
           <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-xl text-gray-400"><X size={18} /></button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto max-h-[70vh] custom-scrollbar">
+        <div className="p-5 space-y-4 overflow-y-auto max-h-[70vh] custom-scrollbar" data-lenis-prevent>
           <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">Admin Decision</p>
 
           <div className="grid grid-cols-2 gap-3">

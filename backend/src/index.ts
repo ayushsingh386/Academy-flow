@@ -176,6 +176,17 @@ initHomeworkAlertCron();
 initExtraSessionReminderCron();
 setupAutomationJobs();
 
-app.listen(Number(port), '0.0.0.0', () => {
-  console.log(`[server]: Server is running at http://0.0.0.0:${port}`);
+app.listen(Number(port), () => {
+  console.log(`[server]: Server is running at http://localhost:${port}`);
+});
+
+// ── GLOBAL ERROR HANDLERS ──
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[Unhandled Rejection] at:', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('[Uncaught Exception]:', error);
+  // Optional: Graceful shutdown if needed
+  // process.exit(1); 
 });

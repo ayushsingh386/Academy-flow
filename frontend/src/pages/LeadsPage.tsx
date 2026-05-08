@@ -22,7 +22,7 @@ const LeadsPage: React.FC = () => {
         <div className="relative">
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
              <Users className="text-blue-600" size={24} />
-             Inquiry Pipeline
+             Lead Pipeline
           </h1>
           {!loading && !error && (
             <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1 ml-9">
@@ -88,7 +88,7 @@ const LeadsPage: React.FC = () => {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-x-auto pt-8 px-4 w-full h-full relative scrollbar-hide flex flex-col items-center">
+      <div className="flex-1 overflow-x-auto pt-8 px-4 w-full relative flex flex-col items-center scrollbar-hide" data-lenis-prevent>
         {loading ? (
           <div className="flex flex-col items-center justify-center h-full gap-4">
             <div className="w-12 h-12 border-4 border-blue-600/20 border-t-blue-600 rounded-full animate-spin"></div>

@@ -11,20 +11,23 @@ import {
   Clock
 } from 'lucide-react';
 import { fetchWithAuth } from '../../lib/api';
+import type { 
+  SuperAdminStats, 
+  SystemLog, 
+  SuperAdminDashboardResponse 
+} from '../../types/super-admin';
 
 const Dashboard: React.FC = () => {
-  const [stats, setStats] = useState<any>(null);
-  const [logs, setLogs] = useState<any[]>([]);
+  const [stats, setStats] = useState<SuperAdminStats | null>(null);
+  const [logs, setLogs] = useState<SystemLog[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [statsData, logsData] = await Promise.all([
-          fetchWithAuth('/superadmin/dashboard'),
-          fetchWithAuth('/superadmin/logs')
-        ]);
-        setStats(statsData.stats);
+        const data = await fetchWithAuth<SuperAdminDashboardResponse>('/superadmin/dashboard');
+        const logsData = await fetchWithAuth<SystemLog[]>('/superadmin/logs');
+        setStats(data.stats);
         setLogs(logsData.slice(0, 5)); // Only show top 5 on dashboard
       } catch (err) {
         console.error('Failed to load superadmin data:', err);
@@ -61,26 +64,28 @@ const Dashboard: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Platform Overview</h1>
-          <p className="text-slate-500">Global performance and platform health metrics</p>
+        <div>
+          <h1 className="text-sm font-bold text-slate-900 tracking-tight">Platform Overview</h1>
+          <p className="text-[11px] text-slate-500 font-medium uppercase tracking-widest mt-0.5">Global performance metrics</p>
+        </div>
         </div>
         <div className="flex items-center gap-4 bg-white p-2 rounded-xl border border-slate-100 shadow-sm">
           <div className="px-4 py-1 text-center border-r border-slate-100">
-            <p className="text-[10px] uppercase font-bold text-slate-400">Conversion</p>
+            <p className="text-[11px] uppercase font-black text-slate-400 tracking-wider">Conversion</p>
             <div className="flex items-center gap-1 justify-center">
               <p className="text-sm font-bold text-slate-900">{stats?.conversionRate}%</p>
               <TrendingUp className="w-3 h-3 text-green-500" />
             </div>
           </div>
           <div className="px-4 py-1 text-center border-r border-slate-100">
-            <p className="text-[10px] uppercase font-bold text-slate-400">Churn</p>
+            <p className="text-[11px] uppercase font-black text-slate-400 tracking-wider">Churn</p>
             <div className="flex items-center gap-1 justify-center">
               <p className="text-sm font-bold text-slate-900">1.2%</p>
               <ArrowDownRight className="w-3 h-3 text-green-500" />
             </div>
           </div>
           <div className="px-4 py-1 text-center">
-            <p className="text-[10px] uppercase font-bold text-slate-400">Active Trials</p>
+            <p className="text-[11px] uppercase font-black text-slate-400 tracking-wider">Active Trials</p>
             <p className="text-sm font-bold text-slate-900">{stats?.totalTrials}</p>
           </div>
         </div>
@@ -94,14 +99,14 @@ const Dashboard: React.FC = () => {
               <div className={`p-3 rounded-xl ${metric.bg} ${metric.color}`}>
                 <metric.icon className="w-6 h-6" />
               </div>
-              <div className="flex items-center gap-1 text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded-full">
+              <div className="flex items-center gap-1 text-[11px] font-black text-green-600 bg-green-50 px-2 py-1 rounded-full uppercase tracking-wider">
                 <ArrowUpRight className="w-3 h-3" />
                 {metric.change}
               </div>
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-500 mb-1">{metric.label}</p>
-              <h3 className="text-2xl font-bold text-slate-900">{metric.value}</h3>
+              <p className="text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">{metric.label}</p>
+              <h3 className="text-sm font-bold text-slate-900 tracking-tight">{metric.value}</h3>
             </div>
           </div>
         ))}
@@ -112,18 +117,18 @@ const Dashboard: React.FC = () => {
         {/* Growth Chart */}
         <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
           <div className="flex items-center justify-between mb-8">
-            <h3 className="font-bold text-slate-900">Academy Growth Trend</h3>
+            <h3 className="text-sm font-bold text-slate-900">Academy Growth Trend</h3>
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 bg-indigo-500 rounded-full"></span>
               <span className="text-xs font-medium text-slate-500">Signups</span>
             </div>
           </div>
           <div className="h-64 flex items-end gap-2 px-2">
-            {(stats?.academyGrowth || []).map((data: any, i: number) => (
+            {(stats?.academyGrowth || []).map((data, i) => (
               <div key={i} className="flex-1 group relative">
                 <div 
                   className="bg-indigo-500/10 group-hover:bg-indigo-500/40 rounded-t-lg transition-all duration-300 cursor-pointer"
-                  style={{ height: `${(data.count / (Math.max(...(stats?.academyGrowth || []).map((d: any) => d.count)) || 1)) * 90 + 10}%` }}
+                  style={{ height: `${(data.count / (Math.max(...(stats?.academyGrowth || []).map(d => d.count)) || 1)) * 90 + 10}%` }}
                 />
                 <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
                   {data.count} New Academies
@@ -132,7 +137,7 @@ const Dashboard: React.FC = () => {
             ))}
           </div>
           <div className="flex justify-between mt-4 px-2 text-xs font-medium text-slate-400 uppercase tracking-wider">
-            {(stats?.academyGrowth || []).map((data: any) => (
+            {(stats?.academyGrowth || []).map((data) => (
               <span key={data.month}>{data.month}</span>
             ))}
           </div>
@@ -140,7 +145,7 @@ const Dashboard: React.FC = () => {
 
         {/* Recent Activity */}
         <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex flex-col">
-          <h3 className="font-bold text-slate-900 mb-6">Recent Platform Events</h3>
+          <h3 className="text-sm font-bold text-slate-900 mb-6">Recent Platform Events</h3>
           <div className="space-y-6 flex-1">
             {logs.length === 0 ? (
               <div className="text-center py-12 text-slate-400 text-sm italic">

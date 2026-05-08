@@ -34,6 +34,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     if (error) throw error;
     sendSuccess(res, data, 'Tournaments retrieved successfully');
   } catch (err: any) {
+    console.error('[Tournaments GET Error]', err);
     sendError(res, err.message, 500);
   }
 });

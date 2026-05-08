@@ -89,7 +89,7 @@ const AutomatedBillingModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex justify-center items-center p-4 animate-in fade-in duration-300" onClick={onClose}>
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex justify-center items-center p-4 animate-in fade-in duration-300" onClick={onClose}>
       <div className="w-full max-w-md bg-white border border-gray-100 rounded-[32px] shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300 overflow-hidden" onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="px-8 py-6 border-b border-gray-100 flex justify-between items-center bg-white shrink-0">
@@ -107,7 +107,7 @@ const AutomatedBillingModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) 
           </button>
         </div>
 
-        <div className="p-8 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
+        <div className="p-8 space-y-6 overflow-y-auto flex-1 custom-scrollbar" data-lenis-prevent>
           {error && (
             <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold flex items-center animate-in slide-in-from-top-2">
               <AlertCircle size={18} className="mr-3 shrink-0" /> {error}

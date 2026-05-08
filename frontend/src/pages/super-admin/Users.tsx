@@ -2,29 +2,39 @@ import React, { useState, useEffect } from 'react';
 import { 
   Search, 
   Filter, 
-  User, 
+  User as UserIcon, 
   Shield, 
-  School, 
-  MoreVertical,
-  Key,
-  LogOut,
+  MoreVertical, 
+  Key, 
+  LogOut, 
+  Mail,
   Loader2,
-  ChevronDown
+  CheckCircle,
+  XCircle,
+  Lock,
+  History,
+  Trash2,
+  X
 } from 'lucide-react';
 import { fetchWithAuth } from '../../lib/api';
+import { useToast } from '../../context/ToastContext';
 
-interface UserRecord {
+interface User {
   id: string;
   email: string;
   role: string;
-  academyName: string;
-  lastSignIn?: string;
+  academy_name?: string;
+  last_login?: string;
+  status?: string;
 }
 
 const Users: React.FC = () => {
-  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     loadUsers();
@@ -41,20 +51,83 @@ const Users: React.FC = () => {
     }
   };
 
+  const handleResetPassword = async (userId: string) => {
+    if (!window.confirm('Send password reset email to this user?')) return;
+    setUpdatingId(userId);
+    setOpenDropdown(null);
+    try {
+      await fetchWithAuth(`/superadmin/user/${userId}/reset-password`, {
+        method: 'POST'
+      });
+      toast('Password reset email sent', 'success');
+    } catch (err) {
+      toast('Failed to send reset email', 'error');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleForceLogout = async (userId: string) => {
+    if (!window.confirm('Force logout this user from all sessions?')) return;
+    setUpdatingId(userId);
+    setOpenDropdown(null);
+    try {
+      await fetchWithAuth(`/superadmin/user/${userId}/logout`, {
+        method: 'POST'
+      });
+      toast('User has been logged out', 'success');
+    } catch (err) {
+      toast('Failed to force logout', 'error');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    if (!window.confirm('CRITICAL: This will permanently delete the user from the platform. This cannot be undone. Proceed?')) return;
+    setUpdatingId(userId);
+    setOpenDropdown(null);
+    try {
+      await fetchWithAuth(`/superadmin/user/${userId}`, {
+        method: 'DELETE'
+      });
+      toast('User permanently deleted', 'success');
+      await loadUsers();
+    } catch (err) {
+      console.error('Delete failed:', err);
+      toast('Failed to delete user', 'error');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleUpdateRole = async (userId: string, role: string) => {
+    setUpdatingId(userId);
+    setOpenDropdown(null);
+    try {
+      await fetchWithAuth(`/superadmin/user/${userId}/role`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role })
+      });
+      toast(`User role updated to ${role}`, 'success');
+      await loadUsers();
+    } catch (err) {
+      toast('Failed to update role', 'error');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const filteredUsers = users.filter(u => 
-    u.email?.toLowerCase().includes(search.toLowerCase()) ||
-    u.role?.toLowerCase().includes(search.toLowerCase()) ||
-    u.academyName?.toLowerCase().includes(search.toLowerCase())
+    u.email.toLowerCase().includes(search.toLowerCase()) ||
+    u.academy_name?.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Global User Directory</h1>
-          <p className="text-slate-500">Overview of all platform users and roles</p>
-        </div>
+      <div>
+        <h1 className="text-sm font-bold text-slate-900 tracking-tight">User Management</h1>
+        <p className="text-[11px] text-slate-500 font-medium uppercase tracking-widest mt-0.5">Global user directory and access control</p>
       </div>
 
       {/* Filters Bar */}
@@ -63,43 +136,37 @@ const Users: React.FC = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input 
             type="text"
-            placeholder="Search by email, role, or academy..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border-none rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/20"
+            placeholder="Search users by email or academy..."
+            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-transparent rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500/10 focus:bg-white focus:border-indigo-100 transition-all outline-none"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className="flex items-center gap-2">
-          <button className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-slate-600 bg-slate-50 border border-slate-100 rounded-xl transition-all">
-            All Roles
-            <ChevronDown className="w-4 h-4" />
-          </button>
-          <button className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50 rounded-xl transition-all">
-            <Filter className="w-4 h-4" />
-            More Filters
-          </button>
-        </div>
+        <button className="flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50 rounded-xl transition-all border border-transparent hover:border-slate-200">
+          <Filter className="w-4 h-4" />
+          Filter
+        </button>
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-visible">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/50 border-b border-slate-100">
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">User</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Academy</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Role</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Last Activity</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
+                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">User</th>
+                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Academy</th>
+                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Role</th>
+                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest">Last Login</th>
+                <th className="px-6 py-4 text-[11px] font-black text-slate-400 uppercase tracking-widest text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 font-medium">
               {loading ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-slate-400">
-                    <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2" />
-                    Syncing global directory...
+                    <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-indigo-500" />
+                    <p className="text-xs font-bold uppercase tracking-widest">Syncing Users...</p>
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
@@ -108,51 +175,75 @@ const Users: React.FC = () => {
                     No users found matching your search.
                   </td>
                 </tr>
-              ) : filteredUsers.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-50/50 transition-colors group">
+              ) : filteredUsers.map((user) => (
+                <tr key={user.id} className="hover:bg-slate-50/50 transition-colors group">
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center border-2 border-white shadow-sm">
-                        <User className="w-5 h-5 text-slate-400" />
+                      <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 shadow-sm">
+                        <UserIcon size={18} />
                       </div>
-                      <div>
-                        <div className="text-sm font-bold text-slate-900">{u.email}</div>
-                        <div className="text-[11px] text-slate-400 font-medium">ID: {u.id.substring(0, 8)}...</div>
-                      </div>
+                      <div className="text-sm font-bold text-slate-900">{user.email}</div>
                     </div>
                   </td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-2 text-slate-600">
-                      <School className="w-4 h-4 text-slate-400" />
-                      <span className="text-sm font-medium">{u.academyName}</span>
-                    </div>
+                  <td className="px-6 py-4 text-sm text-slate-600">
+                    {user.academy_name || 'System Admin'}
                   </td>
                   <td className="px-6 py-4">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
-                      u.role === 'super_admin' 
-                        ? 'bg-rose-50 text-rose-700 border-rose-100' 
-                        : u.role === 'Owner'
-                        ? 'bg-indigo-50 text-indigo-700 border-indigo-100'
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black border uppercase tracking-wider ${
+                      user.role === 'Admin' 
+                        ? 'bg-blue-50 text-blue-700 border-blue-100' 
                         : 'bg-slate-50 text-slate-700 border-slate-100'
                     }`}>
-                      {u.role === 'super_admin' ? <Shield className="w-3 h-3" /> : null}
-                      {u.role}
+                      {user.role}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-sm text-slate-500 font-medium">
-                    {u.lastSignIn ? new Date(u.lastSignIn).toLocaleDateString() : 'Never'}
+                  <td className="px-6 py-4 text-sm text-slate-500">
+                    {user.last_login ? new Date(user.last_login).toLocaleString() : 'Never'}
                   </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <button className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all" title="Reset Password">
-                        <Key className="w-5 h-5" />
-                      </button>
-                      <button className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all" title="Force Logout">
-                        <LogOut className="w-5 h-5" />
-                      </button>
-                      <button className="p-2 text-slate-400 hover:bg-slate-50 rounded-lg transition-all">
+                  <td className="px-6 py-4 text-right relative">
+                    <div className="flex items-center justify-end">
+                      <button 
+                        onClick={() => setOpenDropdown(openDropdown === user.id ? null : user.id)}
+                        className={`p-2 rounded-lg transition-all ${openDropdown === user.id ? 'bg-slate-100 text-slate-900 shadow-inner' : 'text-slate-400 hover:bg-slate-50 hover:text-slate-600'}`}
+                      >
                         <MoreVertical className="w-5 h-5" />
                       </button>
+
+                      {openDropdown === user.id && (
+                        <div className="absolute right-6 top-14 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-50 py-1.5 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                          <button 
+                            onClick={() => handleResetPassword(user.id)}
+                            className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors uppercase tracking-wider"
+                          >
+                            <Key size={14} /> Reset Password
+                          </button>
+                          
+                          <button 
+                            onClick={() => handleForceLogout(user.id)}
+                            className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-amber-600 transition-colors uppercase tracking-wider"
+                          >
+                            <LogOut size={14} /> Force Logout
+                          </button>
+
+                          <div className="h-[1px] bg-slate-50 my-1" />
+                          
+                          <button 
+                            onClick={() => handleUpdateRole(user.id, user.role === 'Admin' ? 'Sales' : 'Admin')}
+                            className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors uppercase tracking-wider"
+                          >
+                            <Shield size={14} /> Change Role
+                          </button>
+
+                          <div className="h-[1px] bg-slate-50 my-1" />
+                          
+                          <button 
+                            onClick={() => handleDeleteUser(user.id)}
+                            className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors uppercase tracking-wider"
+                          >
+                            <Trash2 size={14} /> Delete User
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </td>
                 </tr>

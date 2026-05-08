@@ -86,11 +86,27 @@ const CoachAvailabilityModal: React.FC<Props> = ({ coachId, coachName, isOpen, o
       setManualClassGrid(mKeys);
 
       const dKeys = new Set<string>();
-      (demosData || []).filter((d: any) => d.coach_id === coachId && ['SCHEDULED', 'COMPLETED'].includes(d.status)).forEach((d: any) => {
-        const dt = new Date(d.demo_time);
-        const pad = (n: number) => String(n).padStart(2, '0');
-        const m = dt.getMinutes() >= 30 ? '30' : '00';
-        dKeys.add(slotKey(dt.getDay(), `${pad(dt.getHours())}:${m}:00`));
+      (demosData || []).forEach((d: any) => {
+        // Filter for this coach and avoid canceled ones
+        const isThisCoach = String(d.coach_id) === String(coachId);
+        const status = (d.status || 'SCHEDULED').toUpperCase();
+        const isNotCanceled = status !== 'CANCELED';
+        
+        if (isThisCoach && isNotCanceled) {
+          const dt = new Date(d.demo_time);
+          const day = dt.getDay();
+          const hour = dt.getHours();
+          const mins = dt.getMinutes() >= 30 ? '30' : '00';
+          const pad = (n: number) => String(n).padStart(2, '0');
+          
+          // Mark the starting 30-min slot
+          dKeys.add(slotKey(day, `${pad(hour)}:${mins}:00`));
+          
+          // Mark the next 30-min slot as well (demos are usually 45-60 mins)
+          const nextDt = new Date(dt.getTime() + 30 * 60000);
+          const nextMins = nextDt.getMinutes() >= 30 ? '30' : '00';
+          dKeys.add(slotKey(nextDt.getDay(), `${pad(nextDt.getHours())}:${nextMins}:00`));
+        }
       });
       setDemoGrid(dKeys);
 
@@ -240,7 +256,7 @@ const CoachAvailabilityModal: React.FC<Props> = ({ coachId, coachName, isOpen, o
   const totalSlots = grid.size + manualClassGrid.size;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-in fade-in duration-300">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md p-4 animate-in fade-in duration-300">
       <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-4xl flex flex-col max-h-[90vh] overflow-hidden border border-slate-100 animate-in zoom-in-95 duration-200">
         
         {/* Header */}
@@ -296,7 +312,7 @@ const CoachAvailabilityModal: React.FC<Props> = ({ coachId, coachName, isOpen, o
         </div>
 
         {/* Grid */}
-        <div className="overflow-auto flex-1 px-8 pb-8 pt-4 custom-scrollbar">
+        <div className="overflow-auto flex-1 px-8 pb-8 pt-4 custom-scrollbar" data-lenis-prevent>
           {loading ? (
             <div className="flex items-center justify-center py-20 text-slate-400">
               <Loader2 size={32} className="animate-spin" />

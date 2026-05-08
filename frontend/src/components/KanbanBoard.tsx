@@ -27,11 +27,11 @@ const StatusPicker: React.FC<{ lead: Lead; onUpdate: (id: string, status: string
     <div className="relative" onClick={e => e.stopPropagation()}>
       <button
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1.5 px-2 py-1 bg-gray-50 rounded-lg border border-gray-100 hover:border-gray-300 transition-colors"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-50 rounded-xl border border-slate-100 hover:border-slate-300 transition-all active:scale-95"
         title="Change status"
       >
-        <div className={`w-1.5 h-1.5 rounded-full ${STATUS_COLORS[current]}`} />
-        <span className="text-[9px] font-bold uppercase text-gray-500 tracking-tighter">{STATUS_LABELS[current]}</span>
+        <div className={`w-2 h-2 rounded-full ${STATUS_COLORS[current]}`} />
+        <span className="text-[11px] font-bold uppercase text-slate-500 tracking-[0.05em]">{STATUS_LABELS[current]}</span>
       </button>
       {open && (
         <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-xl z-20 overflow-hidden min-w-[120px]">
@@ -69,41 +69,43 @@ const LeadCard: React.FC<{ lead: Lead; index: number; onClick: () => void; onSta
           }`}
         >
           {isMissed && (
-            <div className="flex items-center gap-1.5 mb-2 bg-red-500 text-white text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-lg w-fit shadow-md shadow-red-500/20">
-              <PhoneCall size={10} /> Follow-up Missed
+            <div className="flex items-center gap-2 mb-3 bg-rose-600 text-white text-[11px] font-bold uppercase tracking-[0.1em] px-3 py-1.5 rounded-xl w-fit shadow-lg shadow-rose-600/20">
+              <PhoneCall size={11} /> Follow-up Missed
             </div>
           )}
           <div className="flex justify-between items-start mb-2">
             <div className="min-w-0">
-              <h4 className="font-semibold text-gray-900 group-hover:text-blue-600 transition-colors truncate">{lead.studentName}</h4>
-              <div className="flex items-center text-xs text-gray-500 mt-1">
-                <User size={12} className="mr-1 shrink-0" /> <span className="truncate">{lead.parentName}</span>
+              <h4 className="text-[14px] font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate tracking-tight">
+                {lead.studentName}
+              </h4>
+              <div className="flex items-center text-[12px] text-slate-500 mt-1 font-medium">
+                <User size={12} className="mr-1.5 shrink-0 opacity-60" /> <span className="truncate">{lead.parentName}</span>
               </div>
-              <div className="flex items-center gap-2 mt-2">
+              <div className="flex items-center gap-2 mt-3">
                 {lead.student_age && (
-                  <span className="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md font-bold">Age: {lead.student_age}</span>
+                  <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Age: {lead.student_age}</span>
                 )}
                 {lead.student_level && (
-                  <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-md font-bold border border-indigo-100/50">{lead.student_level}</span>
+                  <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded font-bold border border-indigo-100/30 uppercase tracking-wider">{lead.student_level}</span>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-col items-end gap-2 shrink-0">
-              <span className={`text-[10px] uppercase font-bold px-2 py-1 rounded-full ${stageInfo?.color}`}>{stageInfo?.title || lead.stage}</span>
+            <div className="flex flex-col items-end gap-3 shrink-0">
+              <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full tracking-wider ${stageInfo?.color}`}>{stageInfo?.title || lead.stage}</span>
               <StatusPicker lead={lead} onUpdate={onStatusUpdate} />
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center text-gray-500">
-            <div className="flex items-center space-x-3">
-              <div className="flex items-center text-xs" title="Notes">
-                <MessageSquare size={14} className="mr-1" />{lead.notes?.length || 0}
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center text-[11px] font-bold text-slate-400" title="Notes">
+                <MessageSquare size={12} className="mr-1.5 opacity-50" />{lead.notes?.length || 0}
               </div>
-              <div className="flex items-center text-xs text-blue-500 bg-blue-50 px-2 py-0.5 rounded-full" title="Source">
-                <MapPin size={12} className="mr-1" />{lead.source?.substring(0, 10)}
+              <div className="flex items-center text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-lg uppercase tracking-wider" title="Source">
+                <MapPin size={10} className="mr-1" />{lead.source?.substring(0, 10)}
               </div>
             </div>
-            <button className="text-gray-400 group-hover:text-blue-600 transition-colors"><ChevronRight size={16} /></button>
+            <button className="text-gray-400 group-hover:text-blue-600 transition-colors"><ChevronRight size={14} /></button>
           </div>
         </div>
       )}
@@ -198,18 +200,18 @@ export const KanbanBoard: React.FC<{ statusFilter?: string; searchTerm?: string 
 
   return (
     <>
-      <div className="flex h-full overflow-x-auto gap-6 pb-8 px-4 w-full scrollbar-hide">
+      <div className="flex overflow-x-auto gap-6 pb-12 px-4 w-full scrollbar-hide">
         <DragDropContext onDragEnd={onDragEnd}>
           {STAGES.map((stage) => {
             const stageLeads = getLeadsByStage(stage.id);
             return (
-              <div key={stage.id} className="min-w-[320px] w-[320px] flex flex-col bg-gray-50/50 rounded-2xl p-4 border border-gray-100 h-full max-h-[calc(100vh-140px)]">
-                <div className="flex items-center justify-between mb-4 px-1">
-                  <h3 className="font-semibold text-gray-700 flex items-center">
-                    <div className={`w-2 h-2 rounded-full mr-2 ${stage.color.split(' ')[0]}`} />
+              <div key={stage.id} className="min-w-[320px] w-[320px] flex flex-col bg-gray-50/50 rounded-2xl p-4 border border-gray-100 h-fit">
+                <div className="flex items-center justify-between mb-5 px-1">
+                  <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em] flex items-center">
+                    <div className={`w-2 h-2 rounded-full mr-2.5 ${stage.color.split(' ')[0]}`} />
                     {stage.title}
                   </h3>
-                  <span className="text-sm font-medium text-gray-500 bg-white px-2 py-1 rounded-md shadow-sm border border-gray-100">
+                  <span className="text-[11px] font-bold text-slate-900 bg-white px-2 py-1 rounded-lg shadow-sm border border-slate-100">
                     {stageLeads.length}
                   </span>
                 </div>
@@ -218,7 +220,7 @@ export const KanbanBoard: React.FC<{ statusFilter?: string; searchTerm?: string 
                     <div
                       ref={provided.innerRef}
                       {...provided.droppableProps}
-                      className={`flex-1 overflow-y-auto min-h-[150px] p-1 rounded-xl transition-colors ${snapshot.isDraggingOver ? 'bg-blue-50/50' : ''}`}
+                      className={`flex-1 min-h-[300px] p-1 rounded-xl transition-colors ${snapshot.isDraggingOver ? 'bg-blue-50/50' : ''}`}
                     >
                       {stageLeads.map((lead, index) => (
                         <LeadCard

@@ -186,7 +186,7 @@ const CoachDetailModal: React.FC<CoachDetailModalProps> = ({ coach, isOpen, onCl
         <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 shrink-0">
           <div className="flex items-center gap-5">
             <div className="w-16 h-16 rounded-3xl bg-blue-600 flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-blue-500/20">
-              {coach.name.charAt(0)}
+              {coach.name?.charAt(0) || '?'}
             </div>
             <div>
               <div className="flex items-center gap-3">
@@ -254,7 +254,7 @@ const CoachDetailModal: React.FC<CoachDetailModalProps> = ({ coach, isOpen, onCl
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar" data-lenis-prevent>
           {loading && activeTab !== 'availability' ? (
             <div className="py-20 flex flex-col items-center justify-center gap-4">
               <Loader2 className="animate-spin text-blue-600" size={40} />
@@ -491,7 +491,7 @@ const CoachDetailModal: React.FC<CoachDetailModalProps> = ({ coach, isOpen, onCl
                       {stats.students.map(student => (
                         <div key={student.id} className="p-4 bg-slate-50/50 rounded-2xl border border-slate-100 flex items-center gap-4">
                           <div className="w-10 h-10 rounded-xl bg-white shadow-sm border border-slate-100 flex items-center justify-center text-blue-600 font-bold">
-                            {student.full_name.charAt(0)}
+                            {student.full_name?.charAt(0) || '?'}
                           </div>
                           <div>
                             <p className="font-bold text-slate-900 text-sm">{student.full_name}</p>

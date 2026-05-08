@@ -1,8 +1,8 @@
-# Chess CRM - Agent Guidelines
+# AcademyFlow - Agent Guidelines
 
 ## Project Overview
 
-Monorepo with Express.js backend and React+TypeScript frontend. Multi-tenant CRM for chess academies with role-based access (Admin, Sales, Coach).
+Monorepo with Express.js backend and React+TypeScript frontend. Multi-tenant CRM for academies with role-based access (Admin, Sales, Coach).
 
 ---
 

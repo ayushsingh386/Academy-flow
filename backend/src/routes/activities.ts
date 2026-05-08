@@ -37,8 +37,8 @@ export async function trackActivity(supabase: SupabaseClient, academyId: string,
   const { error: insertError } = await supabase
     .from('lead_activities')
     .insert({
-      academy_id: academyId,
       lead_id: leadId,
+      academy_id: academyId,
       activity_type: type,
       content,
       created_by: userId

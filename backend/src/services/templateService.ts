@@ -16,12 +16,13 @@ export class TemplateService {
   /**
    * Fetches the specific template for an academy
    */
-  static async getTemplate(academyId: string, type: 'NEW_LEAD' | 'DEMO_REMINDER' | 'PAYMENT_REMINDER') {
+  static async getTemplate(academyId: string, triggerEvent: string) {
     const { data, error } = await supabase
-      .from('message_templates')
+      .from('whatsapp_templates')
       .select('message_body')
       .eq('academy_id', academyId)
-      .eq('type', type)
+      .eq('trigger_event', triggerEvent)
+      .eq('is_active', true)
       .single();
 
     if (error) return null;
@@ -50,16 +51,16 @@ export class TemplateService {
    * Helper to fetch academy info and format a message in one go.
    * Returns null if template is missing, allowing callers to handle fallbacks.
    */
-  static async getFormattedMessage(academyId: string, type: 'NEW_LEAD' | 'DEMO_REMINDER' | 'PAYMENT_REMINDER', data: TemplateData) {
-    const template = await this.getTemplate(academyId, type);
+  static async getFormattedMessage(academyId: string, triggerEvent: string, data: TemplateData) {
+    const template = await this.getTemplate(academyId, triggerEvent);
     if (!template) {
       return null;
     }
 
     // Auto-fetch academy name if not provided
     if (!data.academy_name) {
-      const { data: academy } = await supabase.from('academies').select('name').eq('id', academyId).single();
-      if (academy) data.academy_name = academy.name;
+      const { data: academy } = await supabase.from('academies').select('academy_name').eq('id', academyId).single();
+      if (academy) data.academy_name = academy.academy_name;
     }
 
     return this.formatMessage(template, data);

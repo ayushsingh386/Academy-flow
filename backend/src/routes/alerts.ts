@@ -19,8 +19,9 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
 
     if (error) throw error;
     sendSuccess(res, alerts, 'Active alerts retrieved successfully');
-  } catch (err: any) {
-    sendError(res, err.message, 500);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
   }
 });
 
@@ -41,8 +42,9 @@ router.patch('/:id/resolve', requireAuth, async (req: AuthRequest, res) => {
     if (!alert) return sendError(res, 'Alert not found or access denied', 404);
 
     sendSuccess(res, alert, 'Alert marked as resolved');
-  } catch (err: any) {
-    sendError(res, err.message, 500);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
   }
 });
 

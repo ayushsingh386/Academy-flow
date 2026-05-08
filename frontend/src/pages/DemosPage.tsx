@@ -144,7 +144,7 @@ const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, edit
 
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4">
       <div className="bg-white rounded-[2.5rem] shadow-2xl max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-100">
         <div className="px-10 py-7 bg-slate-900 flex justify-between items-center text-white">
           <div>
@@ -154,7 +154,7 @@ const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, edit
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={22} /></button>
         </div>
         <form className="flex flex-col max-h-[75vh]" onSubmit={handleSubmit}>
-          <div className="p-8 space-y-6 overflow-y-auto">
+          <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar" data-lenis-prevent>
             {fieldErrors.submit && <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-xs font-bold">{fieldErrors.submit}</div>}
             
             {(availabilityConflict || checkingAvailability) && (
@@ -273,7 +273,7 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, selected
 
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4">
       <div className="bg-white rounded-[2.5rem] shadow-2xl max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-100">
         <div className="px-10 py-7 bg-slate-900 flex justify-between items-center text-white">
           <div>
@@ -283,7 +283,7 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, selected
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={22} /></button>
         </div>
         <form className="flex flex-col max-h-[80vh]" onSubmit={handleSubmit}>
-          <div className="p-8 space-y-6 overflow-y-auto">
+          <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar" data-lenis-prevent>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-2">Skill Rating</label>

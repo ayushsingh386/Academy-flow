@@ -80,7 +80,7 @@ const InvoiceModal: React.FC<Props> = ({ isOpen, onClose, payment, academyName =
         </div>
 
         {/* Invoice Content Area */}
-        <div className="flex-1 overflow-y-auto p-10 bg-slate-800/40 flex justify-center">
+        <div className="flex-1 overflow-y-auto p-10 bg-slate-800/40 flex justify-center" data-lenis-prevent>
           <div 
             ref={invoiceRef}
             className="w-[210mm] min-h-[297mm] bg-white shadow-2xl p-16 flex flex-col font-sans text-gray-800"

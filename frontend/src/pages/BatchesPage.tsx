@@ -57,7 +57,7 @@ interface CreateBatchModalProps {
 const CreateBatchModal: React.FC<CreateBatchModalProps> = ({ isOpen, onClose, newBatch, setNewBatch, coaches, onSubmit }) => {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" data-lenis-prevent>
       <div className="bg-white rounded-[2.5rem] shadow-2xl max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-200">
         <div className="px-8 py-6 bg-slate-900 flex justify-between items-center text-white">
           <div>
@@ -66,7 +66,7 @@ const CreateBatchModal: React.FC<CreateBatchModalProps> = ({ isOpen, onClose, ne
           </div>
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><XCircle size={22} /></button>
         </div>
-        <div className="p-8 space-y-6 overflow-y-auto max-h-[75vh]">
+        <div className="p-8 space-y-6 overflow-y-auto max-h-[75vh]" data-lenis-prevent>
           <div>
             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Batch Name *</label>
             <input type="text" value={newBatch.name}
@@ -186,7 +186,7 @@ interface MembersModalProps {
 const MembersModal: React.FC<MembersModalProps> = ({ isOpen, onClose, selectedBatch, batchMembers, membersLoading, onOpenEnroll, onRemoveStudent }) => {
   if (!isOpen || !selectedBatch) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" data-lenis-prevent>
       <div className="bg-white rounded-[2.5rem] shadow-2xl max-w-2xl w-full overflow-hidden animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col border border-slate-100">
         <div className="px-10 py-8 bg-slate-900 flex justify-between items-center text-white shrink-0 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/20 rounded-full -mr-16 -mt-16 blur-2xl" />
@@ -201,7 +201,7 @@ const MembersModal: React.FC<MembersModalProps> = ({ isOpen, onClose, selectedBa
             <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><XCircle size={22} /></button>
           </div>
         </div>
-        <div className="p-8 overflow-y-auto flex-1">
+        <div className="p-8 overflow-y-auto flex-1" data-lenis-prevent>
           {membersLoading ? (
             <div className="text-center py-20"><div className="animate-spin rounded-full h-10 w-10 border-b-2 border-slate-900 mx-auto"></div></div>
           ) : batchMembers.length === 0 ? (
@@ -253,7 +253,7 @@ interface EnrollModalProps {
 const EnrollModal: React.FC<EnrollModalProps> = ({ isOpen, onClose, unassignedStudents, onEnroll }) => {
   if (!isOpen) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" data-lenis-prevent>
       <div className="bg-white rounded-[2.5rem] shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[85vh] flex flex-col border border-slate-100">
         <div className="px-8 py-6 bg-blue-600 flex justify-between items-center text-white shrink-0">
           <div>
@@ -262,7 +262,7 @@ const EnrollModal: React.FC<EnrollModalProps> = ({ isOpen, onClose, unassignedSt
           </div>
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><XCircle size={22} /></button>
         </div>
-        <div className="p-6 max-h-96 overflow-y-auto space-y-3">
+        <div className="p-6 max-h-96 overflow-y-auto space-y-3" data-lenis-prevent>
           {unassignedStudents.length === 0 ? (
             <div className="text-center py-16">
               <CheckCircle className="mx-auto text-emerald-300 mb-4" size={48} />
@@ -304,7 +304,7 @@ const EditBatchModal: React.FC<{
           </div>
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><XCircle size={22} /></button>
         </div>
-        <div className="p-8 space-y-6 overflow-y-auto max-h-[75vh]">
+        <div className="p-8 space-y-6 overflow-y-auto max-h-[75vh]" data-lenis-prevent>
           <div>
             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Batch Name</label>
             <input type="text" value={batch.name}
