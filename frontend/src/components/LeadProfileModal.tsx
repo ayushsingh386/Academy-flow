@@ -39,7 +39,6 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
   const [linkedCoach, setLinkedCoach] = useState<any | null>(null);
   const [linkedBatch, setLinkedBatch] = useState<any | null>(null);
   const [linkedLoading, setLinkedLoading] = useState(false);
-  const [academyDemos, setAcademyDemos] = useState<any[]>([]);
   const [conflictReason, setConflictReason] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isValidating, setIsValidating] = useState(false);
@@ -121,11 +120,11 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
 
   useEffect(() => {
     if (activeAction === 'demo') {
-      fetchWithAuth('/demos').then(setAcademyDemos).catch(() => {});
+      // Logic for fetching demos if needed later
     }
   }, [activeAction]);
 
-  const selectedCoach = coachesList.find(c => c.id === demoCoachId);
+  // selectedCoach removed as it was unused
   
   useEffect(() => {
     if (demoCoachId && demoTime && activeAction === 'demo') {

@@ -7,14 +7,8 @@ import {
   MoreVertical, 
   Key, 
   LogOut, 
-  Mail,
   Loader2,
-  CheckCircle,
-  XCircle,
-  Lock,
-  History,
-  Trash2,
-  X
+  Trash2
 } from 'lucide-react';
 import { fetchWithAuth } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
@@ -32,7 +26,6 @@ const Users: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const { toast } = useToast();
 
@@ -53,7 +46,6 @@ const Users: React.FC = () => {
 
   const handleResetPassword = async (userId: string) => {
     if (!window.confirm('Send password reset email to this user?')) return;
-    setUpdatingId(userId);
     setOpenDropdown(null);
     try {
       await fetchWithAuth(`/superadmin/user/${userId}/reset-password`, {
@@ -63,13 +55,12 @@ const Users: React.FC = () => {
     } catch (err) {
       toast('Failed to send reset email', 'error');
     } finally {
-      setUpdatingId(null);
+      // updatingId removed
     }
   };
 
   const handleForceLogout = async (userId: string) => {
     if (!window.confirm('Force logout this user from all sessions?')) return;
-    setUpdatingId(userId);
     setOpenDropdown(null);
     try {
       await fetchWithAuth(`/superadmin/user/${userId}/logout`, {
@@ -79,13 +70,12 @@ const Users: React.FC = () => {
     } catch (err) {
       toast('Failed to force logout', 'error');
     } finally {
-      setUpdatingId(null);
+      // updatingId removed
     }
   };
 
   const handleDeleteUser = async (userId: string) => {
     if (!window.confirm('CRITICAL: This will permanently delete the user from the platform. This cannot be undone. Proceed?')) return;
-    setUpdatingId(userId);
     setOpenDropdown(null);
     try {
       await fetchWithAuth(`/superadmin/user/${userId}`, {
@@ -97,12 +87,11 @@ const Users: React.FC = () => {
       console.error('Delete failed:', err);
       toast('Failed to delete user', 'error');
     } finally {
-      setUpdatingId(null);
+      // updatingId removed
     }
   };
 
   const handleUpdateRole = async (userId: string, role: string) => {
-    setUpdatingId(userId);
     setOpenDropdown(null);
     try {
       await fetchWithAuth(`/superadmin/user/${userId}/role`, {
@@ -114,7 +103,7 @@ const Users: React.FC = () => {
     } catch (err) {
       toast('Failed to update role', 'error');
     } finally {
-      setUpdatingId(null);
+      // updatingId removed
     }
   };
 

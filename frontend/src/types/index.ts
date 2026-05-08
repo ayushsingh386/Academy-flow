@@ -67,6 +67,9 @@ export interface Student {
   email: string;
   level: string;
   academy_id: string;
+  fide_id?: string;
+  scholarship_amount?: number;
+  discount_type?: string;
   created_at: string;
 }
 

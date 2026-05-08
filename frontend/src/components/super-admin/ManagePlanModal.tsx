@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, CreditCard, Loader2, CheckCircle } from 'lucide-react';
+import { X, Loader2, CheckCircle } from 'lucide-react';
 import { fetchWithAuth } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
 

@@ -4,9 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { 
   Users, Calendar, CreditCard, BarChart2, Shield, 
   ChevronRight, Check, MessageSquare, Sparkles as SparklesIcon, Zap,
-  LayoutDashboard, Magnet, PlayCircle, Layers, UserCheck, ShieldCheck, 
-  IndianRupee, BookOpen, PieChart, AlertTriangle, PlusSquare, Plus,
-  TrendingUp, Clock, Target, UserPlus, Save, RefreshCw, Trophy
+  LayoutDashboard, Magnet, Layers, UserCheck, ShieldCheck, 
+  IndianRupee, BookOpen,
+  TrendingUp, Clock, RefreshCw, Trophy
 } from 'lucide-react';
 
 const LandingPage: React.FC = () => {

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
   CreditCard, 
-  DollarSign, 
   PieChart, 
   Download,
   Filter,

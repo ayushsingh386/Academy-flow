@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   Search, Users, Plus, Edit2, 
   Trash2, X,
-  MoreVertical, ExternalLink, Upload, UserPlus
+  MoreVertical, ExternalLink, Upload
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { fetchWithAuth } from '../lib/api';
@@ -27,6 +27,8 @@ interface Student {
   lichess_rating_rapid?: number | null;
   lichess_rating_blitz?: number | null;
   fide_id?: string | null;
+  scholarship_amount?: number | null;
+  discount_type?: string | null;
   batch_id?: string | null;
   coach_id?: string | null;
   createdAt: string;
