@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider } from './context/AuthProvider';
 import { LeadProvider } from './context/LeadProvider';
@@ -10,48 +10,55 @@ import Layout from './components/Layout';
 import Unauthorized from './components/Unauthorized';
 import SmoothScroll from './components/SmoothScroll';
 
-// Pages
-import Login from './pages/Login';
-import Signup from './pages/Signup';
-import LeadsPage from './pages/LeadsPage';
-import DemosPage from './pages/DemosPage';
-import StudentsPage from './pages/StudentsPage';
-import BatchesPage from './pages/BatchesPage';
-import SyllabusPage from './pages/SyllabusPage';
-import PaymentsPage from './pages/PaymentsPage';
-import StudentProfile from './pages/StudentProfile';
-import DashboardPage from './pages/Dashboard';
-import SettingsPage from './pages/SettingsPage';
-import PaymentSuccessPage from './pages/PaymentSuccessPage';
-import AssignmentsPage from './pages/AssignmentsPage';
-import CommunicationsPage from './pages/CommunicationsPage';
-import AutomationPage from './pages/AutomationPage';
-import ReportsPage from './pages/ReportsPage';
-import ParentPortalPage from './pages/ParentPortalPage';
-import AttendanceCheckInPage from './pages/AttendanceCheckInPage';
-// Phase 2 — Student ERP
-import AttendancePage from './pages/AttendancePage';
-import ExtraSessionsPage from './pages/ExtraSessionsPage';
-import EmergencyLogPage from './pages/EmergencyLogPage';
-import CoachesPage from './pages/CoachesPage';
-import LandingPage from './pages/LandingPage';
-import AccessPendingPage from './pages/AccessPendingPage';
-import PricingPage from './pages/PricingPage';
+// --- Loading Component ---
+const PageLoader = () => (
+  <div className="min-h-screen flex items-center justify-center bg-slate-950">
+    <div className="flex flex-col items-center gap-4">
+      <div className="w-12 h-12 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin"></div>
+      <p className="text-slate-400 text-sm animate-pulse">Loading AcademyFlow...</p>
+    </div>
+  </div>
+);
+
+// --- Lazy Loaded Pages ---
+const Login = lazy(() => import('./pages/Login'));
+const Signup = lazy(() => import('./pages/Signup'));
+const LeadsPage = lazy(() => import('./pages/LeadsPage'));
+const DemosPage = lazy(() => import('./pages/DemosPage'));
+const StudentsPage = lazy(() => import('./pages/StudentsPage'));
+const BatchesPage = lazy(() => import('./pages/BatchesPage'));
+const SyllabusPage = lazy(() => import('./pages/SyllabusPage'));
+const PaymentsPage = lazy(() => import('./pages/PaymentsPage'));
+const StudentProfile = lazy(() => import('./pages/StudentProfile'));
+const DashboardPage = lazy(() => import('./pages/Dashboard'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const PaymentSuccessPage = lazy(() => import('./pages/PaymentSuccessPage'));
+const AssignmentsPage = lazy(() => import('./pages/AssignmentsPage'));
+const CommunicationsPage = lazy(() => import('./pages/CommunicationsPage'));
+const AutomationPage = lazy(() => import('./pages/AutomationPage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const ParentPortalPage = lazy(() => import('./pages/ParentPortalPage'));
+const AttendanceCheckInPage = lazy(() => import('./pages/AttendanceCheckInPage'));
+const AttendancePage = lazy(() => import('./pages/AttendancePage'));
+const ExtraSessionsPage = lazy(() => import('./pages/ExtraSessionsPage'));
+const EmergencyLogPage = lazy(() => import('./pages/EmergencyLogPage'));
+const CoachesPage = lazy(() => import('./pages/CoachesPage'));
+const LandingPage = lazy(() => import('./pages/LandingPage'));
+const AccessPendingPage = lazy(() => import('./pages/AccessPendingPage'));
+const PricingPage = lazy(() => import('./pages/PricingPage'));
 
 // Super Admin Pages
-import SuperAdminLayout from './pages/super-admin/SuperAdminLayout';
-import SuperAdminDashboard from './pages/super-admin/Dashboard';
-import SuperAdminAcademies from './pages/super-admin/Academies';
-import SuperAdminUsers from './pages/super-admin/Users';
-import SuperAdminBilling from './pages/super-admin/Billing';
-import SuperAdminCommunications from './pages/super-admin/Communications';
-import SuperAdminLogs from './pages/super-admin/Logs';
-import SuperAdminSettings from './pages/super-admin/Settings';
-
+const SuperAdminLayout = lazy(() => import('./pages/super-admin/SuperAdminLayout'));
+const SuperAdminDashboard = lazy(() => import('./pages/super-admin/Dashboard'));
+const SuperAdminAcademies = lazy(() => import('./pages/super-admin/Academies'));
+const SuperAdminUsers = lazy(() => import('./pages/super-admin/Users'));
+const SuperAdminBilling = lazy(() => import('./pages/super-admin/Billing'));
+const SuperAdminCommunications = lazy(() => import('./pages/super-admin/Communications'));
+const SuperAdminLogs = lazy(() => import('./pages/super-admin/Logs'));
+const SuperAdminSettings = lazy(() => import('./pages/super-admin/Settings'));
 
 /**
  * App Providers Wrapper
- * Simplifies the main App component by flattening the context provider tree
  */
 const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <BrowserRouter>
@@ -73,89 +80,84 @@ const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 const App: React.FC = () => {
   return (
     <AppProviders>
-      <Routes>
-        {/* Public Routes */}
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
-        <Route path="/unauthorized" element={<Unauthorized />} />
-        <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/onboarding/pending" element={<AccessPendingPage />} />
-        <Route path="/payment-success" element={<PaymentSuccessPage />} />
-        {/* Public PIN-based attendance check-in — no auth required */}
-        <Route path="/attend" element={<AttendanceCheckInPage />} />
-        <Route path="/attend/:pin" element={<AttendanceCheckInPage />} />
-        {/* Parent Portal — auth required but separate layout */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/parent" element={<ParentPortalPage />} />
-        </Route>
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          {/* Public Routes */}
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/unauthorized" element={<Unauthorized />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/onboarding/pending" element={<AccessPendingPage />} />
+          <Route path="/payment-success" element={<PaymentSuccessPage />} />
+          
+          <Route path="/attend" element={<AttendanceCheckInPage />} />
+          <Route path="/attend/:pin" element={<AttendanceCheckInPage />} />
 
-        {/* Global Authenticated Area - Standard Academy Roles */}
-        <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
-          <Route element={<Layout><Outlet /></Layout>}>
-            
-            {/* OWNER & ADMIN ACCESS: Dashboard, Staff, Reports */}
-            <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin']} />}>
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/staff" element={<Navigate to="/settings?tab=users" replace />} />
-              <Route path="/reports" element={<ReportsPage />} />
-            </Route>
-
-            {/* SHARED ACCESS: Batches, Coaches, Settings (Used by Coach, Admin, Sales, Owner) */}
-            <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person']} />}>
-              <Route path="/batches" element={<BatchesPage />} />
-              <Route path="/coaches" element={<CoachesPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
-            </Route>
-
-            {/* OWNER ONLY: Subscription */}
-            <Route element={<ProtectedRoute allowedRoles={['Owner']} />}>
-              <Route path="/subscription" element={<Navigate to="/settings?tab=billing" replace />} />
-            </Route>
-
-            {/* ADMIN ACCESS: Payments, Attendance, Students, Coaches, Extra Sessions, Communications */}
-            <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin']} />}>
-              <Route path="/payments" element={<PaymentsPage />} />
-              <Route path="/attendance-monthly" element={<AttendancePage />} />
-              <Route path="/communications" element={<CommunicationsPage />} />
-              <Route path="/automation" element={<AutomationPage />} />
-              <Route path="/emergency-log" element={<EmergencyLogPage />} />
-            </Route>
-
-            {/* COACH ACCESS: Coach Section, Student Section, Batch Management */}
-            <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Coach']} />}>
-              <Route path="/students" element={<StudentsPage />} />
-              <Route path="/students/:id" element={<StudentProfile />} />
-              <Route path="/syllabus" element={<SyllabusPage />} />
-              <Route path="/assignments" element={<AssignmentsPage />} />
-              <Route path="/extra-sessions" element={<ExtraSessionsPage />} />
-            </Route>
-
-            {/* SALES PERSON ACCESS: Leads, Demos, Batches, Coaches */}
-            <Route element={<ProtectedRoute allowedRoles={['Owner', 'Sales Person']} />}>
-              <Route path="/leads" element={<LeadsPage />} />
-              <Route path="/demos" element={<DemosPage />} />
-            </Route>
-
+          <Route element={<ProtectedRoute />}>
+            <Route path="/parent" element={<ParentPortalPage />} />
           </Route>
-        </Route>
 
-        {/* SUPER ADMIN PLATFORM AREA (Separate Layout) */}
-        <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
-          <Route path="/super-admin" element={<SuperAdminLayout />}>
-            <Route index element={<SuperAdminDashboard />} />
-            <Route path="academies" element={<SuperAdminAcademies />} />
-            <Route path="users" element={<SuperAdminUsers />} />
-            <Route path="billing" element={<SuperAdminBilling />} />
-            <Route path="broadcasts" element={<SuperAdminCommunications />} />
-            <Route path="logs" element={<SuperAdminLogs />} />
-            <Route path="settings" element={<SuperAdminSettings />} />
+          {/* Academy Roles Area */}
+          <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
+            <Route element={<Layout><Outlet /></Layout>}>
+              
+              <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin']} />}>
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/staff" element={<Navigate to="/settings?tab=users" replace />} />
+                <Route path="/reports" element={<ReportsPage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person']} />}>
+                <Route path="/batches" element={<BatchesPage />} />
+                <Route path="/coaches" element={<CoachesPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={['Owner']} />}>
+                <Route path="/subscription" element={<Navigate to="/settings?tab=billing" replace />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin']} />}>
+                <Route path="/payments" element={<PaymentsPage />} />
+                <Route path="/attendance-monthly" element={<AttendancePage />} />
+                <Route path="/communications" element={<CommunicationsPage />} />
+                <Route path="/automation" element={<AutomationPage />} />
+                <Route path="/emergency-log" element={<EmergencyLogPage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Coach']} />}>
+                <Route path="/students" element={<StudentsPage />} />
+                <Route path="/students/:id" element={<StudentProfile />} />
+                <Route path="/syllabus" element={<SyllabusPage />} />
+                <Route path="/assignments" element={<AssignmentsPage />} />
+                <Route path="/extra-sessions" element={<ExtraSessionsPage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={['Owner', 'Sales Person']} />}>
+                <Route path="/leads" element={<LeadsPage />} />
+                <Route path="/demos" element={<DemosPage />} />
+              </Route>
+
+            </Route>
           </Route>
-        </Route>
-        
-        {/* Catch-all Fallback */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+
+          {/* Super Admin Area */}
+          <Route element={<ProtectedRoute allowedRoles={['super_admin']} />}>
+            <Route path="/super-admin" element={<SuperAdminLayout />}>
+              <Route index element={<SuperAdminDashboard />} />
+              <Route path="academies" element={<SuperAdminAcademies />} />
+              <Route path="users" element={<SuperAdminUsers />} />
+              <Route path="billing" element={<SuperAdminBilling />} />
+              <Route path="broadcasts" element={<SuperAdminCommunications />} />
+              <Route path="logs" element={<SuperAdminLogs />} />
+              <Route path="settings" element={<SuperAdminSettings />} />
+            </Route>
+          </Route>
+          
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </Suspense>
     </AppProviders>
   );
 };
