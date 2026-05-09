@@ -12,5 +12,17 @@ export default defineConfig({
     port: 5174,
     host: true,
     allowedHosts: ['mixer-lobby-arizona-frontpage.trycloudflare.com']
+  },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-utils': ['lucide-react', 'framer-motion', 'lenis'],
+          'vendor-charts': ['recharts'],
+        }
+      }
+    }
   }
 })
