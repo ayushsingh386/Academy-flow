@@ -52,6 +52,10 @@ dotenv.config();
 const app = express();
 const port = process.env.PORT || 5000;
 
+// ── PROXY CONFIGURATION (Required for Render/Cloud providers) ──
+// This allows express-rate-limit to get the real user IP instead of Render's proxy IP
+app.set('trust proxy', 1);
+
 // ── ROOT LANDING ──
 app.get('/', (req, res) => {
   res.send('AcademyFlow Backend is Live! Use /api for endpoints.');
