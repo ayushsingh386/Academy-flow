@@ -1,7 +1,8 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { 
-  Users, Calendar, CreditCard, BarChart2, Shield, 
+  Users, Calendar, CreditCard, BarChart2, Shield, ShieldCheck,
   ChevronRight, Check, MessageSquare, Sparkles as SparklesIcon, Zap,
   LayoutDashboard, Magnet, Layers, UserCheck, 
   IndianRupee, BookOpen,
@@ -9,6 +10,20 @@ import {
 } from 'lucide-react';
 
 const LandingPage: React.FC = () => {
+  const navigate = useNavigate();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 30,
+    restDelta: 0.001
+  });
+
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const fadeInUp = {
     initial: { opacity: 0, y: 20 },
@@ -32,13 +47,13 @@ const LandingPage: React.FC = () => {
     { icon: <Calendar size={24} />, title: 'Batch Scheduling', desc: 'Organize batches and extra sessions with ease.' },
     { icon: <CreditCard size={24} />, title: 'Fee Tracking', desc: 'Automated payment reminders and invoice generation.' },
     { icon: <BarChart2 size={24} />, title: 'Advanced Analytics', desc: 'Deep insights into your academy performance.' },
-    { icon: <Shield size={24} />, title: 'Secure & Private', desc: 'Multi-tenant isolation and role-based access control.' },
+    { icon: <ShieldCheck size={24} />, title: 'Secure & Private', desc: 'Multi-tenant isolation and role-based access control.' },
     { icon: <MessageSquare size={24} />, title: 'Broadcast Messaging', desc: 'Communicate with groups via WhatsApp and Email.' },
   ];
  
   const FloatingWidget: React.FC<{ children: React.ReactNode; delay?: number; className?: string; yOffset?: number }> = ({ children, delay = 0, className = "", yOffset = 100 }) => {
-    const { scrollYProgress } = useScroll();
-    const y = useTransform(scrollYProgress, [0, 1], [0, yOffset]);
+    const { scrollYProgress: widgetProgress } = useScroll();
+    const y = useTransform(widgetProgress, [0, 1], [0, yOffset]);
  
     return (
       <motion.div 
@@ -58,10 +73,10 @@ const LandingPage: React.FC = () => {
     <div className="antigravity-theme">
       <motion.div 
         className="fixed top-0 left-0 right-0 h-1 bg-slate-900 origin-left z-[100]"
-        style={{ scaleX: scrollYProgress }}
+        style={{ scaleX: smoothProgress }}
       />
       
-      <div className="min-h-screen bg-white text-slate-900 selection:bg-slate-200 font-sans overflow-x-hidden relative">
+      <div className={`min-h-screen bg-white text-slate-900 selection:bg-slate-200 font-sans overflow-x-hidden relative transition-opacity duration-1000 ${mounted ? 'opacity-100' : 'opacity-0'}`}>
         {/* Background Decorations */}
         <div className="digital-dust pointer-events-none" />
         <div className="halo-glow-blue -top-40 -left-40 opacity-20 pointer-events-none z-0" />
