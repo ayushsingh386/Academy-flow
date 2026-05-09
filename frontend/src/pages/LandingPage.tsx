@@ -1,18 +1,14 @@
-import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import { useState, useEffect, useRef } from 'react';
+import React from 'react';
+import { motion } from 'framer-motion';
 import { 
   Users, Calendar, CreditCard, BarChart2, Shield, 
   ChevronRight, Check, MessageSquare, Sparkles as SparklesIcon, Zap,
-  LayoutDashboard, Magnet, Layers, UserCheck, ShieldCheck, 
+  LayoutDashboard, Magnet, Layers, UserCheck, 
   IndianRupee, BookOpen,
   TrendingUp, Clock, RefreshCw, Trophy
 } from 'lucide-react';
 
 const LandingPage: React.FC = () => {
-  const { scrollYProgress } = useScroll();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
 
   const fadeInUp = {
     initial: { opacity: 0, y: 20 },
