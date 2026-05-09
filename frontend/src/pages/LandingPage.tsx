@@ -1,6 +1,6 @@
-import React from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
 import { 
   Users, Calendar, CreditCard, BarChart2, Shield, 
   ChevronRight, Check, MessageSquare, Sparkles as SparklesIcon, Zap,
@@ -10,10 +10,12 @@ import {
 } from 'lucide-react';
 
 const LandingPage: React.FC = () => {
+  const { scrollYProgress } = useScroll();
+  const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   const fadeInUp = {
-    initial: { opacity: 0, y: 40 },
+    initial: { opacity: 0, y: 20 },
     whileInView: { opacity: 1, y: 0 },
     viewport: { once: true },
     transition: { duration: 0.8, ease: [0.16, 1, 0.3, 1] as const }
@@ -58,35 +60,35 @@ const LandingPage: React.FC = () => {
 
   return (
     <div className="antigravity-theme">
-      <div className="min-h-screen bg-white text-foreground selection:bg-accent/10 font-sans overflow-x-hidden relative">
+      <motion.div 
+        className="fixed top-0 left-0 right-0 h-1 bg-slate-900 origin-left z-[100]"
+        style={{ scaleX: scrollYProgress }}
+      />
+      
+      <div className="min-h-screen bg-white text-slate-900 selection:bg-slate-200 font-sans overflow-x-hidden relative">
         {/* Background Decorations */}
-        <div className="digital-dust" />
-        <div className="halo-glow-blue -top-40 -left-40" />
-        <div className="halo-glow-purple -bottom-40 -right-40" />
+        <div className="digital-dust pointer-events-none" />
+        <div className="halo-glow-blue -top-40 -left-40 opacity-20 pointer-events-none z-0" />
+        <div className="halo-glow-purple -bottom-40 -right-40 opacity-20 pointer-events-none z-0" />
 
         {/* Navbar */}
         <nav className="glass-nav px-6">
           <div className="max-w-7xl mx-auto h-20 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 bg-primary rounded-xl flex items-center justify-center text-primary-foreground font-bold text-lg shadow-lg">
-                AF
-              </div>
-              <span className="text-xl font-bold tracking-tight text-primary">
-                AcademyFlow
-              </span>
+            <div className="flex items-center py-4">
+              <img src="/logo.png" alt="AcademyFlow" className="h-32 w-auto mix-blend-multiply scale-[2] origin-left" />
             </div>
             <div className="hidden md:flex items-center gap-8">
-              <a href="#features" className="text-sm font-semibold text-secondary-foreground/70 hover:text-primary transition-colors">Features</a>
-              <a href="#pricing" className="text-sm font-semibold text-secondary-foreground/70 hover:text-primary transition-colors">Pricing</a>
+              <a href="#features" className="text-sm font-semibold text-slate-500 hover:text-slate-900 transition-colors">Features</a>
+              <a href="#pricing" className="text-sm font-semibold text-slate-500 hover:text-slate-900 transition-colors">Pricing</a>
               <button 
                 onClick={() => navigate('/login')}
-                className="text-sm font-bold text-primary px-4 py-2 hover:bg-secondary rounded-full transition-all"
+                className="text-sm font-bold text-slate-900 px-4 py-2 hover:bg-slate-50 rounded-full transition-all"
               >
                 Sign In
               </button>
               <button 
                 onClick={() => navigate('/signup')}
-                className="pill-button bg-primary text-primary-foreground shadow-xl shadow-black/5 hover:bg-primary/90"
+                className="pill-button bg-slate-900 text-white shadow-xl shadow-black/5 hover:bg-black"
               >
                 Start Free Trial
               </button>
@@ -96,40 +98,83 @@ const LandingPage: React.FC = () => {
 
         {/* Hero Section */}
         <section className="relative pt-32 pb-24 px-6 overflow-hidden">
+          {/* Decorative background elements */}
+          <div className="absolute inset-0 pointer-events-none">
+            <motion.div 
+              animate={{ 
+                y: [0, -20, 0],
+                opacity: [0.1, 0.2, 0.1]
+              }}
+              transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute top-1/4 -left-20 w-96 h-96 bg-slate-100 rounded-full blur-[120px]" 
+            />
+            <motion.div 
+              animate={{ 
+                y: [0, 20, 0],
+                opacity: [0.1, 0.2, 0.1]
+              }}
+              transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 1 }}
+              className="absolute bottom-1/4 -right-20 w-96 h-96 bg-slate-100 rounded-full blur-[120px]" 
+            />
+          </div>
+
           <div className="max-w-7xl mx-auto text-center relative z-10">
-            <motion.div {...fadeInUp}>
-              <span className="inline-block px-4 py-1.5 bg-blue-500/5 text-blue-500 text-[11px] font-bold uppercase tracking-[0.2em] rounded-full mb-8 border border-blue-500/10">
+            <motion.div 
+              initial="initial"
+              whileInView="whileInView"
+              viewport={{ once: true }}
+              variants={staggerContainer}
+            >
+              <motion.span 
+                variants={fadeInUp}
+                className="inline-block px-4 py-1.5 bg-slate-100 text-slate-900 text-[11px] font-bold uppercase tracking-[0.2em] rounded-full mb-8 border border-slate-200"
+              >
                 The Elite Academy Operating System
-              </span>
-              <h1 className="max-w-4xl mx-auto mb-8">
-                Management <span className="text-blue-500 italic font-medium">Redefined.</span>
-              </h1>
-              <p className="max-w-2xl mx-auto mb-12 text-secondary-foreground/60">
+              </motion.span>
+              <motion.h1 
+                variants={fadeInUp}
+                className="max-w-4xl mx-auto mb-8 text-slate-900"
+              >
+                Management <span className="italic font-medium">Redefined.</span>
+              </motion.h1>
+              <motion.p 
+                variants={fadeInUp}
+                className="max-w-2xl mx-auto mb-12 text-slate-500"
+              >
                 Automate your workflow, scale your students, and lead with precision using the premium management suite built for high-performance schools.
-              </p>
-              <div className="flex flex-col md:flex-row items-center justify-center gap-6 mb-20">
+              </motion.p>
+              <motion.div 
+                variants={fadeInUp}
+                className="flex flex-col md:flex-row items-center justify-center gap-6 mb-20"
+              >
                 <button 
                   onClick={() => navigate('/signup')}
-                  className="group pill-button bg-primary text-primary-foreground text-lg px-10 py-5 flex items-center justify-center gap-3 shadow-2xl shadow-black/10 hover:shadow-black/20"
+                  className="group pill-button bg-slate-900 text-white text-lg px-10 py-5 flex items-center justify-center gap-3 shadow-2xl shadow-black/10 hover:shadow-black/20 hover:scale-105 transition-all duration-500"
                 >
                   Launch Your Academy
                   <ChevronRight className="group-hover:translate-x-1 transition-transform" />
                 </button>
-                <div className="flex items-center gap-4 text-secondary-foreground/50">
+                <div className="flex items-center gap-4 text-slate-400">
                   <div className="flex -space-x-3">
                     {[1,2,3].map(i => (
-                      <div key={i} className="w-10 h-10 rounded-full border-2 border-white bg-secondary flex items-center justify-center overflow-hidden">
-                        <div className="w-full h-full bg-blue-500/10" />
-                      </div>
+                      <motion.div 
+                        key={i} 
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.5 + i * 0.1 }}
+                        className="w-10 h-10 rounded-full border-2 border-white bg-slate-100 flex items-center justify-center overflow-hidden"
+                      >
+                        <div className="w-full h-full bg-slate-200" />
+                      </motion.div>
                     ))}
                   </div>
                   <span className="text-sm font-semibold tracking-tight">Trusted by 200+ Global Academies</span>
                 </div>
-              </div>
+              </motion.div>
             </motion.div>
 
             <motion.div 
-              initial={{ opacity: 0, y: 100, scale: 0.95 }}
+              initial={{ opacity: 0, y: 40, scale: 0.95 }}
               whileInView={{ opacity: 1, y: 0, scale: 1 }}
               viewport={{ once: true }}
               transition={{ delay: 0.2, duration: 1, ease: [0.16, 1, 0.3, 1] as const }}
@@ -157,7 +202,7 @@ const LandingPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex flex-1 overflow-hidden">
+                    <div className="flex flex-1">
                       {/* Realistic Sidebar */}
                       <div className="w-64 bg-white border-r border-slate-100 p-6 flex flex-col gap-6 shrink-0 relative z-20">
                         <div className="flex items-center gap-3 mb-2">
@@ -214,7 +259,7 @@ const LandingPage: React.FC = () => {
                       </div>
 
                       {/* Main Dashboard Content */}
-                      <div className="flex-1 p-8 overflow-y-auto bg-slate-50/50" data-lenis-prevent>
+                      <div className="flex-1 p-8 bg-slate-50/50">
                         <div className="flex items-center justify-between mb-8">
                           <div>
                             <div className="flex items-center gap-3">
@@ -229,7 +274,7 @@ const LandingPage: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-6 mb-8">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
                            {[
                              { label: 'Total Leads', value: '142', icon: Magnet, color: 'text-blue-500', bg: 'bg-blue-50' },
                              { label: 'Enrolled Students', value: '86', icon: Users, color: 'text-emerald-500', bg: 'bg-emerald-50' },
@@ -384,32 +429,42 @@ const LandingPage: React.FC = () => {
 
         {/* Dashboard Preview Section */}
         <section className="relative py-32 px-6 overflow-hidden bg-slate-50/50">
-          <div className="max-w-7xl mx-auto">
+          <div className="max-w-7xl mx-auto" ref={containerRef}>
             <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              initial="initial"
+              whileInView="whileInView"
               viewport={{ once: true }}
+              variants={staggerContainer}
               className="text-center mb-24"
             >
-              <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-500/5 border border-blue-500/10 text-blue-500 text-[11px] font-bold uppercase tracking-widest mb-8">
+              <motion.span 
+                variants={fadeInUp}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 border border-slate-200 text-slate-900 text-[11px] font-bold uppercase tracking-widest mb-8"
+              >
                 <Zap size={14} /> The Platform in Action
-              </span>
-              <h2 className="text-5xl md:text-7xl font-bold text-slate-900 mb-8 tracking-tight">
-                One Command Center. <span className="text-blue-500 italic font-serif">Absolute Control.</span>
-              </h2>
-              <p className="text-xl text-slate-500 max-w-3xl mx-auto font-medium">
+              </motion.span>
+              <motion.h2 
+                variants={fadeInUp}
+                className="text-5xl md:text-7xl font-bold text-slate-900 mb-8 tracking-tight"
+              >
+                One Command Center. <span className="text-slate-900 italic font-serif">Absolute Control.</span>
+              </motion.h2>
+              <motion.p 
+                variants={fadeInUp}
+                className="text-xl text-slate-500 max-w-3xl mx-auto font-medium"
+              >
                 A single pane of glass for your entire academy. Real-time metrics, automated workflows, and student tracking in a high-fidelity interface.
-              </p>
+              </motion.p>
             </motion.div>
 
-            <div className="relative perspective-1000">
-              {/* Main Window with 3D Reveal */}
+            <div className="relative" style={{ perspective: '1200px' }}>
+              {/* Main Window with Smooth Entrance */}
               <motion.div 
-                initial={{ opacity: 0, y: 100, rotateX: 15, scale: 0.9 }}
-                whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
-                viewport={{ once: true, margin: "-100px" }}
-                transition={{ duration: 1.5, ease: [0.16, 1, 0.3, 1] as const }}
-                className="relative rounded-[3rem] border border-slate-200 bg-white shadow-[0_64px_128px_-32px_rgba(0,0,0,0.15)] overflow-hidden z-10"
+                initial={{ opacity: 0, y: 40, scale: 0.95 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true }}
+                transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+                className="relative rounded-[3rem] border border-slate-200 bg-white shadow-[0_64px_128px_-32px_rgba(0,0,0,0.15)] overflow-hidden z-10 transform-gpu"
               >
                 <div className="h-12 bg-slate-50 border-b border-slate-100 flex items-center px-6 gap-2">
                   <div className="w-3 h-3 rounded-full bg-slate-200" />
@@ -616,8 +671,8 @@ const LandingPage: React.FC = () => {
               {...fadeInUp}
               className="text-center mb-24"
             >
-              <h2 className="mb-6">Built for Excellence.</h2>
-              <p className="max-w-xl mx-auto text-secondary-foreground/60 leading-relaxed">Sophisticated tools designed to automate the trivial, so you can focus on performance.</p>
+              <h2 className="mb-6 text-slate-900">Built for Excellence.</h2>
+              <p className="max-w-xl mx-auto text-slate-500 leading-relaxed">Sophisticated tools designed to automate the trivial, so you can focus on performance.</p>
             </motion.div>
             
             <motion.div 
@@ -631,14 +686,14 @@ const LandingPage: React.FC = () => {
                 <motion.div 
                   key={i}
                   variants={fadeInUp}
-                  whileHover={{ y: -8 }}
-                  className="bg-white p-12 rounded-[2rem] border border-secondary shadow-sm hover:shadow-2xl hover:shadow-black/5 transition-all group"
+                  whileHover={{ y: -12, scale: 1.02 }}
+                  className="bg-white p-6 sm:p-8 md:p-12 rounded-[2.5rem] border border-secondary shadow-sm hover:shadow-2xl hover:shadow-black/5 transition-all duration-500 group cursor-default h-full overflow-hidden"
                 >
-                  <div className="w-16 h-16 bg-secondary text-primary rounded-2xl flex items-center justify-center mb-8 group-hover:bg-primary group-hover:text-primary-foreground transition-all duration-500 transform group-hover:rotate-[10deg]">
+                  <div className="w-16 h-16 bg-slate-50 text-slate-900 rounded-2xl flex items-center justify-center mb-8 group-hover:bg-slate-900 group-hover:text-white transition-all duration-700 transform group-hover:rotate-[10deg]">
                     {f.icon}
                   </div>
-                  <h3 className="mb-4">{f.title}</h3>
-                  <p className="text-secondary-foreground/60 leading-relaxed">{f.desc}</p>
+                  <h3 className="text-lg sm:text-xl md:text-2xl font-bold mb-4 text-slate-900 tracking-tighter leading-tight break-words hyphens-auto">{f.title}</h3>
+                  <p className="text-slate-500 leading-relaxed">{f.desc}</p>
                 </motion.div>
               ))}
             </motion.div>
@@ -649,23 +704,33 @@ const LandingPage: React.FC = () => {
         <section className="py-40 px-6 bg-secondary/30 relative">
           <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-24 items-center">
             <motion.div {...fadeInUp}>
-              <span className="text-blue-500 font-bold uppercase tracking-[0.2em] text-[11px] mb-6 inline-block">Absolute Simplicity</span>
+              <span className="text-slate-900 font-bold uppercase tracking-[0.2em] text-[11px] mb-6 inline-block">Absolute Simplicity</span>
               <h2 className="text-4xl md:text-6xl font-extrabold tracking-tighter mb-12 leading-[1.1]">The Roadmap to <br /> Digital Superiority.</h2>
-              <div className="space-y-16">
+              <motion.div 
+                variants={staggerContainer}
+                initial="initial"
+                whileInView="whileInView"
+                viewport={{ once: true }}
+                className="space-y-16"
+              >
                 {[
                   { n: '01', t: 'Initialize Your Brand', d: 'Deploy your academy profile and structure in seconds. Precision configuration at your fingertips.' },
                   { n: '02', t: 'Seamless Migration', d: 'Transition your entire student database with elite precision. No data left behind.' },
                   { n: '03', t: 'Execute & Scale', d: 'Activate intelligent automation and watch your academy scale beyond boundaries.' },
                 ].map((s, i) => (
-                  <div key={i} className="flex gap-8 group">
-                    <span className="text-5xl font-black text-secondary group-hover:text-blue-500 transition-colors duration-500 leading-none">{s.n}</span>
+                  <motion.div 
+                    key={i} 
+                    variants={fadeInUp}
+                    className="flex gap-8 group"
+                  >
+                    <span className="text-5xl font-black text-slate-100 group-hover:text-slate-900 transition-colors duration-500 leading-none">{s.n}</span>
                     <div>
-                      <h4 className="text-xl font-bold mb-3 tracking-tight">{s.t}</h4>
-                      <p className="text-secondary-foreground/60 text-base leading-relaxed">{s.d}</p>
+                      <h4 className="text-xl font-bold mb-3 tracking-tight text-slate-900">{s.t}</h4>
+                      <p className="text-slate-500 text-base leading-relaxed">{s.d}</p>
                     </div>
-                  </div>
+                  </motion.div>
                 ))}
-              </div>
+              </motion.div>
             </motion.div>
             <motion.div 
               initial={{ opacity: 0, x: 50 }}
@@ -677,14 +742,12 @@ const LandingPage: React.FC = () => {
               <div className="absolute inset-0 bg-primary rounded-[3rem] rotate-3 opacity-[0.02]" />
               <div className="relative bg-white border border-secondary p-8 md:p-10 rounded-[3rem] shadow-[0_32px_64px_-16px_rgba(0,0,0,0.1)]">
                  <div className="flex items-center justify-between mb-8 pb-6 border-b border-slate-50">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-200">
-                        <ShieldCheck size={20} />
-                      </div>
-                      <div>
+                    <div className="flex items-center">
+                       <img src="/logo.png" alt="AF" className="h-8 w-auto mix-blend-multiply" />
+                    </div>
+                    <div>
                         <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-widest">Platform Control</p>
                         <p className="text-sm font-bold text-slate-900">System Configuration</p>
-                      </div>
                     </div>
                     <div className="h-8 w-24 bg-slate-900 rounded-full flex items-center justify-center text-[10px] font-bold text-white uppercase tracking-tighter">Live Session</div>
                  </div>
@@ -756,44 +819,54 @@ const LandingPage: React.FC = () => {
               {...fadeInUp}
               className="text-center mb-24"
             >
-               <h2 className="text-4xl md:text-6xl font-extrabold tracking-tighter mb-6 text-primary">Transparent Intelligence.</h2>
-               <p className="text-secondary-foreground/60 text-lg">Predictable pricing for exponential growth.</p>
+               <h2 className="text-4xl md:text-6xl font-extrabold tracking-tighter mb-6 text-slate-900">Transparent Intelligence.</h2>
+               <p className="text-slate-500 text-lg">Predictable pricing for exponential growth.</p>
             </motion.div>
             
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
-              {/* Free Plan */}
+            <motion.div 
+              variants={staggerContainer}
+              initial="initial"
+              whileInView="whileInView"
+              viewport={{ once: true }}
+              className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch"
+            >
+              {/* Foundation Plan */}
               <motion.div 
-                {...fadeInUp}
-                className="bg-white p-12 rounded-[2.5rem] border border-secondary flex flex-col transition-all hover:border-primary/10"
+                variants={fadeInUp}
+                whileHover={{ y: -5 }}
+                className="bg-white p-12 rounded-[2.5rem] border border-secondary flex flex-col transition-all hover:border-slate-900/10"
               >
-                 <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-secondary-foreground/40 mb-4 inline-block">Foundation</span>
-                 <div className="text-5xl font-extrabold tracking-tighter mb-8">$0 <span className="text-lg font-normal text-secondary-foreground/40 italic">/ 3 days</span></div>
+                 <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-4 inline-block">Foundation</span>
+                 <div className="text-5xl font-extrabold tracking-tighter mb-8 text-slate-900">$0 <span className="text-lg font-normal text-slate-400 italic">/ 3 days</span></div>
                  <ul className="space-y-5 mb-12 flex-1">
                    {['Up to 5 Elite Students', '2 Active Strategic Batches', 'Core CRM Access', 'Full Mobile Mobility'].map((l, i) => (
-                     <li key={i} className="flex items-center gap-4 text-secondary-foreground/70">
-                       <div className="w-5 h-5 rounded-full bg-secondary flex items-center justify-center">
-                         <Check size={12} className="text-primary" />
+                     <li key={i} className="flex items-center gap-4 text-slate-600">
+                       <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center">
+                         <Check size={12} className="text-slate-900" />
                        </div>
                        <span className="text-base font-medium">{l}</span>
                      </li>
                    ))}
                  </ul>
-                 <button onClick={() => navigate('/signup')} className="pill-button w-full bg-secondary text-primary hover:bg-secondary/80">Initiate Trial</button>
+                 <button 
+                  onClick={() => navigate('/signup')} 
+                  className="pill-button w-full bg-slate-100 text-slate-900 hover:bg-slate-200 active:scale-95 transition-all"
+                 >
+                  Initiate Trial
+                 </button>
               </motion.div>
 
-              {/* Pro Plan */}
+              {/* Accelerated Plan */}
               <motion.div 
-                initial={{ opacity: 0, y: 40, scale: 1.02 }}
-                whileInView={{ opacity: 1, y: 0, scale: 1.05 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.8 }}
-                className="bg-primary p-12 rounded-[2.5rem] flex flex-col shadow-[0_40px_80px_-20px_rgba(0,0,0,0.2)] z-10"
+                variants={fadeInUp}
+                whileHover={{ y: -15, scale: 1.05 }}
+                className="bg-slate-900 p-12 rounded-[2.5rem] flex flex-col shadow-[0_40px_80px_-20px_rgba(0,0,0,0.3)] z-10 transform scale-105"
               >
-                 <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary-foreground/50 mb-4 inline-block">Accelerated</span>
-                 <div className="text-5xl font-extrabold tracking-tighter text-primary-foreground mb-8">$29 <span className="text-lg font-normal text-primary-foreground/50 italic">/ month</span></div>
+                 <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/50 mb-4 inline-block">Accelerated</span>
+                 <div className="text-5xl font-extrabold tracking-tighter text-white mb-8">$29 <span className="text-lg font-normal text-white/50 italic">/ month</span></div>
                  <ul className="space-y-5 mb-12 flex-1">
                    {['Infinite Student Capacity', 'Global Batch Management', 'Intelligent Fee Automation', 'Advanced Growth Analytics', 'Omnichannel Integration', 'Priority Tactical Support'].map((l, i) => (
-                     <li key={i} className="flex items-center gap-4 text-primary-foreground/90">
+                     <li key={i} className="flex items-center gap-4 text-white/90">
                        <div className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center">
                          <Check size={12} className="text-white" />
                        </div>
@@ -801,29 +874,35 @@ const LandingPage: React.FC = () => {
                      </li>
                    ))}
                  </ul>
-                 <button onClick={() => navigate('/signup')} className="pill-button w-full bg-white text-primary hover:bg-white/90">Go Accelerated</button>
+                 <button onClick={() => navigate('/signup')} className="pill-button w-full bg-white text-slate-900 hover:bg-white/90 active:scale-95 transition-all">Go Accelerated</button>
               </motion.div>
 
-              {/* Enterprise Plan */}
+              {/* Dominion Plan */}
               <motion.div 
-                {...fadeInUp}
-                className="bg-white p-12 rounded-[2.5rem] border border-secondary flex flex-col transition-all hover:border-primary/10"
+                variants={fadeInUp}
+                whileHover={{ y: -5 }}
+                className="bg-white p-12 rounded-[2.5rem] border border-secondary flex flex-col transition-all hover:border-slate-900/10"
               >
-                 <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-secondary-foreground/40 mb-4 inline-block">Dominion</span>
-                 <div className="text-5xl font-extrabold tracking-tighter mb-8">$249 <span className="text-lg font-normal text-secondary-foreground/40 italic">/ year</span></div>
+                 <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400 mb-4 inline-block">Dominion</span>
+                 <div className="text-5xl font-extrabold tracking-tighter mb-8 text-slate-900">$249 <span className="text-lg font-normal text-slate-400 italic">/ year</span></div>
                  <ul className="space-y-5 mb-12 flex-1">
                    {['Everything in Accelerated', 'Strategic Yearly Discount', 'Direct Tactical Training', 'Full Bespoke Branding', 'Advanced Neural API Access'].map((l, i) => (
-                     <li key={i} className="flex items-center gap-4 text-secondary-foreground/70">
-                       <div className="w-5 h-5 rounded-full bg-secondary flex items-center justify-center">
-                         <Check size={12} className="text-primary" />
+                     <li key={i} className="flex items-center gap-4 text-slate-600">
+                       <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center">
+                         <Check size={12} className="text-slate-900" />
                        </div>
                        <span className="text-base font-medium">{l}</span>
                      </li>
                    ))}
                  </ul>
-                 <button onClick={() => navigate('/signup')} className="pill-button w-full border-2 border-secondary text-primary hover:bg-secondary">Request Dominion</button>
+                 <button 
+                  onClick={() => navigate('/signup')} 
+                  className="pill-button w-full border-2 border-slate-200 text-slate-900 hover:bg-slate-50 active:scale-95 transition-all"
+                 >
+                  Request Dominion
+                 </button>
               </motion.div>
-            </div>
+            </motion.div>
           </div>
         </section>
 
@@ -831,18 +910,17 @@ const LandingPage: React.FC = () => {
         <footer className="py-24 px-6 border-t border-secondary relative overflow-hidden">
           <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-12 relative z-10">
             <div className="flex flex-col items-center md:items-start gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-primary-foreground font-bold text-lg">AF</div>
-                <span className="text-2xl font-bold tracking-tight">AcademyFlow</span>
+              <div className="flex items-center">
+                <img src="/logo.png" alt="AcademyFlow" className="h-64 w-auto mix-blend-multiply scale-125" />
               </div>
-              <p className="text-secondary-foreground/40 text-sm font-medium">Elevating academies into the future.</p>
+              <p className="text-slate-400 text-sm font-medium">Elevating academies into the future.</p>
             </div>
-            <div className="flex gap-12 text-sm text-secondary-foreground/60 font-bold uppercase tracking-widest">
-              <a href="#" className="hover:text-primary transition-colors">Privacy</a>
-              <a href="#" className="hover:text-primary transition-colors">Terms</a>
-              <a href="#" className="hover:text-primary transition-colors">Support</a>
+            <div className="flex gap-12 text-sm text-slate-500 font-bold uppercase tracking-widest">
+              <a href="#" className="hover:text-slate-900 transition-colors">Privacy</a>
+              <a href="#" className="hover:text-slate-900 transition-colors">Terms</a>
+              <a href="#" className="hover:text-slate-900 transition-colors">Support</a>
             </div>
-            <p className="text-secondary-foreground/30 text-sm font-medium">© 2026 AcademyFlow. All rights reserved.</p>
+            <p className="text-slate-300 text-sm font-medium">© 2026 AcademyFlow. All rights reserved.</p>
           </div>
         </footer>
       </div>
