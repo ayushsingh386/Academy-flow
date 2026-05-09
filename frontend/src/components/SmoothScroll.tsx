@@ -11,36 +11,48 @@ const SmoothScroll: React.FC<SmoothScrollProps> = ({ children }) => {
   const location = useLocation();
 
   useEffect(() => {
-    // Initialize Lenis
-    const lenis = new Lenis({
-      duration: 1.2,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // standard easing
-      orientation: 'vertical',
-      gestureOrientation: 'vertical',
-      smoothWheel: true,
-      wheelMultiplier: 1,
-      touchMultiplier: 2,
-      infinite: false,
-      syncTouch: true,
-    });
+    let lenis: Lenis | null = null;
+    
+    try {
+      // Initialize Lenis
+      lenis = new Lenis({
+        duration: 1.2,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        orientation: 'vertical',
+        gestureOrientation: 'vertical',
+        smoothWheel: true,
+        wheelMultiplier: 1,
+        touchMultiplier: 2,
+        infinite: false,
+        syncTouch: true,
+      });
 
-    lenisRef.current = lenis;
+      lenisRef.current = lenis;
 
-    // RAF loop
-    function raf(time: number) {
-      lenis.raf(time);
-      requestAnimationFrame(raf);
+      // RAF loop
+      let rafId: number;
+      function raf(time: number) {
+        lenis?.raf(time);
+        rafId = requestAnimationFrame(raf);
+      }
+
+      rafId = requestAnimationFrame(raf);
+
+      // Global access for other components if needed
+      (window as any).lenis = lenis;
+
+      return () => {
+        if (lenis) {
+          lenis.destroy();
+        }
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+        }
+        lenisRef.current = null;
+      };
+    } catch (error) {
+      console.error('SmoothScroll (Lenis) failed to initialize:', error);
     }
-
-    requestAnimationFrame(raf);
-
-    // Global access for other components if needed
-    (window as any).lenis = lenis;
-
-    return () => {
-      lenis.destroy();
-      lenisRef.current = null;
-    };
   }, []);
 
   // Scroll to top on route change
