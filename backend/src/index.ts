@@ -52,6 +52,11 @@ dotenv.config();
 const app = express();
 const port = process.env.PORT || 5000;
 
+// ── ROOT LANDING ──
+app.get('/', (req, res) => {
+  res.send('AcademyFlow Backend is Live! Use /api for endpoints.');
+});
+
 // ── HEALTH CHECK (At the top to avoid middlewares) ──
 app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'AcademyFlow API is running' });
