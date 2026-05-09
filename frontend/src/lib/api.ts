@@ -9,7 +9,11 @@ import { supabase } from './supabase';
  * API Configuration
  * Uses environment variable VITE_API_URL if present, otherwise defaults to localhost.
  */
-export const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api';
+const rawApiUrl = import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api';
+// Ensure the URL ends with /api (without trailing slash)
+export const API_URL = rawApiUrl.replace(/\/$/, '').endsWith('/api') 
+  ? rawApiUrl.replace(/\/$/, '') 
+  : `${rawApiUrl.replace(/\/$/, '')}/api`;
 
 /**
  * Fetch Public (No Authentication)
