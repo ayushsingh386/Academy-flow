@@ -30,7 +30,7 @@ const BulkStudentSchema = z.object({
     parent_name: z.string().optional(),
     parentName: z.string().optional(),
     phone: z.string().optional().nullable(),
-    email: z.string().email().or(z.literal('')).optional().nullable(),
+    email: z.string().optional().nullable(),
     level: z.string().max(50).optional(),
     rating: z.number().optional(),
     session_rate: z.number().optional(),
