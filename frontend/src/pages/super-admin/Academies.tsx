@@ -137,11 +137,18 @@ const Academies: React.FC = () => {
     e.preventDefault();
     setUpdatingId('onboarding');
     try {
-      // In a real system, this would call a creation endpoint
-      // For now, let's show a toast as we don't have a direct superadmin onboard endpoint yet
-      // that handles both user and academy creation in one go.
-      toast('Onboarding request received. Manual processing required for now.', 'info');
+      await fetchWithAuth('/superadmin/academies/onboard', {
+        method: 'POST',
+        body: JSON.stringify(onboardForm)
+      });
+      
+      toast('Academy onboarded and owner account prepared!', 'success');
       setShowOnboardModal(false);
+      setOnboardForm({ name: '', slug: '', email: '' });
+      await loadAcademies();
+    } catch (err: any) {
+      console.error('Onboarding failed:', err);
+      toast(err.message || 'Failed to onboard academy', 'error');
     } finally {
       setUpdatingId(null);
     }
@@ -187,9 +194,10 @@ const Academies: React.FC = () => {
         </button>
       </div>
 
-      {/* Table */}
+      {/* Responsive Academies List */}
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-visible">
-        <div className="overflow-x-auto">
+        {/* Desktop Table View */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/50 border-b border-slate-100">
@@ -233,7 +241,7 @@ const Academies: React.FC = () => {
                       <div className="p-1 bg-slate-100 rounded text-slate-500">
                         <User className="w-3 h-3" />
                       </div>
-                      <span className="text-sm text-slate-600">{academy.owner?.email || 'N/A'}</span>
+                      <span className="text-sm text-slate-600 truncate max-w-[150px]">{academy.owner?.email || 'N/A'}</span>
                     </div>
                   </td>
                   <td className="px-6 py-4">
@@ -266,7 +274,7 @@ const Academies: React.FC = () => {
                       </button>
 
                       {openDropdown === academy.id && (
-                        <div className="absolute right-6 top-14 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-50 py-1.5 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                        <div className="absolute right-6 top-12 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-[100] py-1.5 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
                           <button 
                             onClick={() => window.open(`https://${academy.slug}.academyflow.com`, '_blank')}
                             className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors uppercase tracking-wider"
@@ -329,7 +337,100 @@ const Academies: React.FC = () => {
             </tbody>
           </table>
         </div>
+
+        {/* Mobile Card List View */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {loading ? (
+            <div className="px-6 py-12 text-center text-slate-400">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-indigo-500" />
+              <p className="text-xs font-bold uppercase tracking-widest">Syncing Data...</p>
+            </div>
+          ) : filteredAcademies.length === 0 ? (
+            <div className="px-6 py-12 text-center text-slate-400">
+              No academies found matching your search.
+            </div>
+          ) : (
+            filteredAcademies.map((academy) => (
+              <div key={academy.id} className="p-4 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center font-bold text-white text-sm shadow-sm">
+                      {academy.academy_name.charAt(0)}
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold text-slate-900">{academy.academy_name}</div>
+                      <div className="text-[10px] text-slate-400 font-bold uppercase tracking-tight">/{academy.slug}</div>
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <button 
+                      onClick={() => setOpenDropdown(openDropdown === academy.id ? null : academy.id)}
+                      className={`p-2 rounded-lg transition-all ${openDropdown === academy.id ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:bg-slate-50'}`}
+                    >
+                      <MoreVertical className="w-5 h-5" />
+                    </button>
+                    {openDropdown === academy.id && (
+                      <div className="absolute right-0 top-10 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-[100] py-1.5 overflow-hidden">
+                         <button 
+                            onClick={() => window.open(`https://${academy.slug}.academyflow.com`, '_blank')}
+                            className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors uppercase tracking-wider"
+                          >
+                            <ExternalLink size={14} /> Visit Site
+                          </button>
+                          
+                          <button 
+                            onClick={() => {
+                              setSelectedAcademy(academy);
+                              setShowPlanModal(true);
+                              setOpenDropdown(null);
+                            }}
+                            className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors uppercase tracking-wider"
+                          >
+                            <CreditCard size={14} /> Manage Plan
+                          </button>
+                          <div className="h-[1px] bg-slate-50 my-1" />
+                          <button 
+                            onClick={() => handleDelete(academy.id)}
+                            className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-red-400 hover:bg-red-50 hover:text-red-600 transition-colors uppercase tracking-wider"
+                          >
+                            <Trash2 size={14} /> Delete Academy
+                          </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 pt-2">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</p>
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black border uppercase tracking-wider ${
+                      academy.status === 'approved' 
+                        ? 'bg-green-50 text-green-700 border-green-100' 
+                        : academy.status === 'suspended'
+                        ? 'bg-red-50 text-red-700 border-red-100'
+                        : 'bg-amber-50 text-amber-700 border-amber-100'
+                    }`}>
+                      {academy.status}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Plan</p>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black bg-purple-50 text-purple-700 border border-purple-100 uppercase tracking-wider">
+                      {academy.subscription_plan || 'Trial'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-50/50 p-2 rounded-lg">
+                  <Mail className="w-3.5 h-3.5" />
+                  <span className="truncate">{academy.owner?.email || 'N/A'}</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </div>
+
 
       {/* Onboard Modal */}
       {showOnboardModal && (

@@ -5,6 +5,12 @@ import { z } from 'zod';
 import { fromZodError } from 'zod-validation-error';
 import { sendSuccess, sendError, handleRouteError } from '../utils/response';
 import { SupabaseClient } from '@supabase/supabase-js';
+import multer from 'multer';
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 }, // 2MB limit
+});
 
 
 const AcademySettingsSchema = z.object({
@@ -32,7 +38,7 @@ const ProvisionAcademySchema = z.object({
  * Generates a unique, URL-safe slug from a string.
  */
 const generateSlug = async (supabaseClient: SupabaseClient, name: string): Promise<string> => {
-  let baseSlug = name.toLowerCase()
+  const baseSlug = name.toLowerCase()
     .replace(/[^\w\s-]/g, '') // Remove non-word chars
     .replace(/[\s_-]+/g, '')  // Remove spaces/underscores (SaaS standard: compact)
     .trim();
@@ -182,6 +188,84 @@ router.patch('/settings/slug', requireAuth, requireRole(['Admin']), async (req: 
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     sendError(res, message, 500);
+  }
+});
+
+// UPLOAD Academy Logo
+router.post('/settings/upload-logo', requireAuth, requireRole(['Admin']), upload.single('image'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    if (!req.file) return sendError(res, 'No file uploaded', 400);
+
+    const fileName = `logos/${academyId}-${Date.now()}.png`;
+    const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
+      .from('academy-assets')
+      .upload(fileName, req.file.buffer, {
+        contentType: 'image/png',
+        upsert: true
+      });
+
+    if (uploadError) throw uploadError;
+
+    const { data: { publicUrl } } = supabaseAdmin.storage
+      .from('academy-assets')
+      .getPublicUrl(fileName);
+
+    const { data: academy, error: updateError } = await req.supabase!
+      .from('academies')
+      .update({ logo_url: publicUrl, updated_at: new Date().toISOString() })
+      .eq('id', academyId)
+      .select()
+      .maybeSingle();
+
+    if (updateError) throw updateError;
+    if (!academy) return sendError(res, 'Academy not found or access denied', 404);
+
+    sendSuccess(res, academy, 'Logo updated successfully');
+  } catch (err: any) {
+    if (err.message?.includes('bucket') || err.message?.includes('Storage')) {
+      return sendError(res, 'Storage service error. Please ensure the academy-assets bucket exists.', 500);
+    }
+    handleRouteError(res, err, 'Academy/UploadLogo');
+  }
+});
+
+// UPLOAD Academy Favicon
+router.post('/settings/upload-favicon', requireAuth, requireRole(['Admin']), upload.single('image'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    if (!req.file) return sendError(res, 'No file uploaded', 400);
+
+    const fileName = `favicons/${academyId}-${Date.now()}.png`;
+    const { data: uploadData, error: uploadError } = await supabaseAdmin.storage
+      .from('academy-assets')
+      .upload(fileName, req.file.buffer, {
+        contentType: 'image/png',
+        upsert: true
+      });
+
+    if (uploadError) throw uploadError;
+
+    const { data: { publicUrl } } = supabaseAdmin.storage
+      .from('academy-assets')
+      .getPublicUrl(fileName);
+
+    const { data: academy, error: updateError } = await req.supabase!
+      .from('academies')
+      .update({ favicon_url: publicUrl, updated_at: new Date().toISOString() })
+      .eq('id', academyId)
+      .select()
+      .maybeSingle();
+
+    if (updateError) throw updateError;
+    if (!academy) return sendError(res, 'Academy not found or access denied', 404);
+
+    sendSuccess(res, academy, 'Favicon updated successfully');
+  } catch (err: any) {
+    if (err.message?.includes('bucket') || err.message?.includes('Storage')) {
+      return sendError(res, 'Storage service error. Please ensure the academy-assets bucket exists.', 500);
+    }
+    handleRouteError(res, err, 'Academy/UploadFavicon');
   }
 });
 
@@ -337,7 +421,7 @@ router.post('/provision', requireAuth, async (req: AuthRequest, res: Response) =
     const slug = await generateSlug(supabaseAdmin, name);
 
     // 1. Create Academy Record
-    const trialDays = 3;
+    const trialDays = 14;
     const { data: academy, error: academyError } = await supabaseAdmin
       .from('academies')
       .insert([{ 
@@ -345,7 +429,8 @@ router.post('/provision', requireAuth, async (req: AuthRequest, res: Response) =
         slug,
         academy_website: website,
         academy_address: address,
-        status: 'pending',
+        owner_user_id: req.user!.id,
+        status: 'approved',
         subscription_status: 'trial',
         trial_expires_at: new Date(Date.now() + trialDays * 24 * 60 * 60 * 1000).toISOString(),
         created_at: new Date().toISOString() 

@@ -1,24 +1,26 @@
 import { Router, Response } from 'express';
 import { supabase as supabaseAdmin } from '../config/supabase';
 import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 import { z } from 'zod';
+import { fromZodError } from 'zod-validation-error';
 
 const router = Router();
 
 const CoachSchema = z.object({
-  name: z.string().min(2).max(100),
-  email: z.string().email(),
-  phone: z.string().regex(/^\+?[\d\s-]{10,15}$/, 'Invalid phone format'),
-  experience_years: z.number().min(0).max(60).optional(),
-  specialization: z.string().max(100).optional(),
-  time_slot: z.string().max(100).optional(),
+  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
+  email: z.string().email('Invalid email address'),
+  phone: z.string().regex(/^\+?[\d\s\-()]{10,20}$/, 'Invalid phone format').optional().nullable(),
+  experience_years: z.coerce.number().min(0).max(60).optional().nullable(),
+  specialization: z.string().max(100).optional().nullable(),
+  time_slot: z.string().max(100).optional().nullable(),
   availability_status: z.enum(['Available', 'Not Available', 'Class', 'Demo']).default('Available'),
-  completed_sessions: z.number().default(0),
-  available_start_time: z.string().optional(),
-  available_end_time: z.string().optional(),
-  username: z.string().min(3).max(30),
-  password: z.string().min(6),
+  completed_sessions: z.coerce.number().default(0),
+  available_start_time: z.string().optional().nullable(),
+  available_end_time: z.string().optional().nullable(),
+  username: z.string().min(3, 'Username must be at least 3 characters').max(30).regex(/^[a-zA-Z0-9._-]+$/, 'Username can only contain letters, numbers, dots, underscores, and hyphens'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
 router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
@@ -92,10 +94,14 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
+router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const val = CoachSchema.safeParse(req.body);
-    if (!val.success) return sendError(res, val.error.issues[0].message, 400);
+    if (!val.success) {
+      const errorMessage = fromZodError(val.error).message;
+      console.warn('[Coaches POST Validation Error]:', errorMessage, 'Body:', JSON.stringify(req.body));
+      return sendError(res, errorMessage, 400);
+    }
 
     const { name, email, phone, experience_years, specialization, time_slot, available_start_time, available_end_time, password, username } = val.data;
     const { academyId } = req;
@@ -132,7 +138,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.patch('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -163,7 +169,7 @@ router.patch('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -176,7 +182,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.delete('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;

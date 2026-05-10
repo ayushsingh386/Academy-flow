@@ -63,7 +63,7 @@ router.get('/export', requireAuth, async (req: AuthRequest, res: Response) => {
     }
 
     sortedMonths.forEach(monthKey => {
-      const safeSheetName = monthKey.replace(/[\\\/?\*\[\]:]/g, '').substring(0, 31);
+      const safeSheetName = monthKey.replace(/[\\/?*[\]:]/g, '').substring(0, 31);
       const worksheet = workbook.addWorksheet(safeSheetName);
       
       worksheet.columns = [

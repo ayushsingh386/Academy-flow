@@ -620,16 +620,16 @@ const BatchesPage: React.FC = () => {
       </div>
 
       {/* List View Container */}
-      <div className="bg-white rounded-[3rem] border border-slate-100 shadow-2xl shadow-slate-200/40 overflow-hidden relative">
-        <div className="overflow-x-auto">
+      <div className="bg-white rounded-ag border border-slate-100 shadow-2xl shadow-slate-200/40 overflow-hidden relative">
+        <div className="overflow-x-auto table-scroll" data-lenis-prevent>
           <table className="w-full text-left">
             <thead>
               <tr className="bg-slate-50/50 border-b border-slate-100">
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">S.No</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Name</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Coach</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Students Count</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic text-right">Actions</th>
+                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">S.No</th>
+                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Name</th>
+                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic hidden sm:table-cell">Coach</th>
+                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Size</th>
+                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
@@ -665,23 +665,23 @@ const BatchesPage: React.FC = () => {
                     "hover:bg-slate-50/80 transition-all group",
                     !batch.is_active && "opacity-60 bg-slate-50/30"
                   )}>
-                    <td className="px-10 py-7">
+                    <td className="px-4 md:px-10 py-5 md:py-7">
                       <span className="text-xs font-bold text-slate-400 italic">{(idx + 1).toString().padStart(2, '0')}</span>
                     </td>
-                    <td className="px-10 py-7">
+                    <td className="px-4 md:px-10 py-5 md:py-7">
                       <div className="flex items-center gap-5">
                         <div className="flex flex-col gap-1.5">
-                          <span className="text-base font-bold text-slate-900 tracking-tight leading-none">{batch.name}</span>
+                          <span className="text-sm md:text-base font-bold text-slate-900 tracking-tight leading-none truncate max-w-[120px] md:max-w-none">{batch.name}</span>
                           <div className="flex items-center gap-2 mt-1">
                             <Clock size={12} className="text-blue-500" />
-                            <span className="text-[10px] font-semibold text-slate-500">
-                              {batch.time_slot || 'ASYNCHRONOUS'} • {(batch.days || []).join(', ')}
+                            <span className="text-[9px] md:text-[10px] font-semibold text-slate-500">
+                              {batch.time_slot || 'ASYNC'} • {(batch.days || []).join(', ')}
                             </span>
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-10 py-7">
+                    <td className="px-4 md:px-10 py-5 md:py-7 hidden sm:table-cell">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 italic uppercase">
                           {(batch.coaches?.name || 'TBD').charAt(0)}
@@ -691,11 +691,11 @@ const BatchesPage: React.FC = () => {
                         </span>
                       </div>
                     </td>
-                    <td className="px-10 py-7">
+                    <td className="px-4 md:px-10 py-5 md:py-7">
                       <div className="flex items-center gap-2">
-                        <Users size={16} className="text-slate-300" />
+                        <Users size={16} className="text-slate-300 hidden sm:block" />
                         <span className="text-xs font-bold text-slate-700">
-                          {batch.student_count || 0} / {batch.capacity}
+                          {batch.student_count || 0}/{batch.capacity}
                         </span>
                         {!batch.is_active && (
                           <span className="ml-2 px-2 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[8px] font-bold uppercase tracking-widest border border-rose-100">

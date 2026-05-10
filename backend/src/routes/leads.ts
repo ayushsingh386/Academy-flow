@@ -3,6 +3,7 @@ import { trackActivity } from './activities';
 import { triggerNewLeadWhatsApp } from '../utils/whatsapp';
 import { AuthRequest, requireAuth } from '../middleware/auth';
 import { requirePlanLimit } from '../middleware/subscription';
+import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 import multer from 'multer';
 import { PDFParse } from 'pdf-parse';
@@ -145,12 +146,20 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     const { academyId } = req;
     const { data: leads, error } = await req.supabase!
       .from('leads')
-      .select('*, assigned_coach:coaches!assigned_coach_id(name), assigned_sales:coaches!assigned_sales_id(name), academies(academy_name)')
+      .select('*, assigned_coach:coaches!assigned_coach_id(name), assigned_sales:coaches!assigned_sales_id(name), academy:academies(academy_name)')
       .eq('academy_id', academyId);
 
     if (error) throw error;
+
+    // Map the results to maintain the expected frontend format if aliases were being used for renaming
+    // Note: Supabase's alias syntax 'alias:column' might be failing in this environment.
+    // The current select already uses aliases like 'assigned_coach:coaches!assigned_coach_id(name)', 
+    // but if that fails, we can simplify to '*, coaches!assigned_coach_id(name)' and map manually.
+    // Let's keep the join aliases for now as they are standard, but if the error persists, I'll simplify further.
+    
     sendSuccess(res, leads, 'Leads retrieved successfully');
   } catch (err: unknown) {
+    console.error('[Leads GET Error]', err);
     const message = err instanceof Error ? err.message : 'Unknown error';
     sendError(res, message, 500);
   }
@@ -181,7 +190,7 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
 });
 
 // Create a new lead (Validated + RLS)
-router.post('/', requireAuth, requirePlanLimit('leads'), async (req: AuthRequest, res: Response) => {
+router.post('/', requireAuth, requireRole('SALES'), requirePlanLimit('leads'), async (req: AuthRequest, res: Response) => {
   try {
     const validation = LeadSchema.safeParse(req.body);
     if (!validation.success) {
@@ -267,7 +276,7 @@ router.post('/', requireAuth, requirePlanLimit('leads'), async (req: AuthRequest
 });
 
 // Bulk create leads (Import feature)
-router.post('/bulk', requireAuth, async (req: AuthRequest, res: Response) => {
+router.post('/bulk', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const validation = BulkLeadSchema.safeParse(req.body);
     if (!validation.success) {
@@ -369,8 +378,8 @@ const updateLead = async (req: AuthRequest, res: Response) => {
 };
 
 
-router.patch('/:id', requireAuth, updateLead);
-router.put('/:id', requireAuth, updateLead);
+router.patch('/:id', requireAuth, requireRole('SALES'), updateLead);
+router.put('/:id', requireAuth, requireRole('SALES'), updateLead);
 
 // ─── SCHEDULE CALLBACK ───
 router.post('/:id/callback', requireAuth, async (req: AuthRequest, res: Response) => {
@@ -391,7 +400,7 @@ router.post('/:id/callback', requireAuth, async (req: AuthRequest, res: Response
         follow_up_status: 'on_time'
       })
       .match({ id, academy_id: academyId })
-      .select('*, assigned_coach:coaches!assigned_coach_id(name), academies(academy_name)')
+      .select('*, assigned_coach:coaches!assigned_coach_id(name), academy:academies(academy_name)')
       .single();
 
     if (error) throw error;
@@ -588,6 +597,7 @@ router.post('/:id/whatsapp', requireAuth, async (req: AuthRequest, res: Response
     sendError(res, message, 500);
   }
 });
+
 
 export default router;
 

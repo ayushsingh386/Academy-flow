@@ -4,7 +4,7 @@ import { Response } from 'express';
  * Standard Success Response
  * Format: { success: true, data: any, message: string }
  */
-export const sendSuccess = (res: Response, data: any, message: string = '', status: number = 200) => {
+export const sendSuccess = (res: Response, data: unknown, message: string = '', status: number = 200) => {
   return res.status(status).json({
     success: true,
     data,

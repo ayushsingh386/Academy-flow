@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLeads } from '../hooks/useLeads';
-import { X, PhoneCall, CalendarPlus, Edit3, User, Mail, Plus, Users, MessageSquare, XCircle, Send, Clock, AlertTriangle, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
+import { X, PhoneCall, CalendarPlus, Edit3, User, Mail, Plus, Users, MessageSquare, XCircle, Clock, AlertTriangle, AlertCircle, CheckCircle, Loader2, Zap, Sparkles, RefreshCw } from 'lucide-react';
 import { format } from 'date-fns';
 import { STAGES, type Lead } from '../types';
 import { fetchWithAuth } from '../lib/api';
+import { cn, getWhatsAppLink } from '../lib/utils';
 import SalesCallModal from './SalesCallModal';
 import FollowUpSchedulerModal from './FollowUpSchedulerModal';
 
@@ -42,6 +43,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
   const [conflictReason, setConflictReason] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isValidating, setIsValidating] = useState(false);
+  const [isScoring, setIsScoring] = useState(false);
 
   // New modal states
   const [isSalesCallOpen, setIsSalesCallOpen] = useState(false);
@@ -168,6 +170,23 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
     setTimeout(() => setActionMessage(null), 5000);
   };
 
+  const handleRefreshAiScore = async () => {
+    setIsScoring(true);
+    try {
+      const res = await fetchWithAuth('/ai/lead-score', { 
+        method: 'POST',
+        body: JSON.stringify({ lead_id: lead.id })
+      });
+      setLocalLead(prev => prev ? { ...prev, ai_score: res.score, ai_score_reason: res.reason } : null);
+      showSuccess('AI Conversion Score updated!');
+      await refreshLeads();
+    } catch (err: any) {
+      showError(err.message || 'AI Scoring failed.');
+    } finally {
+      setIsScoring(false);
+    }
+  };
+
   // ─── Action Handlers ───
 
   const handleScheduleDemo = async () => {
@@ -222,21 +241,40 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
 
   const handleSendWhatsApp = async () => {
     if (!waMessage.trim()) return;
+    
+    // Open WhatsApp deep link (Free manual way)
+    window.open(getWhatsAppLink(lead.phone, waMessage), '_blank');
+    
     setActionLoading(true);
     try {
-      await fetchWithAuth(`/leads/${lead.id}/whatsapp`, {
-        method: 'POST',
-        body: JSON.stringify({ message: waMessage })
-      });
+      // Log the activity in CRM so history is preserved
+      await addNote(lead.id, `[WhatsApp Link Opened] ${waMessage}`);
+      
       setActiveAction(null);
       setWaMessage('');
       await refreshLeads();
       await fetchActivities();
-      showSuccess('WhatsApp message sent!');
+      showSuccess('WhatsApp link opened!');
     } catch (err: any) {
-      showError(err.message || 'Failed to send WhatsApp.');
+      showError(err.message || 'Failed to log WhatsApp activity.');
     } finally {
       setActionLoading(false);
+    }
+  };
+
+  const handleDraftAiFollowup = async () => {
+    setIsScoring(true);
+    try {
+      const res = await fetchWithAuth('/ai/draft-followup', {
+        method: 'POST',
+        body: JSON.stringify({ lead_id: lead.id, channel: 'whatsapp' })
+      });
+      setWaMessage(res.message);
+      showSuccess('AI Follow-up drafted!');
+    } catch (err: any) {
+      showError(err.message || 'AI Drafting failed.');
+    } finally {
+      setIsScoring(false);
     }
   };
 
@@ -380,11 +418,21 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
 
   const renderWhatsAppPanel = () => (
     <div className="mt-3 p-4 bg-emerald-50 rounded-2xl border border-emerald-100 space-y-3 animate-in slide-in-from-top-2 duration-200">
-      <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5"><MessageSquare size={12} /> Send WhatsApp</p>
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5"><MessageSquare size={12} /> Send WhatsApp</p>
+        <button 
+          onClick={handleDraftAiFollowup}
+          disabled={isScoring}
+          className="text-[9px] font-black uppercase tracking-widest px-2 py-1 bg-white text-emerald-600 rounded-lg border border-emerald-100 hover:bg-emerald-100 transition-all flex items-center gap-1 disabled:opacity-50"
+        >
+          <Sparkles size={10} className={isScoring ? "animate-spin" : ""} />
+          {isScoring ? 'Drafting...' : 'AI Draft'}
+        </button>
+      </div>
       <textarea
         placeholder="Type your message..."
         className="w-full text-sm p-2.5 border border-emerald-200 rounded-xl focus:ring-2 focus:ring-emerald-500 bg-white resize-none"
-        rows={3}
+        rows={4}
         value={waMessage}
         onChange={e => setWaMessage(e.target.value)}
       />
@@ -395,24 +443,24 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
           disabled={actionLoading || !waMessage.trim()}
           className="flex-1 py-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5"
         >
-          {actionLoading ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-          Send
+          {actionLoading ? <Loader2 size={14} className="animate-spin" /> : <MessageSquare size={14} />}
+          Open WhatsApp
         </button>
       </div>
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300" data-lenis-prevent>
+    <div className="fixed inset-0 z-50 flex lg:justify-end modal-backdrop bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300" data-lenis-prevent onClick={onClose}>
       <div
-        className="w-full max-w-md h-full bg-white shadow-2xl overflow-y-auto border-l border-gray-200"
-        style={{ animation: 'slideIn 0.3s ease-out forwards' }}
+        className="w-full lg:max-w-md h-full bg-white shadow-2xl flex flex-col border-l border-gray-200 transition-transform duration-300 ease-out modal-sheet"
+        onClick={(e) => e.stopPropagation()}
         data-lenis-prevent
       >
         {/* Header */}
-        <div className="sticky top-0 bg-white/90 backdrop-blur border-b border-gray-100 z-10 px-6 py-4 flex justify-between items-start">
+        <div className="shrink-0 bg-white/90 backdrop-blur border-b border-gray-100 z-10 px-6 py-4 flex justify-between items-start">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">{lead.studentName}</h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">{lead.studentName}</h2>
             <div className="flex items-center gap-3 mt-1">
               <p className="text-gray-500 font-medium text-sm">Parent: {lead.parentName}</p>
               {(lead.student_age || lead.student_level) && (
@@ -439,7 +487,59 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
           </button>
         </div>
 
-        <div className="p-6 space-y-8">
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8 pb-32 lg:pb-12">
+          {/* AI Conversion Score */}
+          <div className="p-4 bg-slate-50 border border-slate-100 rounded-[24px] overflow-hidden relative group">
+            <div className="absolute top-0 right-0 p-4 text-blue-500/5 group-hover:scale-110 transition-transform duration-700">
+              <Zap size={64} fill="currentColor" />
+            </div>
+            <div className="relative z-10">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-200">
+                    <Zap size={14} fill="currentColor" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Conversion Prediction</p>
+                    <h4 className="text-sm font-bold text-slate-900 leading-none">Lead Intent Score</h4>
+                  </div>
+                </div>
+                <button 
+                  onClick={handleRefreshAiScore}
+                  disabled={isScoring}
+                  className="p-2 hover:bg-white rounded-lg border border-transparent hover:border-slate-200 transition-all text-slate-400 hover:text-blue-600 disabled:opacity-50"
+                >
+                  <RefreshCw size={14} className={cn(isScoring && "animate-spin")} />
+                </button>
+              </div>
+              
+              <div className="flex items-end gap-3 mt-4">
+                <span className={cn(
+                  "text-3xl font-black tracking-tighter",
+                  (lead.ai_score || 0) > 70 ? "text-emerald-600" : (lead.ai_score || 0) > 40 ? "text-blue-600" : "text-slate-400"
+                )}>
+                  {lead.ai_score ? `${lead.ai_score}%` : '--'}
+                </span>
+                <div className="flex-1 pb-1">
+                  <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
+                    <div 
+                      className={cn(
+                        "h-full transition-all duration-1000 ease-out",
+                        (lead.ai_score || 0) > 70 ? "bg-emerald-500" : (lead.ai_score || 0) > 40 ? "bg-blue-500" : "bg-slate-300"
+                      )}
+                      style={{ width: `${lead.ai_score || 0}%` }}
+                    ></div>
+                  </div>
+                </div>
+              </div>
+              
+              {lead.ai_score_reason && (
+                <p className="mt-3 text-[11px] text-slate-500 font-medium leading-relaxed italic">
+                  "{lead.ai_score_reason}"
+                </p>
+              )}
+            </div>
+          </div>
 
           {/* Toast */}
           {actionMessage && (
@@ -726,7 +826,6 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
               </div>
             )}
           </div>
-
         </div>
       </div>
 
@@ -752,13 +851,6 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
         followUps={followUps}
         onRefresh={fetchFollowUps}
       />
-
-      <style>{`
-        @keyframes slideIn {
-          from { transform: translateX(100%); }
-          to { transform: translateX(0); }
-        }
-      `}</style>
     </div>
   );
 };

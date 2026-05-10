@@ -199,7 +199,7 @@ router.post('/pin-checkin', async (req: Request, res: Response) => {
     // Try to look up student by phone
     let studentId: string | null = null;
     if (phone) {
-      const cleaned = phone.replace(/[\s\-\+\(\)]/g, '');
+      const cleaned = phone.replace(/[\s\-+()]/g, '');
       const { data: student } = await supabaseAdmin
         .from('students')
         .select('id')

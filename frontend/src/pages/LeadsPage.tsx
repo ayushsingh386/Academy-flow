@@ -17,10 +17,10 @@ const LeadsPage: React.FC = () => {
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
       {/* Page Header Area */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white p-6 md:p-8 rounded-ag border border-slate-100 shadow-sm relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-blue-50/50 rounded-full -mr-32 -mt-32 blur-3xl" />
         <div className="relative">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
+          <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
              <Users className="text-blue-600" size={24} />
              Lead Pipeline
           </h1>
@@ -56,14 +56,14 @@ const LeadsPage: React.FC = () => {
       </div>
 
     {/* Control Bar: Search & Status Filters */}
-      <div className="bg-white px-8 py-5 rounded-3xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex bg-gray-50 p-1.5 rounded-2xl w-fit border border-gray-100">
+      <div className="bg-white px-4 md:px-8 py-4 md:py-5 rounded-ag border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex bg-gray-50 p-1 rounded-2xl w-full md:w-fit border border-gray-100 overflow-x-auto scrollbar-hide">
            {(['all', 'active', 'inactive', 'cold'] as const).map(f => (
               <button 
                 key={f}
                 onClick={() => setStatusFilter(f)}
                 className={`
-                  px-5 py-2.5 text-[10px] font-bold rounded-xl transition-all tracking-widest uppercase
+                  flex-1 md:flex-none px-4 md:px-5 py-2 md:py-2.5 text-[10px] font-bold rounded-xl transition-all tracking-widest uppercase whitespace-nowrap
                   ${statusFilter === f 
                     ? 'bg-white text-blue-600 shadow-md shadow-blue-500/5 border border-gray-100 translate-y-[-1px]' 
                     : 'text-gray-400 hover:text-gray-600'
@@ -75,12 +75,12 @@ const LeadsPage: React.FC = () => {
            ))}
         </div>
 
-        <div className="flex-1 max-w-md relative group">
+        <div className="flex-1 max-w-full md:max-w-md relative group">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 group-focus-within:text-blue-500 transition-colors" size={18} />
           <input 
             type="text" 
             placeholder="Search leads by name or contact..." 
-            className="w-full pl-12 pr-6 py-3.5 bg-gray-50/50 border border-gray-100 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all font-bold text-sm outline-none placeholder:font-medium placeholder:text-gray-300"
+            className="w-full pl-12 pr-6 py-3 md:py-3.5 bg-gray-50/50 border border-gray-100 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all font-bold text-sm outline-none placeholder:font-medium placeholder:text-gray-300"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />

@@ -1,16 +1,20 @@
  
 import React, { useState } from 'react';
-import { Sparkles, BookOpen, MessageSquare, TrendingUp, Loader2, Copy, Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Sparkles, BookOpen, MessageSquare, TrendingUp, Loader2, Copy, Check, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 
-type AiMode = 'lesson-plan' | 'parent-update' | 'demo-summary';
+type AiMode = 'lesson-plan' | 'parent-update' | 'demo-summary' | 'churn-risk';
 
 interface LessonWeek {
   week: number; theme: string; topics: string[]; exercises: string[]; homework: string;
 }
 interface LessonPlan {
   goal: string; weeks: LessonWeek[]; resources: string[]; milestones: string[];
+}
+
+interface ChurnAnalysis {
+  risk_score: number; status: 'LOW' | 'MEDIUM' | 'HIGH'; indicators: string[]; recommendation: string;
 }
 
 interface Props {
@@ -28,6 +32,7 @@ const AiInsightsPanel: React.FC<Props> = ({ studentId, demoId, defaultMode = 'le
   const [lessonPlan, setLessonPlan]     = useState<LessonPlan | null>(null);
   const [parentMsg, setParentMsg]       = useState<string | null>(null);
   const [demoSummary, setDemoSummary]   = useState<any | null>(null);
+  const [churnRisk, setChurnRisk]       = useState<ChurnAnalysis | null>(null);
   const [expandedWeek, setExpandedWeek] = useState<number | null>(0);
   const [copied, setCopied]             = useState(false);
 
@@ -53,6 +58,12 @@ const AiInsightsPanel: React.FC<Props> = ({ studentId, demoId, defaultMode = 'le
           body: JSON.stringify({ demo_id: demoId }),
         });
         setDemoSummary(res);
+      } else if (mode === 'churn-risk') {
+        const res = await fetchWithAuth('/ai/predict-churn', {
+          method: 'POST',
+          body: JSON.stringify({ student_id: studentId }),
+        });
+        setChurnRisk(res);
       }
     } catch (e: any) {
       toast(e.message || 'AI generation failed', 'error');
@@ -70,6 +81,7 @@ const AiInsightsPanel: React.FC<Props> = ({ studentId, demoId, defaultMode = 'le
   const MODES: { id: AiMode; label: string; icon: React.FC<any>; color: string; desc: string }[] = [
     { id: 'lesson-plan',   label: 'Lesson Plan',     icon: BookOpen,      color: 'blue',   desc: 'Generate a 4-week structured training plan' },
     { id: 'parent-update', label: 'Parent Update',   icon: MessageSquare, color: 'emerald',desc: 'Draft a WhatsApp progress update for parent' },
+    { id: 'churn-risk',    label: 'Churn Risk',      icon: AlertTriangle, color: 'rose',   desc: 'Predict dropout probability & red flags' },
     ...(demoId ? [{ id: 'demo-summary' as AiMode, label: 'Demo Summary', icon: TrendingUp, color: 'purple', desc: 'Summarize coach demo notes with AI' }] : []),
   ];
 
@@ -207,6 +219,46 @@ const AiInsightsPanel: React.FC<Props> = ({ studentId, demoId, defaultMode = 'le
               ))}
             </div>
           )}
+        </div>
+      )}
+      {/* Churn Risk Output */}
+      {mode === 'churn-risk' && churnRisk && (
+        <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2">
+          <div className={`p-4 rounded-2xl border ${
+            churnRisk.status === 'HIGH' ? 'bg-rose-50 border-rose-100' :
+            churnRisk.status === 'MEDIUM' ? 'bg-amber-50 border-amber-100' :
+            'bg-emerald-50 border-emerald-100'
+          }`}>
+            <div className="flex items-center justify-between mb-3">
+              <p className={`text-xs font-bold uppercase tracking-wider ${
+                churnRisk.status === 'HIGH' ? 'text-rose-600' :
+                churnRisk.status === 'MEDIUM' ? 'text-amber-600' :
+                'text-emerald-600'
+              }`}>Risk Level: {churnRisk.status}</p>
+              <div className="flex gap-0.5">
+                {[1, 2, 3, 4, 5].map(i => (
+                  <div key={i} className={`w-3 h-1.5 rounded-full ${
+                    i <= (churnRisk.risk_score / 20) 
+                      ? (churnRisk.status === 'HIGH' ? 'bg-rose-500' : churnRisk.status === 'MEDIUM' ? 'bg-amber-500' : 'bg-emerald-500')
+                      : 'bg-gray-200'
+                  }`} />
+                ))}
+              </div>
+            </div>
+            <p className="text-sm font-bold text-gray-900 leading-snug">{churnRisk.recommendation}</p>
+          </div>
+
+          <div className="p-4 bg-white border border-gray-100 rounded-2xl">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-2">Red Flags & Indicators</p>
+            <div className="space-y-2">
+              {churnRisk.indicators?.map((ind, i) => (
+                <div key={i} className="flex gap-2 text-xs font-medium text-gray-700">
+                  <span className="text-rose-400 font-bold">!</span>
+                  {ind}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>

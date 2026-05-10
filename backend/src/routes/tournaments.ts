@@ -1,5 +1,6 @@
 import { Router, Response } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 import { z } from 'zod';
 
@@ -40,7 +41,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
 });
 
 // CREATE tournament
-router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
+router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const validation = TournamentSchema.safeParse(req.body);
     if (!validation.success) {
@@ -62,7 +63,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
 });
 
 // UPDATE tournament
-router.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -86,7 +87,7 @@ router.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
 });
 
 // DELETE tournament
-router.delete('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;

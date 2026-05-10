@@ -79,12 +79,18 @@ const StudentLichessPanel: React.FC<Props> = ({ studentId, lichessUsername, cach
     }
   };
 
+  React.useEffect(() => {
+    if (lichessUsername) {
+      fetchLichess();
+    }
+  }, [lichessUsername]);
+
   if (!lichessUsername) {
     return (
-      <div className="p-4 bg-gray-50 rounded-2xl border border-dashed border-gray-200 text-center">
-        <Swords size={24} className="mx-auto text-gray-300 mb-2" />
-        <p className="text-sm font-semibold text-gray-400">No Lichess username set</p>
-        <p className="text-xs text-gray-400 mt-1">Add a Lichess username in the student profile to enable rating tracking</p>
+      <div className="p-8 bg-slate-50 rounded-[2rem] border border-dashed border-slate-200 text-center flex flex-col items-center justify-center min-h-[300px]">
+        <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center text-slate-200 mb-4 shadow-sm border border-slate-100"><Swords size={32} /></div>
+        <h4 className="text-sm font-bold text-slate-800">Lichess ID Required</h4>
+        <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1 max-w-[200px]">Add a Lichess username in the overview section to track progress</p>
       </div>
     );
   }

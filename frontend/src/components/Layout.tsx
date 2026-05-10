@@ -142,27 +142,28 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
         {/* ── Content area ── */}
         <main className="flex-1 relative bg-gray-50/30">
-          <div className="max-w-7xl mx-auto p-4 sm:p-6 md:p-8 pb-24 md:pb-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+          <div className="max-w-7xl mx-auto px-ag py-4 sm:py-6 md:py-8 pb-24 md:pb-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
             {children}
           </div>
         </main>
 
         {/* ── Mobile bottom navigation ── */}
-        <nav className="bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-100 flex items-stretch shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+        <nav className="bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-100 flex items-stretch shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-safe">
           {BOTTOM_NAV.map(({ path, icon: Icon, label }) => {
             const isActive = location.pathname === path || location.pathname.startsWith(path + '/');
             return (
               <button
                 key={path}
                 onClick={() => navigate(path)}
-                className={`flex-1 flex flex-col items-center justify-center py-2.5 gap-0.5 transition-all ${
-                  isActive ? 'text-primary' : 'text-gray-400 hover:text-gray-600'
+                className={`flex-1 flex flex-col items-center justify-center py-3 md:py-2.5 gap-1 transition-all relative ${
+                  isActive ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600'
                 }`}
+                aria-current={isActive ? 'page' : undefined}
               >
-                <Icon size={20} strokeWidth={isActive ? 2.5 : 1.8} />
-                <span className="text-[9px] font-bold uppercase tracking-wide">{label}</span>
+                <Icon size={18} strokeWidth={isActive ? 3 : 2} className={isActive ? 'scale-110 transition-transform' : ''} />
+                <span className="text-[8px] font-bold uppercase tracking-[0.1em]">{label}</span>
                 {isActive && (
-                  <span className="absolute bottom-0 w-6 h-0.5 bg-primary rounded-t-full" />
+                  <span className="absolute bottom-0 w-8 h-1 bg-blue-600 rounded-t-full shadow-[0_-2px_8px_rgba(37,99,235,0.4)]" />
                 )}
               </button>
             );

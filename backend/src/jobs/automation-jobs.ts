@@ -21,7 +21,7 @@ export const setupAutomationJobs = () => {
       const { data: inactiveLeads, error } = await supabase
         .from('leads')
         .select('id, academy_id')
-        .eq('stage', 'new')
+        .eq('stage', 'NEW')
         .lt('last_interaction_at', twentyFourHoursAgo);
 
       if (error) throw error;

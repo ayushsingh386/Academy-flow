@@ -59,8 +59,7 @@ router.post('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, r
                 phone,
                 experience_years: experience_years ? parseInt(experience_years) : 0,
                 specialization,
-                is_active: true,
-                permissions: req.body.permissions || []
+                is_active: true
             })
             .select()
             .single();
@@ -100,7 +99,7 @@ router.patch('/:id', requireAuth, requireRole(['Owner']), async (req: AuthReques
         const updateData: any = { full_name, role, is_active, email, phone };
         if (experience_years !== undefined) updateData.experience_years = parseInt(experience_years) || 0;
         if (specialization !== undefined) updateData.specialization = specialization;
-        if (req.body.permissions !== undefined) updateData.permissions = req.body.permissions;
+        // if (req.body.permissions !== undefined) updateData.permissions = req.body.permissions;
         
         if (password) {
             updateData.password_hash = await bcrypt.hash(password, 10);

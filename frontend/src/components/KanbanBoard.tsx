@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
 import { useLeads } from '../hooks/useLeads';
 import { STAGES, type LeadStage, type Lead } from '../types';
-import { MessageSquare, PhoneCall, MapPin, User, ChevronRight, AlertCircle, X } from 'lucide-react';
+import { MessageSquare, PhoneCall, MapPin, User, ChevronRight, AlertCircle, X, Zap, MessageCircle } from 'lucide-react';
+import { cn, getWhatsAppLink } from '../lib/utils';
 import LeadProfileModal from './LeadProfileModal';
 import { fetchWithAuth } from '../lib/api';
 
@@ -93,17 +94,41 @@ const LeadCard: React.FC<{ lead: Lead; index: number; onClick: () => void; onSta
 
             <div className="flex flex-col items-end gap-3 shrink-0">
               <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full tracking-wider ${stageInfo?.color}`}>{stageInfo?.title || lead.stage}</span>
+              {lead.ai_score !== undefined && lead.ai_score !== null && (
+                <div 
+                  className={cn(
+                    "flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-black uppercase tracking-tighter shadow-sm cursor-help",
+                    lead.ai_score >= 80 ? "bg-orange-500 text-white border-orange-400" :
+                    lead.ai_score >= 50 ? "bg-amber-100 text-amber-700 border-amber-200" :
+                    "bg-slate-100 text-slate-500 border-slate-200"
+                  )}
+                  title={lead.ai_score_reason || 'AI Lead Hotness Score'}
+                >
+                  <Zap size={10} fill={lead.ai_score >= 80 ? "white" : "currentColor"} />
+                  {lead.ai_score}%
+                </div>
+              )}
               <StatusPicker lead={lead} onUpdate={onStatusUpdate} />
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center text-gray-500">
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-3">
               <div className="flex items-center text-[11px] font-bold text-slate-400" title="Notes">
                 <MessageSquare size={12} className="mr-1.5 opacity-50" />{lead.notes?.length || 0}
               </div>
               <div className="flex items-center text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-lg uppercase tracking-wider" title="Source">
                 <MapPin size={10} className="mr-1" />{lead.source?.substring(0, 10)}
               </div>
+              <a 
+                href={getWhatsAppLink(lead.phone, `Hello ${lead.parentName}! 👋 This is Imperial Chess World. How can we help you today?`)} 
+                target="_blank" 
+                rel="noreferrer"
+                className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-100 transition-all border border-emerald-100/50"
+                onClick={e => e.stopPropagation()}
+                title="Chat on WhatsApp"
+              >
+                <MessageCircle size={12} />
+              </a>
             </div>
             <button className="text-gray-400 group-hover:text-blue-600 transition-colors"><ChevronRight size={14} /></button>
           </div>
@@ -205,7 +230,7 @@ export const KanbanBoard: React.FC<{ statusFilter?: string; searchTerm?: string 
           {STAGES.map((stage) => {
             const stageLeads = getLeadsByStage(stage.id);
             return (
-              <div key={stage.id} className="min-w-[320px] w-[320px] flex flex-col bg-gray-50/50 rounded-2xl p-4 border border-gray-100 h-fit">
+              <div key={stage.id} className="min-w-[85vw] sm:min-w-[320px] w-[85vw] sm:w-[320px] flex flex-col bg-gray-50/50 rounded-2xl p-3 md:p-4 border border-gray-100 h-fit">
                 <div className="flex items-center justify-between mb-5 px-1">
                   <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em] flex items-center">
                     <div className={`w-2 h-2 rounded-full mr-2.5 ${stage.color.split(' ')[0]}`} />

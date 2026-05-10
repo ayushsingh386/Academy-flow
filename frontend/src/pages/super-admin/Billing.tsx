@@ -105,7 +105,7 @@ const Billing: React.FC = () => {
           </select>
         </div>
         <div className="h-[300px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height={300}>
             <AreaChart data={stats?.revenueByMonth || []}>
               <defs>
                 <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
@@ -167,8 +167,9 @@ const Billing: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-visible">
+          {/* Desktop View */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/50 border-b border-slate-100">
@@ -228,7 +229,7 @@ const Billing: React.FC = () => {
                         </button>
 
                         {openDropdown === academy.id && (
-                          <div className="absolute right-6 top-14 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-50 py-1.5 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                          <div className="absolute right-6 top-12 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-[100] py-1.5 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
                             <button 
                               onClick={() => {
                                 toast('Payment history feature coming soon', 'info');
@@ -269,6 +270,77 @@ const Billing: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile View */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {loading ? (
+              <div className="px-6 py-12 text-center text-slate-400">
+                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2" />
+                Loading billing records...
+              </div>
+            ) : academies.map((academy) => (
+              <div key={academy.id} className="p-4 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">{academy.academy_name}</div>
+                    <div className="text-[10px] text-slate-400 font-bold truncate max-w-[200px]">{academy.owner?.email}</div>
+                  </div>
+                  <div className="relative">
+                    <button 
+                      onClick={() => setOpenDropdown(openDropdown === academy.id ? null : academy.id)}
+                      className={`p-2 rounded-lg transition-all ${openDropdown === academy.id ? 'bg-slate-100 text-slate-900' : 'text-slate-400 hover:bg-slate-50'}`}
+                    >
+                      <MoreVertical className="w-5 h-5" />
+                    </button>
+                    {openDropdown === academy.id && (
+                      <div className="absolute right-0 top-10 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-[100] py-1.5 overflow-hidden">
+                        <button 
+                          onClick={() => {
+                            setSelectedAcademy(academy);
+                            setShowPlanModal(true);
+                            setOpenDropdown(null);
+                          }}
+                          className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-indigo-600 hover:bg-indigo-50 transition-colors uppercase tracking-wider"
+                        >
+                          <Zap size={14} /> Manage Plan
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Plan</p>
+                    <p className="text-xs font-bold text-slate-700 capitalize">{academy.subscription_plan || 'Pro Plan'}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</p>
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black border uppercase tracking-wider ${
+                      academy.subscription_status === 'active'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                        : 'bg-amber-50 text-amber-700 border-amber-100'
+                    }`}>
+                      {academy.subscription_status || 'Trial'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex items-center justify-between border-t border-slate-50">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Next Billing: {new Date().toLocaleDateString()}</div>
+                  <button 
+                    onClick={() => {
+                      setSelectedAcademy(academy);
+                      setShowPlanModal(true);
+                    }}
+                    className="px-3 py-1.5 text-[10px] font-black text-indigo-600 bg-indigo-50 rounded-lg uppercase tracking-wider"
+                  >
+                    Details
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>

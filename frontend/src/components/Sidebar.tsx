@@ -4,7 +4,7 @@ import {
   LayoutDashboard, BookOpen, X,
   PlusSquare, ChevronLeft, ChevronRight,
   Layers, IndianRupee, Crown, Send, PieChart, CheckCircle2, AlertTriangle,
-  UserCheck, Magnet, ShieldCheck, LogOut, PlayCircle, Users, PenTool, Zap
+  UserCheck, Magnet, ShieldCheck, LogOut, PlayCircle, Users, PenTool, Zap, Brain
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
@@ -24,8 +24,9 @@ const NAV_ITEMS = [
   { to: '/assignments',        icon: PenTool,         label: 'Homework',       section: 'operations' },
   
   // Team
-  { to: '/coaches',            icon: UserCheck,       label: 'Coaches',         section: 'team' },
-  { to: '/settings?tab=users', icon: ShieldCheck,     label: 'Staff Members',   section: 'team' },
+  { to: '/coaches',            icon: UserCheck,       label: 'Coaches',              section: 'team' },
+  { to: '/coach-intelligence', icon: Brain,           label: 'Coach Intelligence',   section: 'team' },
+  { to: '/settings?tab=users', icon: ShieldCheck,     label: 'Staff Members',        section: 'team' },
   
   // Accounts
   { to: '/payments',           icon: IndianRupee,     label: 'Fees & Payments', section: 'finance' },
@@ -87,6 +88,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
             to={item.to}
             className={getNavLinkClass}
             title={collapsed ? item.label : undefined}
+            aria-current={location.pathname === item.to ? "page" : undefined}
           >
             <item.icon className="shrink-0" size={collapsed ? 19 : 17} />
             {!collapsed && (
@@ -128,7 +130,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
     }
     
     if (role === 'Coach') {
-      const allowed = ['Students', 'Batches', 'Mark Attendance', 'Syllabus', 'Homework', 'Extra Sessions', 'Dashboard', 'Settings'];
+      const allowed = ['Students', 'Batches', 'Mark Attendance', 'Syllabus', 'Homework', 'Extra Sessions', 'Dashboard', 'Settings', 'Coach Intelligence'];
       return items.filter(i => allowed.includes(i.label));
     }
     
@@ -167,7 +169,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           transform transition-all duration-300 ease-out
           md:sticky md:top-0 md:h-screen md:translate-x-0 md:flex md:shadow-none
           ${open ? 'translate-x-0' : '-translate-x-full'}
-          ${collapsed ? 'w-[64px]' : 'w-56'}
+          ${collapsed ? 'w-[72px]' : 'w-64 md:w-56'}
         `}
       >
         {/* Header */}

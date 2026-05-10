@@ -370,7 +370,7 @@ const SettingsPage: React.FC = () => {
     setLoading(true);
     try {
       const formData = new FormData();
-      formData.append('file', blob, cropModal.type === 'logo' ? 'logo.png' : 'favicon.png');
+      formData.append('image', blob, cropModal.type === 'logo' ? 'logo.png' : 'favicon.png');
       
       const response = await fetchWithAuth(`/academies/settings/upload-${cropModal.type}`, {
         method: 'POST',
@@ -381,7 +381,7 @@ const SettingsPage: React.FC = () => {
       
       setAcademyData(prev => ({ 
         ...prev, 
-        [cropModal.type === 'logo' ? 'logo_url' : 'favicon_url']: response.url 
+        [cropModal.type === 'logo' ? 'logo_url' : 'favicon_url']: cropModal.type === 'logo' ? response.logo_url : response.favicon_url
       }));
       
       toast(`${cropModal.type === 'logo' ? 'Logo' : 'Favicon'} updated`, 'success');
@@ -1107,11 +1107,13 @@ const SettingsPage: React.FC = () => {
       {cropModal && (
         <ImageCropper 
           image={cropModal.image}
-          aspectRatio={cropModal.type === 'logo' ? 1 : 1}
-          targetWidth={cropModal.type === 'logo' ? 200 : 32}
-          targetHeight={cropModal.type === 'logo' ? 200 : 32}
           onCropComplete={handleCropComplete}
           onCancel={() => setCropModal(null)}
+          aspectRatio={cropModal.type === 'logo' ? 1 : 1}
+          circular={cropModal.type === 'favicon'}
+          targetWidth={cropModal.type === 'logo' ? 200 : 32}
+          targetHeight={cropModal.type === 'logo' ? 200 : 32}
+          saveLabel={cropModal.type === 'logo' ? 'Save Academy Logo' : 'Save Favicon'}
         />
       )}
     </div>

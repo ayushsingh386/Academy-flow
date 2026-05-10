@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import Cropper from 'react-easy-crop';
 import { X, Check, RotateCw } from 'lucide-react';
 
@@ -10,6 +10,7 @@ interface ImageCropperProps {
   circular?: boolean;
   targetWidth?: number;
   targetHeight?: number;
+  saveLabel?: string;
 }
 
 const ImageCropper: React.FC<ImageCropperProps> = ({ 
@@ -19,11 +20,22 @@ const ImageCropper: React.FC<ImageCropperProps> = ({
   aspectRatio = 1,
   circular = false,
   targetWidth,
-  targetHeight
+  targetHeight,
+  saveLabel = 'Save & Upload'
 }) => {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+
+  // Prevent background scrolling when modal is open
+  useEffect(() => {
+    const originalStyle = window.getComputedStyle(document.body).overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = originalStyle;
+    };
+  }, []);
 
   const onCropChange = (crop: { x: number; y: number }) => {
     setCrop(crop);
@@ -38,30 +50,35 @@ const ImageCropper: React.FC<ImageCropperProps> = ({
   }, []);
 
   const createCroppedImage = async () => {
+    if (isProcessing) return;
+    setIsProcessing(true);
     try {
       const croppedImage = await getCroppedImg(image, croppedAreaPixels, targetWidth, targetHeight);
-      onCropComplete(croppedImage);
+      await onCropComplete(croppedImage);
     } catch (e) {
       console.error(e);
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/90 backdrop-blur-lg">
-      <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between">
+    <div className="fixed inset-0 z-[9999] overflow-y-auto bg-slate-900/95 backdrop-blur-lg overscroll-contain" data-lenis-prevent>
+      <div className="min-h-full flex items-center justify-center p-6">
+        <div className="bg-white w-full max-w-lg rounded-[2rem] shadow-2xl flex flex-col">
+          <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between shrink-0">
           <div>
-            <h3 className="text-xl font-black uppercase tracking-tight italic text-slate-900">Crop Image</h3>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              {targetWidth && targetHeight ? `Fixed Output: ${targetWidth}x${targetHeight}px` : 'Adjust the selection area'}
+            <h3 className="text-lg font-black uppercase tracking-tight italic text-slate-900">Crop Image</h3>
+            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+              {targetWidth && targetHeight ? `Output: ${targetWidth}x${targetHeight}px` : 'Adjust area'}
             </p>
           </div>
           <button onClick={onCancel} className="p-2 text-gray-400 hover:text-slate-900 transition-colors">
-            <X size={24} />
+            <X size={20} />
           </button>
         </div>
 
-        <div className="relative flex-1 bg-slate-100 min-h-[400px]">
+        <div className="relative bg-slate-100 h-[260px] md:h-[320px] shrink-0">
           <Cropper
             image={image}
             crop={crop}
@@ -75,9 +92,9 @@ const ImageCropper: React.FC<ImageCropperProps> = ({
           />
         </div>
 
-        <div className="px-8 py-6 space-y-6 bg-gray-50/50">
-          <div className="flex items-center gap-6">
-            <div className="flex-1 space-y-2">
+        <div className="px-6 py-5 space-y-5 bg-gray-50/50 shrink-0">
+          <div className="flex flex-col sm:flex-row items-center gap-6">
+            <div className="flex-1 w-full space-y-2">
               <div className="flex items-center justify-between text-[10px] font-black text-gray-400 uppercase tracking-widest">
                 <span>Zoom Level</span>
                 <span className="text-secondary">{Math.round(zoom * 100)}%</span>
@@ -104,19 +121,30 @@ const ImageCropper: React.FC<ImageCropperProps> = ({
             </div>
           </div>
 
-          <div className="flex gap-4">
+          <div className="flex flex-col sm:flex-row gap-3">
             <button 
               onClick={onCancel}
-              className="flex-1 py-4 bg-white border border-gray-200 text-slate-900 font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-gray-100 transition-all shadow-sm"
+              className="flex-1 py-3.5 bg-white border border-gray-200 text-slate-900 font-black text-[10px] uppercase tracking-widest rounded-xl hover:bg-gray-100 transition-all shadow-sm order-2 sm:order-1"
             >
               Discard
             </button>
             <button 
               onClick={createCroppedImage}
-              className="flex-[2] py-4 bg-primary text-white font-black text-[11px] uppercase tracking-[0.2em] rounded-2xl hover:bg-primary/90 transition-all shadow-xl shadow-primary/20 flex items-center justify-center gap-3 active:scale-95"
+              disabled={isProcessing}
+              className="flex-[2] py-3.5 bg-primary text-white font-black text-[10px] uppercase tracking-[0.2em] rounded-xl hover:brightness-110 transition-all shadow-xl shadow-primary/20 flex items-center justify-center gap-3 active:scale-95 disabled:opacity-70 order-1 sm:order-2"
             >
-              <Check size={18} /> Save & Upload Logo
+              {isProcessing ? (
+                <>
+                  <RotateCw size={18} className="animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  <Check size={18} /> {saveLabel}
+                </>
+              )}
             </button>
+          </div>
           </div>
         </div>
       </div>

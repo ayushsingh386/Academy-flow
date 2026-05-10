@@ -27,6 +27,9 @@
   --ag-text-body: 1.09375rem;
   --ag-text-h1: clamp(3.5rem, 8vw, 6.6875rem);
   --ag-radius-card: 2.5rem;
+  
+  /* Responsive Breakpoints */
+  --radius-ag: clamp(1.25rem, 5vw, 2.5rem);
 }
 
 @layer base {
@@ -104,6 +107,18 @@
   .font-variation-settings-450 {
     font-variation-settings: "wght" 450;
   }
+
+  .rounded-ag {
+    border-radius: var(--radius-ag);
+  }
+
+  .px-ag {
+    @apply px-4 md:px-10;
+  }
+
+  .py-ag {
+    @apply py-6 md:py-10;
+  }
 }
 
 /* ── Custom scrollbar ── */
@@ -151,17 +166,18 @@
   .modal-sheet {
     position: fixed !important;
     inset: auto 0 0 0 !important;
-    border-radius: 1.25rem 1.25rem 0 0 !important;
+    border-radius: 2rem 2rem 0 0 !important;
     max-height: 92dvh !important;
+    width: 100% !important;
     overflow-y: auto !important;
-    animation: slideUp 0.28s cubic-bezier(0.32, 0.72, 0, 1) both !important;
+    animation: slideUp 0.35s cubic-bezier(0.32, 0.72, 0, 1) both !important;
   }
   @keyframes slideUp {
     from { transform: translateY(100%); }
     to   { transform: translateY(0); }
   }
   .modal-backdrop {
-    align-items: flex-end !important;
+    @apply flex items-end sm:items-center justify-center p-0 sm:p-4;
   }
 }
 

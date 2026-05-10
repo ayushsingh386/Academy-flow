@@ -13,7 +13,9 @@ import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { cn } from '../lib/utils';
 import { useToast } from '../context/ToastContext';
-import type { Lead, Student, Payment, Attendance, Demo } from '../types';
+import type { Lead, Student, Payment, Attendance, Demo, MonthlyReport } from '../types';
+import MonthlyReportModal from '../components/MonthlyReportModal';
+import { Brain, FileText, CheckCircle2, AlertCircle, Loader2, Play } from 'lucide-react';
 
 interface Tournament { id: string; name: string; status: string; date: string; type: 'INTERNAL' | 'EXTERNAL'; }
 interface CoachPayment { id: string; amount: number; payment_date: string; }
@@ -22,7 +24,7 @@ const PALETTE = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#06b6d4
 
 const ReportsPage: React.FC = () => {
   const { academy } = useAuth();
-  const [activeTab, setActiveTab] = useState<'revenue' | 'students' | 'leads' | 'attendance' | 'coaches' | 'sources' | 'tournaments'>('revenue');
+  const [activeTab, setActiveTab] = useState<'revenue' | 'students' | 'leads' | 'attendance' | 'tournaments' | 'coaches' | 'sources' | 'ai_reports'>('revenue');
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
@@ -34,12 +36,16 @@ const ReportsPage: React.FC = () => {
   const [demos, setDemos] = useState<Demo[]>([]);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [coachPayments, setCoachPayments] = useState<CoachPayment[]>([]);
+  const [monthlyReports, setMonthlyReports] = useState<MonthlyReport[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [selectedReport, setSelectedReport] = useState<{ report: MonthlyReport; student: Student } | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
 
   const loadAll = useCallback(async () => {
     if (!academy) return;
     setLoading(true); 
     try {
-      const [l, s, p, a, d, t, cp] = await Promise.all([
+      const [l, s, p, a, d, t, cp, mr] = await Promise.all([
         fetchWithAuth('/leads').catch(() => []),
         fetchWithAuth('/students').catch(() => []),
         fetchWithAuth('/payments').catch(() => []),
@@ -47,6 +53,7 @@ const ReportsPage: React.FC = () => {
         fetchWithAuth('/demos').catch(() => []),
         fetchWithAuth('/tournaments').catch(() => []),
         fetchWithAuth('/coach-payments').catch(() => []),
+        fetchWithAuth(`/reports?month=${selectedMonth}`).catch(() => []),
       ]);
       setLeads(l || []);
       setStudents(s || []);
@@ -55,6 +62,7 @@ const ReportsPage: React.FC = () => {
       setDemos(d || []);
       setTournaments(t || []);
       setCoachPayments(cp || []);
+      setMonthlyReports(mr || []);
     } catch (e: unknown) {
       toast(e instanceof Error ? e.message : 'Failed to load data', 'error');
     } finally {
@@ -62,7 +70,24 @@ const ReportsPage: React.FC = () => {
     }
   }, [academy]);
 
-  useEffect(() => { loadAll(); }, [loadAll]);
+  useEffect(() => { loadAll(); }, [loadAll, selectedMonth]);
+
+  const generateBatchReports = async () => {
+    if (!window.confirm(`Generate AI reports for all ${students.length} students for ${selectedMonth}?`)) return;
+    setIsGenerating(true);
+    try {
+      await fetchWithAuth('/reports/generate-batch', {
+        method: 'POST',
+        body: JSON.stringify({ year_month: selectedMonth })
+      });
+      toast('AI generation started in background. Refresh in a minute.', 'success');
+      loadAll();
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'Batch generation failed', 'error');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   // ── Revenue Calculations ──────────────────────────────────────────────
   const revenueByMonth = React.useMemo(() => {
@@ -150,6 +175,7 @@ const ReportsPage: React.FC = () => {
   const tabs = [
     { id: 'revenue' as const,    label: 'Money',      icon: IndianRupee },
     { id: 'students' as const,   label: 'Students',   icon: Users },
+    { id: 'ai_reports' as const, label: 'AI Reports', icon: Brain },
     { id: 'leads' as const,      label: 'Inquiries',  icon: TrendingUp },
     { id: 'attendance' as const, label: 'Attendance', icon: Calendar },
     { id: 'tournaments' as const,label: 'Tournaments', icon: Trophy },
@@ -480,7 +506,136 @@ const ReportsPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* ── AI Reports Tab ── */}
+          {activeTab === 'ai_reports' && (
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <input
+                    type="month"
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm font-bold text-slate-700 focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                    {monthlyReports.length} reports generated
+                  </div>
+                </div>
+                <button
+                  onClick={generateBatchReports}
+                  disabled={isGenerating || students.length === 0}
+                  className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl text-[11px] font-bold uppercase tracking-widest hover:bg-blue-700 transition-all shadow-lg shadow-blue-100 disabled:opacity-50"
+                >
+                  {isGenerating ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+                  Generate All AI Reports
+                </button>
+              </div>
+
+              <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="bg-slate-50/50 border-b border-slate-100">
+                        <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Student</th>
+                        <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">Progress</th>
+                        <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Status</th>
+                        <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {students.map(student => {
+                        const report = monthlyReports.find(r => r.student_id === student.id);
+                        return (
+                          <tr key={student.id} className="hover:bg-slate-50/50 transition-colors group">
+                            <td className="px-6 py-4">
+                              <div className="font-bold text-slate-900">{student.student_name}</div>
+                              <div className="text-[10px] text-slate-400 font-medium">{student.level}</div>
+                            </td>
+                            <td className="px-6 py-4">
+                              {report ? (
+                                <div className="flex items-center justify-center gap-4">
+                                  <div className="text-center">
+                                    <div className="text-xs font-bold text-slate-700">{report.attendance_percentage}%</div>
+                                    <div className="text-[8px] text-slate-400 font-bold uppercase">Att.</div>
+                                  </div>
+                                  <div className="text-center">
+                                    <div className={cn("text-xs font-bold", report.rating_change >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                                      {report.rating_change > 0 ? '+' : ''}{report.rating_change}
+                                    </div>
+                                    <div className="text-[8px] text-slate-400 font-bold uppercase">Rating</div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="text-center text-slate-300 italic text-xs">— No Data —</div>
+                              )}
+                            </td>
+                            <td className="px-6 py-4">
+                              {report ? (
+                                <div className={cn(
+                                  "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                                  report.status === 'published' 
+                                    ? "bg-emerald-50 text-emerald-600 border border-emerald-100" 
+                                    : "bg-amber-50 text-amber-600 border border-amber-100"
+                                )}>
+                                  {report.status === 'published' ? <CheckCircle2 size={12} /> : <AlertCircle size={12} />}
+                                  {report.status}
+                                </div>
+                              ) : (
+                                <div className="text-slate-300 text-[10px] font-bold uppercase tracking-wider italic">Not Started</div>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 text-right">
+                              {report ? (
+                                <button
+                                  onClick={() => setSelectedReport({ report, student })}
+                                  className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-slate-800 transition-all active:scale-95"
+                                >
+                                  <FileText size={12} />
+                                  View & Approve
+                                </button>
+                              ) : (
+                                <button
+                                  disabled={isGenerating}
+                                  onClick={async () => {
+                                    try {
+                                      await fetchWithAuth('/reports/generate', {
+                                        method: 'POST',
+                                        body: JSON.stringify({ student_id: student.id, year_month: selectedMonth })
+                                      });
+                                      toast('Report generation started', 'success');
+                                      loadAll();
+                                    } catch (err: unknown) {
+                                      toast(err instanceof Error ? err.message : 'Generation failed', 'error');
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-slate-50 transition-all"
+                                >
+                                  <Brain size={12} />
+                                  Generate
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
         </>
+      )}
+
+      {selectedReport && (
+        <MonthlyReportModal
+          report={selectedReport.report}
+          student={selectedReport.student}
+          isOpen={!!selectedReport}
+          onClose={() => setSelectedReport(null)}
+          onUpdate={loadAll}
+        />
       )}
     </div>
   );

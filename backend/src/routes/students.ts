@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { AuthRequest, requireAuth } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 import { messagingService } from '../services/messaging';
 
@@ -80,7 +81,7 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
 });
 
 // CREATE student (Validated + RLS)
-router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
+router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const validation = StudentSchema.safeParse(req.body);
     if (!validation.success) {
@@ -130,7 +131,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
 });
 
 // CONVERT lead to student (Validated + RLS)
-router.post('/convert', requireAuth, async (req: AuthRequest, res: Response) => {
+router.post('/convert', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const validation = StudentSchema.extend({
       lead_id: z.string().uuid()
@@ -178,7 +179,7 @@ router.post('/convert', requireAuth, async (req: AuthRequest, res: Response) => 
 });
 
 // Update student profile (Validated + RLS)
-router.put('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
       const { id } = req.params;
       const { academyId } = req;
@@ -276,7 +277,7 @@ router.post('/bulk', requireAuth, async (req: AuthRequest, res: Response) => {
 
 
 // DELETE student
-router.delete('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -292,6 +293,7 @@ router.delete('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     sendError(res, message, 500);
   }
 });
+
 
 export default router;
 

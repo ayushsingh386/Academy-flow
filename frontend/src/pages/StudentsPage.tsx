@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   Search, Users, Plus, Edit2, 
   Trash2, X,
-  MoreVertical, ExternalLink, Upload
+  MoreVertical, ExternalLink, Upload, 
+  RefreshCcw as RefreshIcon
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { fetchWithAuth } from '../lib/api';
@@ -399,51 +400,58 @@ const StudentsPage: React.FC = () => {
         />
       )}
       
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white p-6 md:p-8 rounded-ag border border-slate-100 shadow-sm relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-blue-50/50 rounded-full -mr-32 -mt-32 blur-3xl" />
         <div className="relative">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
-            <Users className="text-blue-600" size={24} />
-            Student Directory
+          <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
+             <Users className="text-blue-600" size={24} />
+             Student Directory
           </h1>
           {!loading && (
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1 ml-9">
-              {students.length} Enrolled Students
+            <p className="text-[10px] md:text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1 ml-9">
+              {students.length} Enrolled Student{students.length !== 1 ? 's' : ''}
             </p>
           )}
         </div>
 
-        <div className="flex items-center gap-3 relative">
-          <button onClick={() => setIsImportModalOpen(true)} className="flex items-center px-5 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-blue-700 transition-all shadow-lg active:scale-95 group">
+        <div className="flex flex-wrap items-center gap-2 md:gap-3 relative">
+          <button onClick={() => setIsImportModalOpen(true)} className="flex-1 sm:flex-none flex items-center justify-center px-4 md:px-5 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-[10px] md:text-[11px] uppercase tracking-wider hover:bg-blue-700 transition-all shadow-lg active:scale-95 group">
             <Upload size={14} className="mr-2" /> 
-            Bulk Upload
+            Import
           </button>
-          <button onClick={() => setIsAddModalOpen(true)} className="flex items-center px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95 group">
+          <button onClick={() => setIsAddModalOpen(true)} className="flex-1 sm:flex-none flex items-center justify-center px-4 md:px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[10px] md:text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95 group">
             <Plus size={14} className="mr-2 group-hover:rotate-90 transition-transform" /> 
-            Enroll Student
+            Add New
+          </button>
+          <button 
+            onClick={loadStudents}
+            className="p-2.5 bg-slate-50 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all shadow-inner group border border-slate-100"
+            aria-label="Refresh students"
+          >
+            <RefreshIcon size={14} className="group-hover:rotate-180 transition-transform" />
           </button>
         </div>
       </div>
 
       {/* Control Bar: Search & View Filters */}
-      <div className="bg-white px-8 py-5 rounded-3xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex bg-gray-50 p-1.5 rounded-2xl w-fit border border-gray-100">
+      <div className="bg-white px-4 md:px-8 py-4 md:py-5 rounded-ag border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex bg-gray-50 p-1 rounded-2xl w-full md:w-fit border border-gray-100 overflow-x-auto scrollbar-hide">
            {(['All Students', 'Active', 'Inactive'] as const).map(f => (
               <button 
                 key={f}
-                className={`px-5 py-2.5 text-[10px] font-bold rounded-xl transition-all tracking-widest uppercase ${f === 'All Students' ? 'bg-white text-blue-600 shadow-md border border-gray-100' : 'text-gray-400'}`}
+                className={`flex-1 md:flex-none px-4 md:px-5 py-2 md:py-2.5 text-[10px] font-bold rounded-xl transition-all tracking-widest uppercase whitespace-nowrap ${f === 'All Students' ? 'bg-white text-blue-600 shadow-md border border-gray-100' : 'text-gray-400'}`}
               >
                 {f}
               </button>
            ))}
         </div>
 
-        <div className="flex-1 max-w-md relative group">
+        <div className="flex-1 max-w-full md:max-w-md relative group">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 group-focus-within:text-blue-500 transition-colors" size={18} />
           <input 
             type="text" 
             placeholder="Search by name, parent, or level..." 
-            className="w-full pl-12 pr-6 py-3.5 bg-gray-50/50 border border-gray-100 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all font-bold text-sm outline-none placeholder:font-medium placeholder:text-gray-300"
+            className="w-full pl-12 pr-6 py-3 md:py-3.5 bg-gray-50/50 border border-gray-100 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all font-bold text-sm outline-none placeholder:font-medium placeholder:text-gray-300"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -474,39 +482,38 @@ const StudentsPage: React.FC = () => {
           </div>
         ) : (
           filteredStudents.map((student) => (
-            <div key={student.id} className="bg-white p-5 rounded-[1.5rem] border border-slate-100 hover:border-blue-200 transition-all shadow-sm hover:shadow-md flex items-center justify-between group">
-              <div className="flex items-center gap-5 cursor-pointer" onClick={() => navigate(`/students/${student.id}`)}>
-                <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center font-bold text-slate-400 text-lg uppercase">
+            <div key={student.id} className="bg-white p-4 sm:p-5 rounded-[1.5rem] border border-slate-100 hover:border-blue-200 transition-all shadow-sm hover:shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 group">
+              <div className="flex items-center gap-4 sm:gap-5 cursor-pointer flex-1 min-w-0" onClick={() => navigate(`/students/${student.id}`)}>
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center font-bold text-slate-400 text-lg uppercase shrink-0">
                   {student.name.charAt(0)}
                 </div>
-                <div className="flex flex-col gap-1">
-                  <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">{student.name}</h3>
-                  <div className="flex items-center gap-3">
-                    <span className={cn("px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-widest border shadow-sm", getLevelBadge(student.level))}>{student.level}</span>
-                    <span className="w-1 h-1 rounded-full bg-slate-200" />
-                    <div className="flex items-center gap-2.5">
+                <div className="flex flex-col gap-1 min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate">{student.name}</h3>
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span className={cn("px-2 py-0.5 rounded-lg text-[8px] sm:text-[9px] font-bold uppercase tracking-widest border shadow-sm shrink-0", getLevelBadge(student.level))}>{student.level}</span>
+                    <span className="w-1 h-1 rounded-full bg-slate-200 hidden sm:block" />
+                    <div className="flex items-center gap-2">
                       <button 
                         onClick={(e) => { e.stopPropagation(); setAssigningMode({ student, type: 'batch' }); }}
-                        className="group flex items-center gap-1.5 px-2.5 py-1.5 hover:bg-slate-50 rounded-xl transition-all border border-transparent hover:border-slate-100"
+                        className="group flex items-center gap-1 px-2 py-1 hover:bg-slate-50 rounded-lg transition-all border border-slate-100/50 sm:border-transparent sm:hover:border-slate-100"
                       >
                         {student.batches?.name ? (
-                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-blue-600">{student.batches.name}</span>
+                          <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-blue-600 truncate max-w-[80px] sm:max-w-none">{student.batches.name}</span>
                         ) : (
-                          <span className="flex items-center gap-1 text-[10px] font-bold text-rose-400 uppercase tracking-widest">
-                            <Plus size={10} /> No Batch
+                          <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-rose-400 uppercase tracking-widest">
+                            <Plus size={8} /> Batch
                           </span>
                         )}
                       </button>
-                      <span className="w-1 h-1 rounded-full bg-slate-200" />
                       <button 
                         onClick={(e) => { e.stopPropagation(); setAssigningMode({ student, type: 'coach' }); }}
-                        className="group flex items-center gap-1.5 px-2.5 py-1.5 hover:bg-slate-50 rounded-xl transition-all border border-transparent hover:border-slate-100"
+                        className="group flex items-center gap-1 px-2 py-1 hover:bg-slate-50 rounded-lg transition-all border border-slate-100/50 sm:border-transparent sm:hover:border-slate-100"
                       >
                         {student.coaches?.name ? (
-                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-blue-600">{student.coaches.name}</span>
+                          <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-blue-600 truncate max-w-[80px] sm:max-w-none">{student.coaches.name}</span>
                         ) : (
-                          <span className="flex items-center gap-1 text-[10px] font-bold text-amber-500 uppercase tracking-widest">
-                            <Plus size={10} /> No Coach
+                          <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-amber-500 uppercase tracking-widest">
+                            <Plus size={8} /> Coach
                           </span>
                         )}
                       </button>
@@ -515,26 +522,26 @@ const StudentsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center gap-6">
-                <div className="hidden md:flex flex-col items-end min-w-[120px]">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Status</p>
-                  <span className="px-2.5 py-1 bg-green-50 text-green-600 rounded-lg text-[10px] font-bold uppercase tracking-widest border border-green-100 shadow-sm">
+              <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-50">
+                <div className="flex flex-col items-start sm:items-end min-w-[80px] sm:min-w-[120px]">
+                  <p className="text-[8px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5 sm:mb-1">Status</p>
+                  <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-green-50 text-green-600 rounded-lg text-[8px] sm:text-[10px] font-bold uppercase tracking-widest border border-green-100 shadow-sm">
                     Active
                   </span>
                 </div>
-                <div className="w-px h-8 bg-slate-100 hidden md:block" />
+                <div className="w-px h-8 bg-slate-100 hidden sm:block" />
                 <div className="relative">
                   <button 
                     onClick={() => setActiveMenu(activeMenu === student.id ? null : student.id)}
-                    className="p-3 text-slate-400 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-all"
+                    className="p-2 sm:p-3 text-slate-400 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-all"
                   >
-                    <MoreVertical size={20} />
+                    <MoreVertical size={18} />
                   </button>
 
                   {activeMenu === student.id && (
                     <>
                       <div className="fixed inset-0 z-10" onClick={() => setActiveMenu(null)} />
-                      <div className="absolute right-0 top-12 w-48 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-20 animate-in fade-in zoom-in-95 duration-200">
+                      <div className="absolute right-0 bottom-full sm:bottom-auto sm:top-12 mb-2 sm:mb-0 w-48 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-20 animate-in fade-in zoom-in-95 duration-200">
                         <button onClick={() => { navigate(`/students/${student.id}`); setActiveMenu(null); }}
                           className="w-full px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors">
                           <ExternalLink size={14} /> Open Profile

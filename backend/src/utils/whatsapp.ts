@@ -19,7 +19,7 @@ const META_API_BASE = `https://graph.facebook.com/${META_API_VERSION}/${WHATSAPP
  * Strips +, spaces, dashes. Prepends 91 (India) if only 10 digits.
  */
 function formatPhone(phone: string): string {
-  let cleaned = phone.replace(/[\s\-\+\(\)]/g, '');
+  let cleaned = phone.replace(/[\s\-+()]/g, '');
   if (cleaned.length === 10) cleaned = '91' + cleaned;
   return cleaned;
 }

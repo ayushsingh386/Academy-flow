@@ -1,7 +1,10 @@
 import express from 'express';
+console.log("Triggering nodemon restart...");
 import cors from 'cors';
 import dotenv from 'dotenv';
 import { tenantMiddleware } from './middleware/auth';
+import { tenantGuard } from './middleware/tenant-guard';
+import { apiLimiter, authLimiter as strictAuthLimiter, bulkLimiter } from './middleware/rate-limiters';
 import academiesRouter from './routes/academies';
 import leadsRouter from './routes/leads';
 import studentsRouter from './routes/students';
@@ -33,11 +36,35 @@ import emergencyLogsRouter from './routes/emergency-logs';
 import extraSessionsRouter from './routes/extra-sessions';
 import tournamentsRouter from './routes/tournaments';
 import coachPaymentsRouter from './routes/coach-payments';
-import { initOverdueCheckCron, initDemoReminderCron, initLeadResponsivenessCron, initNewLeadFollowUpCron, initDailyDigestCron, initCallbackReminderCron, initFeeAlertCron, initHomeworkAlertCron, initExtraSessionReminderCron } from './cron';
+import chessAnalyticsRouter from './routes/chess-analytics';
+import reportsRouter from './routes/reports';
+import curriculumRouter from './routes/curriculum';
+import coachIntelligenceRouter from './routes/coach-intelligence';
+import schedulingRouter        from './routes/scheduling';
+import demoSessionsRouter      from './routes/demoSessions';
+import demoAnalyticsRouter     from './routes/demoAnalytics';
+import { processReminders }    from './services/demoReminderService';
+import { startAnalyticsCron }  from './services/coachAnalyticsService';
+import { startAutomationProcessor } from './services/postDemoAutomationProcessor';
+
+import { 
+  initOverdueCheckCron, 
+  initDemoReminderCron, 
+  initLeadResponsivenessCron, 
+  initNewLeadFollowUpCron, 
+  initDailyDigestCron, 
+  initCallbackReminderCron, 
+  initFeeAlertCron, 
+  initHomeworkAlertCron, 
+  initExtraSessionReminderCron, 
+  initMonthlyReportCron, 
+  initSlotGenerationCron
+} from './cron';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { initPaymentCron } from './jobs/paymentCron';
 import { setupAutomationJobs } from './jobs/automation-jobs';
+import { startAutomationJobs } from './services/trialAutomationService';
 
 import queriesRouter from './routes/queries';
 import authRouter from './routes/auth';
@@ -84,52 +111,28 @@ app.use(helmet({
   crossOriginResourcePolicy: false,
 }));
 
-// ── RATE LIMITING ──
-const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 1000, // Increased for development
-  message: { error: 'Too many requests, please try again later.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+app.use('/api/', apiLimiter);
+app.use('/api/ai/', bulkLimiter);
+app.use('/api/leads/scrape-pdf', bulkLimiter);
+app.use('/api/leads/bulk', bulkLimiter);
 
-const sensitiveLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 50, // Increased for development
-  message: { error: 'Too many sensitive requests. Please wait an hour.' }
-});
-
-app.use('/api/', globalLimiter);
-app.use('/api/ai/', sensitiveLimiter);
-app.use('/api/leads/scrape-pdf', sensitiveLimiter);
-app.use('/api/leads/bulk', sensitiveLimiter);
-
-// H2/H3: Strict rate limiting for auth and public endpoints
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10,
-  message: { error: 'Too many login attempts. Please try again in 15 minutes.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
+app.use('/api/auth/unified-login', strictAuthLimiter);
+app.use('/api/auth/staff-login', strictAuthLimiter);
+// Pin limiter stays as is or can be moved
 const pinLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
+  windowMs: 60 * 1000, 
   max: 5,
-  message: { error: 'Too many check-in attempts. Please wait a moment.' },
-  standardHeaders: true,
-  legacyHeaders: false,
+  message: { error: 'Too many check-in attempts.' }
 });
-
-app.use('/api/auth/unified-login', authLimiter);
-app.use('/api/auth/staff-login', authLimiter);
 app.use('/api/attendance-sessions/pin-checkin', pinLimiter);
 
-// Raw body for Stripe webhook signature verification (MUST be before express.json)
+// Raw body for Stripe
 app.use('/api/stripe/webhook', express.raw({ type: 'application/json' }));
 
 app.use(express.json());
-app.use(tenantMiddleware);
+
+// ── TENANT CONTEXT RESOLUTION ──
+app.use('/api', tenantGuard); 
 
 // Routes Registration
 app.use('/api/academies', academiesRouter);
@@ -169,7 +172,17 @@ app.use('/api/emergency-logs', emergencyLogsRouter);
 app.use('/api/extra-sessions', extraSessionsRouter);
 app.use('/api/tournaments', tournamentsRouter);
 app.use('/api/coach-payments', coachPaymentsRouter);
+app.use('/api/chess-analytics', chessAnalyticsRouter);
 app.use('/api/messages', messagesRouter);
+app.use('/api/reports', reportsRouter);
+app.use('/api/curriculum', curriculumRouter);
+app.use('/api/coach-intelligence', coachIntelligenceRouter);
+app.use('/api/scheduling',         schedulingRouter);
+app.use('/api/demo-sessions',      demoSessionsRouter);
+app.use('/api/demo-analytics',     demoAnalyticsRouter);
+
+
+
 
 
 // Initialization — All Cron Jobs
@@ -183,7 +196,12 @@ initPaymentCron();
 initFeeAlertCron();
 initHomeworkAlertCron();
 initExtraSessionReminderCron();
+initMonthlyReportCron();
+initSlotGenerationCron();
+startAnalyticsCron();
+startAutomationProcessor();
 setupAutomationJobs();
+startAutomationJobs();
 
 app.listen(Number(port), () => {
   console.log(`[server]: Server is running at http://localhost:${port}`);

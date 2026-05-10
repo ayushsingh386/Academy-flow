@@ -58,6 +58,18 @@ router.post('/unified-login', async (req: Request, res: Response) => {
         }
 
         if (!staff) {
+            // FALLBACK: Try to see if this is an Owner logging in with username
+            // Find academy where owner has this slug/username
+            const { data: academy } = await supabaseAdmin
+                .from('academies')
+                .select('id, owner_user_id')
+                .eq('slug', identifier.toLowerCase())
+                .maybeSingle();
+            
+            if (academy) {
+                return sendError(res, 'Owners must use their registered email address to log in.', 401);
+            }
+            
             return sendError(res, 'Invalid credentials', 401);
         }
 

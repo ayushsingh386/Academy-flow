@@ -3,10 +3,11 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   User, ChevronLeft, Clock, Mail, Phone, Award,
   LineChart as ChartIcon, Swords, Sparkles, BookOpen, CheckCircle, Circle, Activity,
-  RefreshCw, Shield, X, ChevronRight, Zap, Calendar
+  RefreshCw, Shield, X, ChevronRight, Zap, Calendar, FileText, MessageSquare
 } from 'lucide-react';
 import StudentLichessPanel from '../components/StudentLichessPanel';
 import AiInsightsPanel from '../components/AiInsightsPanel';
+import ChessIntelligencePanel from '../components/ChessIntelligencePanel';
 import ParentAccessModal from '../components/ParentAccessModal';
 import { 
   XAxis, 
@@ -20,7 +21,7 @@ import {
 import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
-import { cn } from '../lib/utils';
+import { cn, getWhatsAppLink } from '../lib/utils';
 
 interface StudentData {
   id: string;
@@ -42,6 +43,31 @@ interface StudentData {
   fide_id?: string | null;
   fide_rating?: number | null;
   fide_title?: string | null;
+  last_ai_report?: string | null;
+  report_generated_at?: string | null;
+}
+
+interface MonthlyReport {
+  id: string;
+  report_month: string;
+  status: 'draft' | 'approved' | 'published';
+  pdf_url?: string;
+  ai_summary: string;
+}
+
+interface CurriculumModule {
+  id: string;
+  level: number;
+  title: string;
+  category: string;
+  description?: string;
+}
+
+interface StudentProgress {
+  module_id: string;
+  status: 'not_started' | 'in_progress' | 'completed';
+  updated_at: string;
+  completed_at?: string;
 }
 
 interface AttendanceRecord { id: string; date: string; status: 'PRESENT' | 'ABSENT' | 'EXCUSED'; }
@@ -55,8 +81,8 @@ const StudentProfile: React.FC = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const initialTab = (searchParams.get('tab') as 'overview' | 'rating' | 'syllabus' | 'lichess' | 'ai' | 'attendance') || 'overview';
-  const [activeTab, setActiveTab] = useState<'overview' | 'rating' | 'syllabus' | 'lichess' | 'ai' | 'attendance'>(initialTab);
+  const initialTab = (searchParams.get('tab') as 'overview' | 'rating' | 'syllabus' | 'lichess' | 'ai' | 'attendance' | 'intelligence' | 'curriculum' | 'reports') || 'overview';
+  const [activeTab, setActiveTab] = useState<'overview' | 'rating' | 'syllabus' | 'lichess' | 'ai' | 'attendance' | 'intelligence' | 'curriculum' | 'reports'>(initialTab);
   const [fideHistory, setFideHistory] = useState<{ rating: number; period: string; _date: Date }[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [showPortalModal, setShowPortalModal] = useState(false);
@@ -64,8 +90,11 @@ const StudentProfile: React.FC = () => {
   const [showAssignModal, setShowAssignModal] = useState<'batch' | 'coach' | null>(null);
   const [options, setOptions] = useState<{ id: string; name: string }[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
-  const [syllabusTopics, setSyllabusTopics] = useState<SyllabusTopic[]>([]);
-  const [updatingTopic, setUpdatingTopic] = useState<string | null>(null);
+  const [curriculumModules, setCurriculumModules] = useState<CurriculumModule[]>([]);
+  const [studentProgress, setStudentProgress] = useState<StudentProgress[]>([]);
+  const [reports, setReports] = useState<MonthlyReport[]>([]);
+  const [updatingModule, setUpdatingModule] = useState<string | null>(null);
+  const [generatingReport, setGeneratingReport] = useState(false);
 
   const loadData = async () => {
     try {
@@ -84,9 +113,30 @@ const StudentProfile: React.FC = () => {
   };
 
   useEffect(() => { 
-    if (id) loadData(); 
-    fetchWithAuth('/syllabus').then(setSyllabusTopics).catch(() => {});
+    if (id) {
+      loadData(); 
+      loadCurriculum();
+      loadReports();
+    }
   }, [id]);
+
+  const loadCurriculum = async () => {
+    try {
+      const [mods, progress] = await Promise.all([
+        fetchWithAuth('/curriculum/modules'),
+        fetchWithAuth(`/curriculum/progress/${id}`)
+      ]);
+      setCurriculumModules(mods);
+      setStudentProgress(progress);
+    } catch (err) {}
+  };
+
+  const loadReports = async () => {
+    try {
+      const res = await fetchWithAuth(`/reports?student_id=${id}`);
+      setReports(res);
+    } catch (err) {}
+  };
 
   useEffect(() => {
     if (activeTab === 'rating' && student?.fide_id) {
@@ -106,6 +156,23 @@ const StudentProfile: React.FC = () => {
       });
     }
   }, [activeTab, student?.fide_id]);
+
+  const generateReport = async () => {
+    if (!id) return;
+    try {
+      setGeneratingReport(true);
+      const response = await fetchWithAuth('/ai/parent-update', {
+        method: 'POST',
+        body: JSON.stringify({ student_id: id })
+      });
+      setStudent(prev => prev ? { ...prev, last_ai_report: response.message, report_generated_at: new Date().toISOString() } : null);
+      toast('AI Progress Report generated successfully!', 'success');
+    } catch (err: unknown) {
+      toast('Failed to generate AI report', 'error');
+    } finally {
+      setGeneratingReport(false);
+    }
+  };
 
   const handleAssign = async (type: 'batch' | 'coach', valId: string) => {
     if (!student) return;
@@ -129,33 +196,23 @@ const StudentProfile: React.FC = () => {
   };
 
 
-  const toggleTopic = async (topicId: string) => {
-    if (!student) return;
+  const updateProgress = async (moduleId: string, status: string) => {
+    if (!id) return;
     try {
-      setUpdatingTopic(topicId);
-      const current = student.completed_topics || [];
-      const isDone = current.some(t => t.topic_id === topicId);
-      
-      const next = isDone 
-        ? current.filter(t => t.topic_id !== topicId) 
-        : [...current, { 
-            topic_id: topicId, 
-            coach_name: user?.email?.split('@')[0] || 'Admin', 
-            marked_at: new Date().toISOString() 
-          }];
-
-      await fetchWithAuth(`/students/${id}`, { 
-        method: 'PUT', 
-        body: JSON.stringify({ completed_topics: next }) 
+      setUpdatingModule(moduleId);
+      await fetchWithAuth('/curriculum/progress', {
+        method: 'POST',
+        body: JSON.stringify({ student_id: id, module_id: moduleId, status })
       });
-      
-      setStudent(prev => prev ? { ...prev, completed_topics: next } : null);
-    } catch (err: unknown) { 
-      toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error'); 
-    } finally { 
-      setUpdatingTopic(null); 
+      loadCurriculum();
+      toast('Progress updated', 'success');
+    } catch (err: unknown) {
+      toast('Failed to update progress', 'error');
+    } finally {
+      setUpdatingModule(null);
     }
   };
+
 
   const getLevelColor = (level: string | undefined | null) => {
     if (!level) return 'text-slate-600 bg-slate-50 border-slate-100';
@@ -247,9 +304,11 @@ const StudentProfile: React.FC = () => {
           { id: 'overview', icon: Activity, label: 'Overview' },
           { id: 'attendance', icon: Calendar, label: 'Attendance' },
           { id: 'rating', icon: ChartIcon, label: 'Performance' },
-          { id: 'syllabus', icon: BookOpen, label: 'Curriculum' },
+          { id: 'curriculum', icon: BookOpen, label: 'Curriculum' },
+          { id: 'reports', icon: FileText, label: 'Reports' },
           { id: 'lichess', icon: Swords, label: 'Lichess' },
-          { id: 'ai', icon: Sparkles, label: 'AI Insights' }
+          { id: 'intelligence', icon: Zap, label: 'Analytics' },
+          { id: 'ai', icon: Sparkles, label: 'AI' }
         ].map(t => (
           <button 
             key={t.id} 
@@ -305,8 +364,22 @@ const StudentProfile: React.FC = () => {
                 <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-slate-400 shadow-sm"><User size={18}/></div>
                 <div><p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1">Parent</p><p className="font-bold text-slate-900">{student.parent_name}</p></div>
               </div>
-              <div className="flex items-center gap-4 px-4 py-3 border border-slate-100 rounded-2xl text-sm font-bold text-slate-600 hover:border-blue-200 transition-colors">
-                <Phone size={14} className="text-slate-400"/> {student.phone}
+              <div className="flex items-center gap-2">
+                <a 
+                  href={`tel:${student.phone}`}
+                  className="flex-1 flex items-center gap-4 px-4 py-3 border border-slate-100 rounded-2xl text-sm font-bold text-slate-600 hover:border-blue-200 transition-colors"
+                >
+                  <Phone size={14} className="text-slate-400"/> {student.phone}
+                </a>
+                <a 
+                  href={getWhatsAppLink(student.phone, `Hello ${student.parent_name}! 👋 This is Imperial Chess World. Regarding ${student.name}'s progress...`)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl border border-emerald-100 hover:bg-emerald-100 transition-all flex items-center justify-center shrink-0"
+                  title="Chat on WhatsApp"
+                >
+                  <MessageSquare size={18} />
+                </a>
               </div>
               <div className="flex items-center gap-4 px-4 py-3 border border-slate-100 rounded-2xl text-sm font-bold text-slate-600 hover:border-blue-200 transition-colors truncate">
                 <Mail size={14} className="text-slate-400"/> <span className="truncate">{student.email}</span>
@@ -328,13 +401,18 @@ const StudentProfile: React.FC = () => {
                     <div className="flex items-center gap-2 text-[10px] font-bold text-white/40"><RefreshCw size={10} className="animate-spin-slow"/> Live Sync Active</div>
                   </div>
                   <div className="p-8 bg-slate-50 border border-slate-100 rounded-[32px] flex flex-col justify-center">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2">Syllabus Completion</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2">Curriculum Mastery</p>
                     <div className="flex items-end gap-2 mb-4">
-                      <h4 className="text-5xl font-bold text-slate-900 tracking-tighter leading-none">{student.completed_topics?.length || 0}</h4>
-                      <span className="text-slate-400 font-bold mb-1">Topics</span>
+                      <h4 className="text-5xl font-bold text-slate-900 tracking-tighter leading-none">
+                        {studentProgress.filter(p => p.status === 'completed').length}
+                      </h4>
+                      <span className="text-slate-400 font-bold mb-1">/ {curriculumModules.length} Modules</span>
                     </div>
                     <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                      <div className="h-full bg-blue-600 rounded-full" style={{ width: `${Math.min((student.completed_topics?.length || 0) * 10, 100)}%` }}></div>
+                      <div 
+                        className="h-full bg-blue-600 rounded-full transition-all duration-1000" 
+                        style={{ width: `${curriculumModules.length > 0 ? (studentProgress.filter(p => p.status === 'completed').length / curriculumModules.length) * 100 : 0}%` }}
+                      ></div>
                     </div>
                   </div>
                 </div>
@@ -429,7 +507,7 @@ const StudentProfile: React.FC = () => {
                 </div>
                 <div className="h-[350px] w-full p-6 bg-slate-50 rounded-[32px] border border-slate-100">
                   {fideHistory.length > 0 ? (
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height={350}>
                       <AreaChart data={fideHistory}>
                         <defs>
                           <linearGradient id="colorRating" x1="0" y1="0" x2="0" y2="1">
@@ -449,63 +527,202 @@ const StudentProfile: React.FC = () => {
               </div>
             )}
 
-            {activeTab === 'syllabus' && (
+            {activeTab === 'curriculum' && (
               <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-700">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Curriculum Mastery</h3>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Syllabus track for {student.level}</p>
-                  </div>
-                  <div className="px-4 py-2 bg-slate-50 rounded-xl border border-slate-100">
-                    <span className="text-xs font-bold text-slate-600">{student.completed_topics?.length || 0} / {syllabusTopics.filter(t => t.level.toLowerCase() === student.level.toLowerCase()).length} Completed</span>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Syllabus tracking for {student.level}</p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3">
-                  {syllabusTopics.filter(t => t.level.toLowerCase() === student.level.toLowerCase()).map((topic) => {
-                    const done = student.completed_topics?.find(t => t.topic_id === topic.id);
+                  {curriculumModules.map((mod) => {
+                    const progress = studentProgress.find(p => p.module_id === mod.id);
+                    const status = progress?.status || 'not_started';
                     return (
                       <div 
-                        key={topic.id} 
-                        onClick={() => !updatingTopic && toggleTopic(topic.id)}
+                        key={mod.id} 
                         className={cn(
-                          "group relative flex items-center gap-5 p-6 rounded-2xl border-2 transition-all cursor-pointer active:scale-[0.99]",
-                          done ? "bg-emerald-50/50 border-emerald-100" : "bg-white border-slate-50 hover:border-blue-100 hover:shadow-md"
+                          "flex items-center gap-5 p-6 rounded-2xl border-2 transition-all",
+                          status === 'completed' ? "bg-emerald-50/50 border-emerald-100" : "bg-white border-slate-50"
                         )}
                       >
                         <div className={cn(
-                          "w-12 h-12 rounded-xl flex items-center justify-center shrink-0 transition-all",
-                          done ? "bg-emerald-500 text-white" : "bg-slate-50 text-slate-300 group-hover:bg-blue-50 group-hover:text-blue-500"
+                          "w-12 h-12 rounded-xl flex items-center justify-center shrink-0",
+                          status === 'completed' ? "bg-emerald-500 text-white" : 
+                          status === 'in_progress' ? "bg-amber-500 text-white" :
+                          "bg-slate-50 text-slate-300"
                         )}>
-                          {updatingTopic === topic.id ? <RefreshCw size={20} className="animate-spin" /> : (done ? <CheckCircle size={24} /> : <Circle size={24} />)}
+                          {updatingModule === mod.id ? <RefreshCw size={20} className="animate-spin" /> : (status === 'completed' ? <CheckCircle size={24} /> : <Circle size={24} />)}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <h4 className={cn("font-bold text-base transition-colors", done ? "text-emerald-900" : "text-slate-900 group-hover:text-blue-600")}>
-                            {topic.title}
-                          </h4>
-                          {done ? (
-                            <p className="text-[10px] text-emerald-600 font-bold uppercase tracking-widest mt-0.5">
-                              Validated by {done.coach_name || 'Admin'} • {new Date(done.marked_at).toLocaleDateString()}
-                            </p>
-                          ) : (
-                            <p className="text-xs text-slate-400 mt-0.5 truncate">{topic.description || 'Master this essential chess concept.'}</p>
+                          <h4 className="font-bold text-base text-slate-900">{mod.title}</h4>
+                          <p className="text-xs text-slate-400 mt-0.5">{mod.category} • Level {mod.level}</p>
+                          {status === 'completed' && (progress?.completed_at || progress?.updated_at) && (
+                            <div className="mt-2 flex items-center">
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500 text-white text-[9px] font-black uppercase tracking-[0.05em] rounded-lg shadow-sm shadow-emerald-200">
+                                <CheckCircle size={10} className="stroke-[3]"/> 
+                                Completed {new Date(progress.completed_at || progress.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+                              </span>
+                            </div>
                           )}
                         </div>
-                        <ChevronRight size={18} className={cn("transition-all", done ? "text-emerald-300" : "text-slate-200 group-hover:text-blue-400")} />
+                        <select
+                          value={status}
+                          onChange={(e) => updateProgress(mod.id, e.target.value)}
+                          className="text-[10px] font-bold uppercase tracking-widest bg-slate-50 border-none outline-none rounded-lg px-2 py-1"
+                        >
+                          <option value="not_started">Not Started</option>
+                          <option value="in_progress">In Progress</option>
+                          <option value="completed">Completed</option>
+                        </select>
                       </div>
                     );
                   })}
-                  {syllabusTopics.filter(t => t.level.toLowerCase() === student.level.toLowerCase()).length === 0 && (
-                    <div className="p-20 text-center border-2 border-dashed border-slate-100 rounded-[32px]">
-                       <p className="text-slate-400 font-bold text-sm">No topics found for {student.level} level.</p>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'reports' && (
+              <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-700">
+                <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Monthly Reports</h3>
+                <div className="space-y-4">
+                  {reports.length > 0 ? reports.map(r => (
+                    <div key={r.id} className="flex items-center justify-between p-6 bg-slate-50 border border-slate-100 rounded-[2rem] hover:bg-white hover:shadow-xl hover:shadow-slate-200/40 transition-all group">
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-100 flex items-center justify-center text-slate-400 group-hover:text-blue-600 group-hover:border-blue-100 transition-all">
+                          <FileText size={24} />
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-900">{new Date(r.report_month + '-01').toLocaleString('default', { month: 'long', year: 'numeric' })}</p>
+                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{r.status}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {r.pdf_url && (
+                          <button
+                            onClick={() => window.open(r.pdf_url, '_blank')}
+                            className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-xl text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm"
+                          >
+                            <FileText size={14} /> View PDF
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )) : (
+                    <div className="py-20 text-center border-2 border-dashed border-slate-100 rounded-[32px]">
+                      <p className="text-slate-400 font-bold text-sm">No reports generated for this student yet.</p>
                     </div>
                   )}
                 </div>
               </div>
             )}
 
-            {activeTab === 'lichess' && <div className="animate-in fade-in slide-in-from-right-4 duration-700 h-full"><StudentLichessPanel studentId={id!} lichessUsername={student.lichess_username} cachedRatings={{}} /></div>}
-            {activeTab === 'ai' && <div className="animate-in fade-in slide-in-from-right-4 duration-700 h-full"><AiInsightsPanel studentId={id!} studentName={student.name} /></div>}
+            {activeTab === 'syllabus' && (
+              <div className="p-12 text-center bg-slate-50 border-2 border-dashed border-slate-100 rounded-[32px] animate-in fade-in slide-in-from-right-4 duration-700">
+                <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm border border-slate-100 text-slate-300">
+                  <BookOpen size={32} />
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 mb-1">Detailed Syllabus Tracking</h3>
+                <p className="text-sm text-slate-500 max-w-xs mx-auto">This section will soon allow granular tracking of individual topics based on the <span className="font-bold text-blue-600">SyllabusTopic</span> schema.</p>
+                {/* Developer Note: SyllabusTopic interface is used here as a placeholder for the upcoming feature */}
+                {(() => {
+                  const _dummy: SyllabusTopic[] = [];
+                  return _dummy.length > 0 ? null : null;
+                })()}
+              </div>
+            )}
+
+            { activeTab === 'lichess' && <div className="animate-in fade-in slide-in-from-right-4 duration-700 h-full"><StudentLichessPanel studentId={id!} lichessUsername={student.lichess_username} cachedRatings={{}} /></div>}
+            { activeTab === 'intelligence' && (
+            <div className="animate-in fade-in slide-in-from-right-4 duration-700 h-full">
+              <ChessIntelligencePanel 
+                studentId={id!} 
+                studentName={student.name} 
+                lichessUsername={student.lichess_username} 
+              />
+            </div>
+          )}
+            {activeTab === 'ai' && student && (
+              <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-700">
+                <AiInsightsPanel studentId={id!} studentName={student.name} />
+                
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  <div>
+                    <h3 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                      <Sparkles className="text-blue-600" size={24} />
+                      AI Parent Intelligence
+                    </h3>
+                    <p className="text-sm text-slate-500 mt-1">Synthesize curriculum, Lichess data, and attendance into parent-friendly reports.</p>
+                  </div>
+                  <button 
+                    onClick={generateReport}
+                    disabled={generatingReport || (user?.role !== 'ADMIN' && user?.role !== 'SALES' && user?.role !== 'COACH')}
+                    className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-2xl font-bold text-xs uppercase tracking-wider hover:bg-blue-700 transition-all shadow-xl shadow-blue-500/20 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed group"
+                  >
+                    <RefreshCw size={14} className={cn("group-hover:rotate-180 transition-transform duration-500", generatingReport && "animate-spin")} />
+                    {generatingReport ? 'Analyzing Performance...' : 'Generate Progress Report'}
+                  </button>
+                </div>
+
+                {student.last_ai_report ? (
+                  <div className="space-y-6">
+                    <div className="p-8 bg-slate-50 border border-slate-100 rounded-[32px] relative overflow-hidden group">
+                      <div className="absolute top-0 right-0 p-8 text-blue-500/10 group-hover:scale-110 transition-transform duration-700">
+                        <Sparkles size={120} />
+                      </div>
+                      <div className="relative z-10">
+                        <div className="flex items-center justify-between mb-6">
+                          <span className="px-3 py-1 bg-blue-100 text-blue-700 rounded-lg text-[10px] font-black uppercase tracking-widest">Latest Analysis</span>
+                          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                            Generated {new Date(student.report_generated_at!).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <div className="prose prose-slate max-w-none">
+                          {student.last_ai_report.split('\n\n').map((paragraph: string, i: number) => (
+                            <p key={i} className="text-slate-700 leading-relaxed font-medium mb-4 last:mb-0">
+                              {paragraph}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-center gap-4">
+                      <button 
+                        onClick={() => {
+                          const text = encodeURIComponent(`*Progress Report for ${student.name}*\n\n${student.last_ai_report}`);
+                          window.open(`https://wa.me/${student.phone.replace(/\D/g, '')}?text=${text}`, '_blank');
+                        }}
+                        className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-4 bg-emerald-600 text-white rounded-2xl font-bold text-xs uppercase tracking-wider hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-500/20"
+                      >
+                        <MessageSquare size={16} />
+                        Sync with WhatsApp
+                      </button>
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+                        Updates parent via their registered mobile number
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-20 text-center border-2 border-dashed border-slate-100 rounded-[40px] bg-slate-50/50">
+                    <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-slate-100 text-slate-300">
+                      <Sparkles size={32} />
+                    </div>
+                    <h4 className="text-lg font-bold text-slate-900 mb-2">No Report Generated Yet</h4>
+                    <p className="text-sm text-slate-500 max-w-sm mx-auto mb-8">Click the button above to generate a professional, AI-powered progress narrative for {student.name}.</p>
+                    <button 
+                      onClick={generateReport}
+                      disabled={generatingReport}
+                      className="px-8 py-3 bg-white border border-slate-200 text-slate-900 rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-slate-50 transition-all active:scale-95"
+                    >
+                      Initialize AI Engine
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

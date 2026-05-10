@@ -20,49 +20,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [academy, setAcademy] = useState<AcademyInfo | null>(null);
   const [loading, setLoading] = useState(true);
   
-  const [subdomain] = useState<string | null>(() => {
-    const hostname = window.location.hostname;
-    const parts = hostname.split('.');
-    
-    let sub = null;
-    if (hostname.includes('localhost') || hostname.includes('lvh.me')) {
-      if (parts.length >= 2) sub = parts[0];
-    } else if (parts.length >= 3) {
-      const first = parts[0];
-      if (first !== 'www') sub = first;
-    }
-    return sub;
-  });
+  const [subdomain] = useState<string | null>(null); // Subdomain detection disabled as per user request
   
-  const lastFetchedAcademyId = useRef<string | null>(null);
+  const fetchPromiseRef = useRef<{ id: string, promise: Promise<void> } | null>(null);
 
   const fetchAcademyDetails = useCallback(async (academyIdOrSlug: string, isSlug = false, force = false) => {
-    if (!force && !isSlug && lastFetchedAcademyId.current === academyIdOrSlug) return;
-    
-    try {
-      if (!isSlug) lastFetchedAcademyId.current = academyIdOrSlug;
+    if (!force && !isSlug && fetchPromiseRef.current?.id === academyIdOrSlug) {
+      return fetchPromiseRef.current.promise;
+    }
 
-      let query = supabase.from('academies').select('*');
-      if (isSlug) {
-        query = query.eq('slug', academyIdOrSlug);
-      } else {
-        query = query.eq('id', academyIdOrSlug);
-      }
+    const promise = (async () => {
+      try {
+        let query = supabase.from('academies').select('*');
+        if (isSlug) {
+          query = query.eq('slug', academyIdOrSlug);
+        } else {
+          query = query.eq('id', academyIdOrSlug);
+        }
 
-      const { data, error } = await query.single();
+        const { data, error } = await query.maybeSingle();
 
-      if (!error && data) {
-        setAcademy({ 
-          ...data,
-          name: data.academy_name || 'AcademyFlow Portal',
-          logoUrl: data.logo_url // for compatibility
-        });
-      } else {
+        if (!error && data) {
+          setAcademy({ 
+            ...data,
+            name: data.academy_name || 'AcademyFlow Portal',
+            logoUrl: data.logo_url // for compatibility
+          });
+        } else {
+          if (!isSlug) setAcademy(DEFAULT_ACADEMY);
+        }
+      } catch {
         if (!isSlug) setAcademy(DEFAULT_ACADEMY);
       }
-    } catch {
-      if (!isSlug) setAcademy(DEFAULT_ACADEMY);
+    })();
+
+    if (!isSlug) {
+      fetchPromiseRef.current = { id: academyIdOrSlug, promise };
     }
+
+    return promise;
   }, []);
 
   const refreshAcademy = async () => {
@@ -137,36 +133,52 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       const currentUser = session?.user ?? null;
       
-      // If we are on a subdomain but not logged in, fetch branding
-      if (!currentUser && subdomain) {
+      // If we are on a subdomain but not logged in, fetch branding (DISABLED)
+      /* if (!currentUser && subdomain) {
         await fetchAcademyDetails(subdomain, true);
         setLoading(false);
         return;
-      }
+      } */
 
       if (currentUser) {
         setUser(currentUser);
-        setRole(currentUser?.user_metadata?.role ?? 'Owner');
+        const userRole = (currentUser?.user_metadata?.role ?? 'Owner') as Role;
+        setRole(userRole);
         setPermissions(currentUser?.user_metadata?.permissions ?? []);
-        const academyId = currentUser?.user_metadata?.academy_id;
+        let academyId = currentUser?.user_metadata?.academy_id;
         
-        if (academyId) {
-          await fetchAcademyDetails(academyId);
-          
-          // Cross-Tenant Check: If on a subdomain, ensure it matches user's academy
-          if (subdomain) {
-            const { data: subAcademy } = await supabase
-              .from('academies')
-              .select('id')
-              .eq('slug', subdomain)
-              .single();
-            
-            if (subAcademy && subAcademy.id !== academyId && currentUser?.user_metadata?.role !== 'super_admin') {
-              console.warn('[Security] Tenant mismatch detected');
-              // We don't sign out here, but the backend will block requests.
-              // UI should show an error state.
-            }
+        if (!academyId && userRole === 'Owner') {
+          // If local session is missing academy_id (e.g. after fresh provisioning), fetch the latest user from server
+          const { data: { user: serverUser } } = await supabase.auth.getUser();
+          if (serverUser?.user_metadata?.academy_id) {
+            setUser(serverUser);
+            academyId = serverUser.user_metadata.academy_id;
+            // Force token refresh so the new claim is available for backend requests
+            await supabase.auth.refreshSession();
           }
+        }
+
+        if (academyId) {
+          console.log('[Auth] Fetching academy details for ID:', academyId);
+          await fetchAcademyDetails(academyId);
+        } else if (userRole === 'Owner') {
+          console.log('[Auth] Owner missing academyId metadata, searching by owner_user_id...');
+          const { data: ownedAcademy, error: searchError } = await supabase
+            .from('academies')
+            .select('id')
+            .eq('owner_user_id', currentUser.id)
+            .maybeSingle();
+          
+          if (ownedAcademy) {
+            console.log('[Auth] Found owned academy via search:', ownedAcademy.id);
+            await fetchAcademyDetails(ownedAcademy.id);
+          } else {
+            console.warn('[Auth] No owned academy found for user:', currentUser.id, searchError);
+            setAcademy(null);
+          }
+        } else {
+          // For Coaches/Sales, if academyId is missing, they might be orphaned
+          setAcademy(null);
         }
         setLoading(false);
       } else {
@@ -194,7 +206,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setRole(null);
         setPermissions([]);
         setAcademy(null);
-        lastFetchedAcademyId.current = null;
+        fetchPromiseRef.current = null;
         setLoading(false);
       }
     };
@@ -223,7 +235,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setRole(null);
     setPermissions([]);
     setAcademy(null);
-    lastFetchedAcademyId.current = null;
+    fetchPromiseRef.current = null;
   };
 
   return (

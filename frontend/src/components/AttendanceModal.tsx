@@ -130,28 +130,28 @@ const AttendanceModal: React.FC<Props> = ({ batchId, batchName, students, onClos
   const excusedCount  = Object.values(records).filter(r => r.status === 'EXCUSED').length;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
-      <div className="w-full max-w-lg bg-white rounded-[2.5rem] shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300 overflow-hidden border border-slate-100">
+    <div className="modal-backdrop z-[100] animate-in fade-in duration-300">
+      <div className="modal-sheet w-full max-w-lg bg-white rounded-ag shadow-2xl flex flex-col max-h-[90vh] sm:max-h-[85vh] animate-in zoom-in-95 duration-300 border border-slate-100 overflow-hidden">
         {/* Header */}
-        <div className="flex justify-between items-center px-10 py-8 bg-slate-900 text-white shrink-0">
+        <div className="flex justify-between items-center px-6 md:px-10 py-6 md:py-8 bg-slate-900 text-white shrink-0">
           <div>
-            <h2 className="text-xl font-bold italic uppercase tracking-tight">Mark Attendance</h2>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">{batchName}</p>
+            <h2 className="text-lg md:text-xl font-bold italic uppercase tracking-tight">Mark Attendance</h2>
+            <p className="text-[9px] md:text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1 truncate max-w-[200px]">{batchName}</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 md:gap-3">
             <button
               onClick={handleExport}
               disabled={exporting}
-              className="p-2.5 text-white/60 hover:text-white hover:bg-white/10 rounded-xl transition-all disabled:opacity-50"
+              className="p-2 md:p-2.5 text-white/60 hover:text-white hover:bg-white/10 rounded-xl transition-all disabled:opacity-50"
               title="Export Batch Attendance to Excel"
             >
-              {exporting ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
+              {exporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             </button>
-            <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
+            <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors" aria-label="Close modal"><X size={20} /></button>
           </div>
         </div>
 
-        <div className="px-10 py-5 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-6">
+        <div className="px-6 md:px-10 py-4 md:py-5 bg-slate-50 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6">
           <div className="flex items-center gap-4">
             <div className="flex flex-col">
               <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1">Session Date</span>
@@ -164,20 +164,20 @@ const AttendanceModal: React.FC<Props> = ({ batchId, batchName, students, onClos
               />
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-600 uppercase tracking-tight">
+          <div className="flex items-center justify-between sm:justify-start gap-4">
+            <div className="flex items-center gap-1.5 text-[9px] md:text-[10px] font-bold text-emerald-600 uppercase tracking-tight">
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               {presentCount} P
             </div>
-            <div className="flex items-center gap-1.5 text-[10px] font-bold text-rose-600 uppercase tracking-tight">
+            <div className="flex items-center gap-1.5 text-[9px] md:text-[10px] font-bold text-rose-600 uppercase tracking-tight">
               <div className="w-1.5 h-1.5 rounded-full bg-rose-500" />
               {absentCount} A
             </div>
-            <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-600 uppercase tracking-tight">
+            <div className="flex items-center gap-1.5 text-[9px] md:text-[10px] font-bold text-amber-600 uppercase tracking-tight">
               <div className="w-1.5 h-1.5 rounded-full bg-amber-500" />
               {lateCount} L
             </div>
-            <div className="flex items-center gap-1.5 text-[10px] font-bold text-blue-600 uppercase tracking-tight">
+            <div className="flex items-center gap-1.5 text-[9px] md:text-[10px] font-bold text-blue-600 uppercase tracking-tight">
               <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
               {excusedCount} E
             </div>

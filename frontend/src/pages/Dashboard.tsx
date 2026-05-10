@@ -392,19 +392,19 @@ const DashboardPage = () => {
           {[
             { label: 'Trials Booked', value: erpStats?.demosScheduled ?? '—', icon: Calendar, color: 'text-blue-600', bg: 'bg-blue-50', path: '/demos' },
             { label: 'Trials Over', value: erpStats?.demosCompleted ?? '—', icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50', path: '/demos' },
-            { label: 'Pending Follow-Ups', value: erpStats?.pendingFollowUps ?? '—', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50', path: '/leads', pulse: (erpStats?.pendingFollowUps ?? 0) > 0 },
-            { label: 'Extra Sessions', value: erpStats?.extraSessionsUpcoming ?? '—', icon: Plus, color: 'text-purple-600', bg: 'bg-purple-50', path: '/extra-sessions' },
-            { label: 'Emergencies', value: erpStats?.openEmergencies ?? '—', icon: Shield, color: 'text-red-600', bg: 'bg-red-50', path: '/emergency-log', pulse: (erpStats?.openEmergencies ?? 0) > 0 },
-          ].filter(w => role !== 'Coach' || ['Extra Sessions', 'Emergencies'].includes(w.label)).map(w => (
+            { label: 'Follow-Ups', value: erpStats?.pendingFollowUps ?? '—', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50', path: '/leads', pulse: (erpStats?.pendingFollowUps ?? 0) > 0 },
+            { label: 'Extra', value: erpStats?.extraSessionsUpcoming ?? '—', icon: Plus, color: 'text-purple-600', bg: 'bg-purple-50', path: '/extra-sessions' },
+            { label: 'Alerts', value: erpStats?.openEmergencies ?? '—', icon: Shield, color: 'text-red-600', bg: 'bg-red-50', path: '/emergency-log', pulse: (erpStats?.openEmergencies ?? 0) > 0 },
+          ].filter(w => role !== 'Coach' || ['Extra', 'Alerts'].includes(w.label)).map(w => (
             <button key={w.label} onClick={() => navigate(w.path)}
-              className="bg-white rounded-xl border border-slate-100 p-4 flex flex-col gap-2 hover:border-blue-200 transition-all text-left">
-              <div className={`w-8 h-8 ${w.bg} rounded-lg flex items-center justify-center relative`}>
-                <w.icon size={14} className={w.color} />
+              className="bg-white rounded-xl border border-slate-100 p-3 sm:p-4 flex flex-col gap-1.5 sm:gap-2 hover:border-blue-200 transition-all text-left">
+              <div className={`w-7 h-7 sm:w-8 sm:h-8 ${w.bg} rounded-lg flex items-center justify-center relative`}>
+                <w.icon size={12} className={w.color} />
                 {w.pulse && <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full animate-pulse border-2 border-white" />}
               </div>
               <div>
-                <p className="text-lg font-bold text-slate-900">{w.value}</p>
-                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{w.label}</p>
+                <p className="text-base sm:text-lg font-bold text-slate-900 leading-tight">{w.value}</p>
+                <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate">{w.label}</p>
               </div>
             </button>
           ))}
@@ -429,8 +429,8 @@ const DashboardPage = () => {
           {leadTrendData.length === 0 ? (
             <SkeletonChart height={280} />
           ) : (
-            <div className="h-[280px] w-full min-h-[280px] relative">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="h-[280px] w-full relative">
+              <ResponsiveContainer width="100%" height={280}>
                 <BarChart data={leadTrendData}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f8fafc" />
                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} dy={10} />
@@ -449,7 +449,7 @@ const DashboardPage = () => {
           <div className="p-5 bg-white rounded-2xl shadow-sm border border-slate-100">
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">Student Levels</h3>
             <div className="h-[140px] w-full relative mt-2">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={140}>
                 <PieChart>
                   <Pie data={studentLevelData} cx="50%" cy="50%" innerRadius={40} outerRadius={55} paddingAngle={8} dataKey="value" stroke="none">
                     {studentLevelData.map((_, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}

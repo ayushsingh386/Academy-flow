@@ -21,6 +21,9 @@ export interface Lead {
   tasks: Task[];
   reminders: Reminder[];
   interactions: Interaction[];
+  ai_score?: number;
+  ai_score_reason?: string;
+  last_scored_at?: string;
 }
 
 export interface Reminder {
@@ -71,6 +74,8 @@ export interface Student {
   scholarship_amount?: number;
   discount_type?: string;
   created_at: string;
+  last_ai_report?: string;
+  report_generated_at?: string;
 }
 
 export interface Payment {
@@ -93,4 +98,44 @@ export interface Demo {
   lead_id: string;
   status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
   scheduled_at: string;
+}
+
+export interface MonthlyReport {
+  id: string;
+  student_id: string;
+  report_month: string;
+  attendance_percentage: number;
+  rating_start: number;
+  rating_end: number;
+  rating_change: number;
+  puzzles_completed: number;
+  tournaments_played: number;
+  ai_summary: string;
+  strengths: string[];
+  areas_for_improvement: string[];
+  training_recommendations: string;
+  coach_personal_note?: string;
+  pdf_url?: string;
+  status: 'draft' | 'published';
+  created_at: string;
+}
+
+export interface CurriculumModule {
+  id: string;
+  title: string;
+  category: 'opening' | 'tactics' | 'endgame' | 'strategy';
+  level: number;
+  description: string;
+  recommended_rating_min?: number;
+  recommended_rating_max?: number;
+  is_active: boolean;
+}
+
+export interface StudentProgress {
+  id: string;
+  student_id: string;
+  module_id: string;
+  status: 'not_started' | 'in_progress' | 'completed';
+  started_at?: string;
+  completed_at?: string;
 }

@@ -1,6 +1,9 @@
 import cron from 'node-cron';
 import { supabase } from './config/supabase';
 import { triggerDemoWhatsApp, triggerCoachDemoReminder, triggerAutoFollowUp, sendAdminNotification, triggerDailyDigest } from './utils/whatsapp';
+import { generateMonthlyReport } from './services/reportGenerationService';
+import { generateAllCoachSlots } from './services/slotGenerationService';
+import { processReminders }      from './services/demoReminderService';
 
 /**
  * Cron 1: Overdue Lead Follow-up Check (Hourly)
@@ -148,6 +151,10 @@ export const initDemoReminderCron = () => {
           await triggerCoachDemoReminder(demo.id);
         }
       }
+      // ── Also process reminders for new demo_sessions table ──────
+      await processReminders().catch(e =>
+        console.error('[cron ERROR]: demoReminderService failed:', e.message)
+      );
     } catch (err: any) {
       console.error('[cron ERROR]: Demo reminder failed:', err.message);
     }
@@ -418,6 +425,75 @@ export const initExtraSessionReminderCron = () => {
       }
     } catch (err: any) {
       console.error('[cron ERROR]: Extra session reminder failed:', err.message);
+    }
+  });
+};
+
+/**
+ * Cron 10: Monthly AI Report Generation (1st of every month at 1 AM IST)
+ * Triggers batch report generation for all active students in all academies
+ */
+export const initMonthlyReportCron = () => {
+  console.log('[cron]: Monthly AI report generation scheduled (1st of month 1 AM)');
+
+  // Run at 1:00 AM IST on the 1st day of every month
+  // 1:00 AM IST = 7:30 PM UTC (Previous day)
+  cron.schedule('30 19 1 * *', async () => {
+    try {
+      const lastMonth = new Date();
+      lastMonth.setMonth(lastMonth.getMonth() - 1);
+      const yearMonth = lastMonth.toISOString().slice(0, 7);
+      
+      console.log(`[cron]: Starting automated monthly report generation for ${yearMonth}...`);
+
+      const { data: academies } = await supabase.from('academies').select('id');
+      
+      if (academies) {
+        for (const academy of academies) {
+          const { data: students } = await supabase
+            .from('students')
+            .select('id')
+            .eq('academy_id', academy.id)
+            .eq('is_active', true);
+
+          if (students && students.length > 0) {
+            console.log(`[cron]: Generating ${students.length} reports for academy ${academy.id}`);
+            
+            for (const student of students) {
+              try {
+                await generateMonthlyReport(student.id, academy.id, yearMonth);
+                // Respect rate limits
+                await new Promise(r => setTimeout(r, 3000));
+              } catch (err: any) {
+                console.error(`[cron]: Failed for student ${student.id} in ${academy.id}:`, err.message);
+              }
+            }
+          }
+        }
+      }
+      console.log('[cron]: Monthly report generation completed.');
+    } catch (err: any) {
+      console.error('[cron ERROR]: Monthly report generation failed:', err.message);
+    }
+  });
+};
+
+/**
+ * Cron 11: Coach Slot Generation (Daily at Midnight IST = 6:30 PM UTC)
+ * Generates available slots for the next 14 days based on coach templates
+ */
+export const initSlotGenerationCron = () => {
+  console.log('[cron]: Coach slot generation scheduled (daily at 18:30 UTC / 00:00 IST)');
+
+  cron.schedule('30 18 * * *', async () => {
+    try {
+      console.log('[cron]: Running coach slot generation via slotGenerationService...');
+      const result = await generateAllCoachSlots();
+      console.log(
+        `[cron]: Slot generation complete — ${result.totalGenerated} slots for ${result.coachCount} coaches.`
+      );
+    } catch (err: any) {
+      console.error('[cron ERROR]: Slot generation failed:', err.message);
     }
   });
 };

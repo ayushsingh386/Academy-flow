@@ -4,11 +4,12 @@ import { useAuth } from '../hooks/useAuth';
 import { 
   Calendar, Clock, CheckCircle, X, AlertCircle, Plus, 
   Edit2, MessageSquare, Loader2, Trash2, TrendingUp,
-  MoreVertical, ExternalLink, Mail, Phone
+  MoreVertical, ExternalLink, Mail, Phone, Search, Users,
+  MessageCircle
 } from 'lucide-react';
 import ConversionDecisionModal from '../components/ConversionDecisionModal';
 import { useToast } from '../context/ToastContext';
-import { cn } from '../lib/utils';
+import { cn, getWhatsAppLink } from '../lib/utils';
 
 interface Demo {
   id: string; lead_id: string; coach_id: string;
@@ -322,8 +323,9 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, selected
           </div>
           <div className="p-8 pt-0">
             <button type="submit" disabled={submitting}
-              className="w-full py-5 bg-blue-600 text-white font-bold text-xs uppercase tracking-[0.25em] rounded-[1.5rem] shadow-2xl shadow-blue-600/20 hover:bg-blue-700 transition-all active:scale-95">
-              {submitting ? 'Saving...' : 'Save Feedback'}
+              className="w-full py-5 bg-blue-600 text-white font-bold text-xs uppercase tracking-[0.25em] rounded-[1.5rem] shadow-2xl shadow-blue-600/20 hover:bg-blue-700 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3">
+              {submitting ? <Loader2 size={16} className="animate-spin" /> : <Calendar size={16} />}
+              Submit Feedback
             </button>
           </div>
         </form>
@@ -332,23 +334,20 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, selected
   );
 };
 
-// ─────────────────────────────────────────────
-// Main DemosPage
-// ─────────────────────────────────────────────
 const DemosPage: React.FC = () => {
-  const [demos, setDemos] = useState<Demo[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { user, role } = useAuth();
   const { toast } = useToast();
-  const { role, user } = useAuth();
-
-  const [filterMode, setFilterMode] = useState<'my' | 'all'>(role === 'Coach' ? 'my' : 'all');
-
-  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const [demos, setDemos] = useState<Demo[]>([]);
+  const [loading, setLoading] = useState(true);
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isConversionOpen, setIsConversionOpen] = useState(false);
   const [selectedDemo, setSelectedDemo] = useState<Demo | null>(null);
   const [editingDemo, setEditingDemo] = useState<Demo | null>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const [filterMode, setFilterMode] = useState<'all' | 'my'>(role === 'Coach' ? 'my' : 'all');
+  const [filterStatus, setFilterStatus] = useState<'ALL' | 'SCHEDULED' | 'COMPLETED' | 'CANCELLED'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const loadDemos = useCallback(async () => {
     try {
@@ -363,9 +362,29 @@ const DemosPage: React.FC = () => {
   useEffect(() => { loadDemos(); }, [loadDemos]);
 
   const filteredDemos = React.useMemo(() => {
-    if (filterMode === 'all') return demos;
-    return demos.filter(d => d.coaches?.email === user?.email);
-  }, [demos, filterMode, user?.email]);
+    let result = demos;
+    
+    // Role based filter
+    if (filterMode === 'my') {
+      result = result.filter(d => d.coaches?.email === user?.email);
+    }
+    
+    // Status filter
+    if (filterStatus !== 'ALL') {
+      result = result.filter(d => d.status === filterStatus);
+    }
+
+    // Search filter
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(d => 
+        d.leads?.student_name?.toLowerCase().includes(q) || 
+        d.coaches?.name?.toLowerCase().includes(q)
+      );
+    }
+
+    return result;
+  }, [demos, filterMode, filterStatus, searchQuery, user?.email]);
 
   const openEdit = (demo: Demo) => { setEditingDemo(demo); setIsScheduleOpen(true); setActiveMenu(null); };
   const openNew  = () => { setEditingDemo(null); setIsScheduleOpen(true); };
@@ -376,235 +395,274 @@ const DemosPage: React.FC = () => {
       await fetchWithAuth(`/demos/${demo.id}`, { method: 'DELETE' });
       loadDemos();
       setActiveMenu(null);
+      toast('Demo record deleted', 'success');
     } catch (err: unknown) {
       toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error');
     }
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-700 pb-12">
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-700 pb-12 px-4 md:px-0">
       {/* Premium Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50/50 rounded-full -mr-32 -mt-32 blur-3xl" />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-50/40 rounded-full -mr-48 -mt-48 blur-3xl" />
         <div className="relative">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
-            <Calendar className="text-blue-600" size={24} />
-            Demo Management
-          </h1>
-          <p className="text-[11px] font-medium text-slate-400 mt-1 ml-9">
-            Schedule and track demo sessions
-          </p>
+          <div className="flex items-center gap-3">
+            <div className="p-3 bg-blue-600 rounded-2xl shadow-lg shadow-blue-200">
+              <Calendar className="text-white" size={24} />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Demo Management</h1>
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1">
+                {filteredDemos.length} session{filteredDemos.length !== 1 ? 's' : ''} found
+              </p>
+            </div>
+          </div>
         </div>
 
-        {(role === 'Admin' || role === 'Owner' || role === 'Sales Person') && (
-          <button onClick={openNew}
-            className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95 group relative overflow-hidden">
-            <Plus size={14} className="group-hover:rotate-90 transition-transform" /> 
-            Book Demo
-          </button>
-        )}
+        <div className="flex items-center gap-3 relative">
+          {(role === 'Admin' || role === 'Owner' || role === 'Sales Person') && (
+            <button onClick={openNew}
+              className="flex items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-2xl font-bold text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-xl active:scale-95 group">
+              <Plus size={16} className="group-hover:rotate-90 transition-transform" /> 
+              Book New Demo
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Filters */}
-      {(role === 'Coach' || role === 'Admin' || role === 'Owner') && (
-        <div className="flex items-center gap-2 p-1.5 bg-slate-100 rounded-2xl w-fit">
-          <button 
-            onClick={() => setFilterMode('my')}
-            className={cn(
-              "px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-widest transition-all",
-              filterMode === 'my' ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-700"
-            )}
-          >
-            My Demos
-          </button>
-          <button 
-            onClick={() => setFilterMode('all')}
-            className={cn(
-              "px-5 py-2 rounded-xl text-xs font-bold uppercase tracking-widest transition-all",
-              filterMode === 'all' ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
-            )}
-          >
-            All Demos
-          </button>
+      {/* Control Bar: Filters & Search */}
+      <div className="bg-white p-4 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col lg:flex-row gap-6 items-center">
+        {/* Status Tabs */}
+        <div className="flex bg-slate-50 p-1.5 rounded-2xl w-full lg:w-fit border border-slate-100 overflow-x-auto scrollbar-hide">
+          {(['ALL', 'SCHEDULED', 'COMPLETED', 'CANCELLED'] as const).map(s => (
+            <button 
+              key={s}
+              onClick={() => setFilterStatus(s)}
+              className={cn(
+                "px-6 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all whitespace-nowrap",
+                filterStatus === s 
+                  ? "bg-white text-blue-600 shadow-md border border-slate-100" 
+                  : "text-slate-400 hover:text-slate-600"
+              )}
+            >
+              {s === 'SCHEDULED' ? 'Upcoming' : s.charAt(0) + s.slice(1).toLowerCase()}
+            </button>
+          ))}
         </div>
-      )}
 
-      {/* List View Container */}
-      <div className="bg-white rounded-[3rem] border border-slate-100 shadow-2xl shadow-slate-200/40 overflow-hidden relative">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="bg-slate-50/50 border-b border-slate-100">
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Student Name</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Demo Time</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Coach</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Status</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-50">
-              {loading ? (
-                [...Array(5)].map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td colSpan={5} className="px-10 py-10">
-                      <div className="h-10 bg-slate-50 rounded-2xl w-full" />
-                    </td>
-                  </tr>
-                ))
-              ) : filteredDemos.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-10 py-16 text-center">
-                    <div className="flex flex-col items-center justify-center animate-in fade-in duration-500">
-                      <img 
-                        src="/illustrations/empty-leads.png" 
-                        alt="No Demos" 
-                        className="w-56 h-56 object-contain opacity-80 mb-2"
-                      />
-                      <p className="text-sm font-bold text-slate-900 uppercase tracking-widest">No Demo Sessions</p>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-1 italic">Schedule your first demo session</p>
+        {/* Visibility Toggle */}
+        {(role === 'Coach' || role === 'Admin' || role === 'Owner') && (
+          <div className="flex bg-slate-50 p-1.5 rounded-2xl w-full lg:w-fit border border-slate-100">
+            <button 
+              onClick={() => setFilterMode('my')}
+              className={cn(
+                "px-6 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all",
+                filterMode === 'my' ? "bg-white text-blue-600 shadow-sm border border-slate-100" : "text-slate-400"
+              )}
+            >
+              My Demos
+            </button>
+            <button 
+              onClick={() => setFilterMode('all')}
+              className={cn(
+                "px-6 py-2.5 rounded-xl text-[10px] font-bold uppercase tracking-widest transition-all",
+                filterMode === 'all' ? "bg-white text-slate-900 shadow-sm border border-slate-100" : "text-slate-400"
+              )}
+            >
+              All Demos
+            </button>
+          </div>
+        )}
+
+        {/* Search */}
+        <div className="relative flex-1 w-full group">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-blue-500 transition-colors" size={18} />
+          <input 
+            type="text" 
+            placeholder="Search by student or coach..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-14 pr-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl outline-none focus:bg-white focus:ring-4 focus:ring-blue-50 transition-all font-bold text-sm placeholder:text-slate-300"
+          />
+        </div>
+      </div>
+
+      {/* Main List */}
+      <div className="grid grid-cols-1 gap-4">
+        {loading ? (
+          [...Array(3)].map((_, i) => (
+            <div key={i} className="h-32 bg-white rounded-[2.5rem] animate-pulse border border-slate-100" />
+          ))
+        ) : filteredDemos.length === 0 ? (
+          <div className="bg-white rounded-[3rem] p-20 border border-slate-100 text-center shadow-sm">
+            <div className="flex flex-col items-center gap-4">
+              <div className="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center text-slate-200">
+                <Calendar size={48} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 uppercase italic">No Demos Found</h3>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Try adjusting your filters or schedule a new one</p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          filteredDemos.map((demo) => {
+            const status = getStatusConfig(demo.status);
+            return (
+              <div key={demo.id} className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-xl hover:shadow-slate-200/40 transition-all group relative">
+                <div className="flex flex-col md:flex-row items-center p-6 gap-6">
+                  {/* Student Info */}
+                  <div className="flex items-center gap-5 flex-1 min-w-0 w-full md:w-auto">
+                    <div className="w-16 h-16 rounded-[1.8rem] bg-gradient-to-br from-blue-600 to-indigo-700 p-0.5 shadow-lg group-hover:rotate-3 transition-transform flex-shrink-0">
+                      <div className="w-full h-full rounded-[1.7rem] bg-white flex items-center justify-center font-bold text-blue-600 text-xl uppercase italic">
+                        {demo.leads?.student_name?.charAt(0) || '?'}
+                      </div>
                     </div>
-                  </td>
-                </tr>
-              ) : (
-                filteredDemos.map((demo) => {
-                  const status = getStatusConfig(demo.status);
-                  return (
-                    <tr key={demo.id} className="hover:bg-slate-50/80 transition-all group">
-                      <td className="px-10 py-7">
-                        <div className="flex items-center gap-5">
-                          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-700 p-0.5 shadow-lg group-hover:rotate-3 transition-transform">
-                            <div className="w-full h-full rounded-[0.9rem] bg-white flex items-center justify-center font-bold text-indigo-600 text-lg uppercase italic">
-                              {demo.leads.student_name.charAt(0)}
-                            </div>
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            <span className="text-base font-bold text-slate-900 tracking-tight leading-none">{demo.leads.student_name}</span>
-                            <div className="flex items-center gap-3">
-                              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest italic">P: {demo.leads.parent_name}</span>
-                              <div className="flex gap-2">
-                                <a href={`tel:${demo.leads.phone}`} className="text-slate-300 hover:text-blue-600 transition-colors"><Phone size={12} /></a>
-                                <a href={`mailto:${demo.leads.email}`} className="text-slate-300 hover:text-blue-600 transition-colors"><Mail size={12} /></a>
-                              </div>
-                            </div>
-                          </div>
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <h3 className="text-lg font-bold text-slate-900 tracking-tight truncate">{demo.leads?.student_name}</h3>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                          <Users size={12} className="text-slate-300" />
+                          {demo.leads?.parent_name}
+                        </span>
+                        <div className="flex gap-3">
+                          <a href={`tel:${demo.leads?.phone}`} className="text-slate-300 hover:text-blue-600 transition-colors"><Phone size={12} /></a>
+                          <a href={`mailto:${demo.leads?.email}`} className="text-slate-300 hover:text-blue-600 transition-colors"><Mail size={12} /></a>
                         </div>
-                      </td>
-                      <td className="px-10 py-7">
-                        <div className="flex flex-col gap-2">
-                          <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                            <Clock size={14} className="text-blue-500" />
-                            {new Date(demo.demo_time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                          </div>
-                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                            {new Date(demo.demo_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-10 py-7">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 italic uppercase">
-                            {demo.coaches.name.charAt(0)}
-                          </div>
-                          <span className="text-xs font-bold text-slate-700 tracking-tight">
-                            {demo.coaches.name}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-10 py-7">
-                        <div className={cn(
-                          "flex items-center gap-2 px-3 py-1.5 rounded-full border w-fit",
-                          status.bg, status.color, "border-current/10"
-                        )}>
-                          <div className={cn("w-1.5 h-1.5 rounded-full animate-pulse", status.dot)} />
-                          <span className="text-[9px] font-bold uppercase tracking-widest">{demo.status}</span>
-                        </div>
-                      </td>
-                      <td className="px-10 py-7 text-right relative">
-                        <div className="flex items-center justify-end gap-3">
-                          {/* Surface CTA: Mark as Done */}
-                          {demo.status === 'SCHEDULED' && (
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Schedule Info */}
+                  <div className="flex items-center gap-8 w-full md:w-auto justify-between md:justify-end">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                        <Clock size={16} className="text-blue-500" />
+                        {new Date(demo.demo_time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] ml-6">
+                        {new Date(demo.demo_time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1 items-end">
+                      <div className={cn(
+                        "flex items-center gap-2 px-4 py-2 rounded-full border text-[9px] font-bold uppercase tracking-widest",
+                        status.bg, status.color, "border-current/10 shadow-sm"
+                      )}>
+                        <div className={cn("w-1.5 h-1.5 rounded-full animate-pulse", status.dot)} />
+                        {demo.status}
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-400 uppercase italic mt-1">
+                         Coach: {demo.coaches?.name}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex items-center gap-3 w-full md:w-auto justify-end border-t md:border-t-0 pt-4 md:pt-0">
+                    {demo.status === 'SCHEDULED' && (
+                      <button 
+                        onClick={() => { setSelectedDemo(demo); setIsFeedbackOpen(true); }}
+                        className="flex-1 md:flex-none px-6 py-3 bg-emerald-600 text-white rounded-2xl text-[10px] font-bold uppercase tracking-widest hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 flex items-center justify-center gap-2 active:scale-95"
+                      >
+                        <CheckCircle size={16} />
+                        Mark Done
+                      </button>
+                    )}
+
+                    {demo.status === 'COMPLETED' && (role === 'Admin' || role === 'Owner') && (
+                      <button 
+                        onClick={() => { setSelectedDemo(demo); setIsConversionOpen(true); }}
+                        className="flex-1 md:flex-none px-6 py-3 bg-blue-600 text-white rounded-2xl text-[10px] font-bold uppercase tracking-widest hover:bg-blue-700 transition-all shadow-lg shadow-blue-100 flex items-center justify-center gap-2 active:scale-95"
+                      >
+                        <TrendingUp size={16} />
+                        Convert
+                      </button>
+                    )}
+
+                    <div className="relative">
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); setActiveMenu(activeMenu === demo.id ? null : demo.id); }}
+                        className="p-4 text-slate-400 hover:text-slate-900 hover:bg-slate-50 rounded-2xl transition-all border border-transparent hover:border-slate-100"
+                      >
+                        <MoreVertical size={20} />
+                      </button>
+
+                      {activeMenu === demo.id && (
+                        <>
+                          <div className="fixed inset-0 z-10" onClick={() => setActiveMenu(null)} />
+                          <div className="absolute right-0 top-16 w-56 bg-white rounded-[2rem] shadow-2xl border border-slate-100 py-3 z-20 animate-in fade-in zoom-in-95 duration-200 text-left overflow-hidden">
+                            {demo.demo_link && (
+                              <a 
+                                href={demo.demo_link} 
+                                target="_blank" 
+                                rel="noreferrer"
+                                className="w-full px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors"
+                              >
+                                <ExternalLink size={16} />
+                                Join Class
+                              </a>
+                            )}
+                            <a 
+                              href={getWhatsAppLink(demo.leads.phone, `Hello ${demo.leads.parent_name}! 👋 Your chess demo session for ${demo.leads.student_name} is confirmed for ${new Date(demo.demo_time).toLocaleString()}. Here is the link to join: ${demo.demo_link || 'Link will be shared shortly'}. See you there! ♟️`)} 
+                              target="_blank" 
+                              rel="noreferrer"
+                              className="w-full px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-emerald-600 hover:bg-emerald-50 flex items-center gap-3 transition-colors"
+                              onClick={() => setActiveMenu(null)}
+                            >
+                              <MessageCircle size={16} />
+                              WhatsApp Confirm
+                            </a>
+                            {demo.status === 'COMPLETED' && (
+                              <a 
+                                href={getWhatsAppLink(demo.leads.phone, `Hello ${demo.leads.parent_name}! We hope ${demo.leads.student_name} enjoyed the chess demo! 👋 Would you like to proceed with the enrollment? We have a new batch starting soon! 🚀`)} 
+                                target="_blank" 
+                                rel="noreferrer"
+                                className="w-full px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-emerald-600 hover:bg-emerald-50 flex items-center gap-3 transition-colors"
+                                onClick={() => setActiveMenu(null)}
+                              >
+                                <MessageCircle size={16} />
+                                WhatsApp Follow-up
+                              </a>
+                            )}
                             <button 
                               onClick={() => { setSelectedDemo(demo); setIsFeedbackOpen(true); setActiveMenu(null); }}
-                              className="px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-emerald-100 transition-colors flex items-center gap-2"
+                              className="w-full px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors"
                             >
-                              <CheckCircle size={14} />
-                              Mark Done
+                              <MessageSquare size={16} />
+                              {demo.status === 'COMPLETED' ? 'View Feedback' : 'Add Notes'}
                             </button>
-                          )}
-
-                          {/* Surface CTA: Make Student */}
-                          {demo.status === 'COMPLETED' && (role === 'Admin' || role === 'Owner') && (
-                            <button 
-                              onClick={() => { setSelectedDemo(demo); setIsConversionOpen(true); setActiveMenu(null); }}
-                              className="px-4 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl text-[10px] font-bold uppercase tracking-widest hover:bg-indigo-100 transition-colors flex items-center gap-2"
-                            >
-                              <TrendingUp size={14} />
-                              Convert
-                            </button>
-                          )}
-
-                          <button 
-                            onClick={() => setActiveMenu(activeMenu === demo.id ? null : demo.id)}
-                            className="p-3 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-2xl transition-all"
-                          >
-                            <MoreVertical size={20} />
-                          </button>
-                        </div>
-
-                        {activeMenu === demo.id && (
-                          <>
-                            <div className="fixed inset-0 z-10" onClick={() => setActiveMenu(null)} />
-                            <div className="absolute right-10 top-16 w-56 bg-white rounded-[2rem] shadow-2xl border border-slate-100 py-3 z-20 animate-in fade-in zoom-in-95 duration-200 text-left">
-                              {demo.demo_link && (
-                                <a 
-                                  href={demo.demo_link} 
-                                  target="_blank" 
-                                  rel="noreferrer"
-                                  className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors"
-                                >
-                                  <ExternalLink size={16} />
-                                  Class Link
-                                </a>
-                              )}
-                              {demo.status === 'COMPLETED' && (
+                            <div className="border-t border-slate-50 my-1" />
+                            {(role === 'Admin' || role === 'Owner' || role === 'Sales Person') && (
+                              <>
                                 <button 
-                                  onClick={() => { setSelectedDemo(demo); setIsFeedbackOpen(true); setActiveMenu(null); }}
-                                  className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors"
+                                  onClick={() => openEdit(demo)}
+                                  className="w-full px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors"
                                 >
-                                  <MessageSquare size={16} />
-                                  See Notes
+                                  <Edit2 size={16} />
+                                  Edit Session
                                 </button>
-                              )}
-                              <div className="my-2 border-t border-slate-50" />
-                              {(role === 'Admin' || role === 'Owner' || role === 'Sales Person') && (
-                                <>
-                                  <button 
-                                    onClick={() => openEdit(demo)}
-                                    className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors"
-                                  >
-                                    <Edit2 size={16} />
-                                    Edit Details
-                                  </button>
-                                  <button 
-                                    onClick={() => handleDelete(demo)}
-                                    className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors"
-                                  >
-                                    <Trash2 size={16} />
-                                    Delete
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                                <button 
+                                  onClick={() => handleDelete(demo)}
+                                  className="w-full px-6 py-4 text-[10px] font-bold uppercase tracking-widest text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors"
+                                >
+                                  <Trash2 size={16} />
+                                  Delete Permanently
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
 
       <FeedbackModal isOpen={isFeedbackOpen} onClose={() => setIsFeedbackOpen(false)} selectedDemo={selectedDemo} onSuccess={loadDemos} />

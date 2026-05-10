@@ -28,51 +28,48 @@ router.post('/lead-score', requireAuth, requireFeature('ai'), async (req: AuthRe
   if (!lead_id) return sendError(res, 'lead_id required', 400);
 
   try {
-    // Fetch lead + activities
     const { data: lead } = await req.supabase!
       .from('leads')
-      .select('*, lead_activities(*), demos(*)')
+      .select('*, interactions:lead_activities(*), demos(*)')
       .eq('id', lead_id)
       .eq('academy_id', academyId)
       .single();
 
     if (!lead) return sendError(res, 'Lead not found', 404);
 
-    const activityCount = lead.lead_activities?.length || 0;
-    const demoScheduled = lead.demos?.length > 0;
-    const demoCompleted = lead.demos?.some((d: any) => d.status === 'COMPLETED');
-    const daysSinceContact = lead.last_contacted_at
-      ? Math.floor((Date.now() - new Date(lead.last_contacted_at).getTime()) / (1000 * 60 * 60 * 24))
-      : 999;
-    const stage = lead.stage;
+    const prompt = `You are a Conversion Intent Predictor for a premium chess academy. 
+Analyze the following lead data and determine their "Hotness Score" (0-100%).
+A score of 100% means they are extremely likely to enroll immediately.
 
-    const prompt = `You are a CRM lead scoring engine for a chess academy. 
-Analyze this lead and return ONLY a JSON object with keys: score (0-100 integer), label ("Hot"|"Warm"|"Cold"), reasoning (1 sentence).
+Lead Info:
+- Name: ${lead.student_name}
+- Age: ${lead.student_age}
+- Level: ${lead.student_level}
+- Source: ${lead.source}
+- Stage: ${lead.stage}
 
-Lead data:
-- Stage: ${stage}
-- Source: ${lead.source || 'Unknown'}
-- Activity count: ${activityCount}
-- Demo scheduled: ${demoScheduled}
-- Demo completed: ${demoCompleted}
-- Days since last contact: ${daysSinceContact}
-- Follow-up status: ${lead.follow_up_status}
-- Lead status: ${lead.lead_status}
+Activity History:
+${(lead.interactions || []).map((i: any) => `- [${i.created_at}] ${i.content}`).join('\n') || 'No activities found'}
 
-Scoring guidance:
-- 80-100: Hot lead, recently engaged, demo completed or scheduled, high activity
-- 50-79: Warm lead, some engagement, demo pending
-- 0-49: Cold lead, no recent contact, no demo, inactive
+Demo Status:
+${(lead.demos || []).map((d: any) => `- ${d.demo_time}: ${d.status}`).join('\n') || 'No demos scheduled'}
 
-Return ONLY valid JSON, no markdown, no explanation.`;
+Return ONLY a JSON object:
+{
+  "score": number,
+  "label": "HOT" | "WARM" | "COLD",
+  "reason": "1-2 sentence explanation of why this score was given and what the sales team should do next"
+}`;
 
     const raw = await callGemini(prompt);
     const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    const result = jsonMatch ? JSON.parse(jsonMatch[0]) : { score: 50, label: 'Warm', reasoning: 'Insufficient data' };
+    const result = jsonMatch ? JSON.parse(jsonMatch[0]) : { score: 50, label: 'WARM', reason: 'Analyzing behavior...' };
 
-    // Update lead score in DB
-    await req.supabase!.from('leads').update({ lead_score: result.score }).eq('id', lead_id).eq('academy_id', academyId);
-    await cacheInsight(req.supabase!, academyId as string, 'lead', lead_id, 'lead_score', result);
+    await req.supabase!.from('leads').update({ 
+      ai_score: result.score, 
+      ai_score_reason: result.reason,
+      last_scored_at: new Date().toISOString()
+    }).eq('id', lead_id);
 
     sendSuccess(res, result, 'Lead scored');
   } catch (err: any) {
@@ -114,7 +111,9 @@ router.post('/score-all-leads', requireAuth, requireFeature('ai'), async (req: A
 
         await req.supabase!.from('leads').update({ lead_score: score }).eq('id', lead.id).eq('academy_id', academyId);
         scored++;
-      } catch {}
+      } catch {
+        // Ignore errors for individual leads
+      }
     }
     sendSuccess(res, { scored, total: leads.length }, `Scored ${scored} leads`);
   } catch (err: any) {
@@ -189,8 +188,6 @@ router.post('/demo-summary', requireAuth, requireFeature('ai'), async (req: Auth
   try {
     let notes = rawNotes;
     let studentName = student_name;
-    let studentLevel = level;
-
     if (demo_id) {
       const { data: demo } = await req.supabase!
         .from('demos')
@@ -201,7 +198,6 @@ router.post('/demo-summary', requireAuth, requireFeature('ai'), async (req: Auth
       if (!demo) return sendError(res, 'Demo not found', 404);
       notes = demo.notes;
       studentName = demo.leads?.student_name;
-      studentLevel = demo.leads?.level;
     }
 
     if (!notes) return sendError(res, 'No notes to summarize', 400);
@@ -226,7 +222,7 @@ Return ONLY valid JSON.`;
   }
 });
 
-// ─── 4. PARENT COMMUNICATION DRAFTER ─────────────────────────────────────────
+// POST /ai/parent-update
 router.post('/parent-update', requireAuth, requireFeature('ai'), async (req: AuthRequest, res) => {
   const { student_id } = req.body;
   const { academyId } = req;
@@ -234,10 +230,14 @@ router.post('/parent-update', requireAuth, requireFeature('ai'), async (req: Aut
   if (!student_id) return sendError(res, 'student_id required', 400);
 
   try {
-    const [{ data: student }, { data: attendance }, { data: performance }] = await Promise.all([
+    const [
+      { data: student }, 
+      { data: attendance }, 
+      { data: progress }
+    ] = await Promise.all([
       req.supabase!.from('students').select('*, coaches(name), batches(name)').eq('id', student_id).eq('academy_id', academyId).single(),
       req.supabase!.from('attendance').select('status').eq('student_id', student_id).eq('academy_id', academyId),
-      req.supabase!.from('performance').select('rating, remarks, assessment_date').eq('student_id', student_id).eq('academy_id', academyId).order('assessment_date', { ascending: false }).limit(3),
+      req.supabase!.from('student_curriculum_progress').select('*, curriculum_modules(title)').eq('student_id', student_id)
     ]);
 
     if (!student) return sendError(res, 'Student not found', 404);
@@ -245,11 +245,33 @@ router.post('/parent-update', requireAuth, requireFeature('ai'), async (req: Aut
     const total = attendance?.length || 0;
     const present = attendance?.filter((a: any) => a.status === 'PRESENT').length || 0;
     const attPct = total > 0 ? Math.round((present / total) * 100) : 0;
+    const completedModules = progress?.filter(p => p.status === 'completed').map(p => p.curriculum_modules?.title) || [];
 
-    const prompt = `Write a warm WhatsApp update for parent of ${student.name}. Attendance: ${present}/${total}.
-Return ONLY the message text.`;
+    const prompt = `You are a helpful, empathetic Chess Academy Coach. Write a encouraging, professional 3-paragraph narrative progress update for the parent of ${student.name} (${student.parent_name || 'Parent'}).
+    
+    Data for context:
+    - Attendance: ${attPct}% (${present}/${total} sessions)
+    - Curriculum Progress: Completed ${completedModules.length} modules (${completedModules.slice(-3).join(', ')}...)
+    - Current Lichess Blitz Rating: ${student.lichess_rating_blitz || 'N/A'}
+    - Current Lichess Puzzle Rating: ${student.lichess_rating_puzzle || 'N/A'}
+    - Coach Feedback: ${student.internal_notes || 'Focusing well during games.'}
+
+    Structure the update strictly into 3 paragraphs:
+    1. Greeting & Engagement: Comment on their attendance and general enthusiasm in class.
+    2. Technical Growth: Explain the progress in curriculum modules and how their Lichess ratings reflect their improving tactical/strategic depth.
+    3. Future Focus: Suggest a specific area for improvement and end with a high-energy, encouraging sign-off.
+    
+    Style: Professional but warm. Sign off as "Coach ${student.coaches?.name || 'at the Academy'}".
+    Return ONLY the text of the message, no markdown formatting.`;
 
     const message = await callGemini(prompt);
+    
+    // Persist to student record as well for easy access
+    await req.supabase!.from('students').update({
+      last_ai_report: message,
+      report_generated_at: new Date().toISOString()
+    }).eq('id', student_id);
+
     await cacheInsight(req.supabase!, academyId as string, 'student', student_id, 'parent_update', { message });
 
     sendSuccess(res, { message, student_name: student.name, parent_name: student.parent_name }, 'Parent update drafted');
@@ -324,5 +346,99 @@ router.post('/generate-report', requireAuth, requireFeature('ai'), async (req: A
   }
 });
 
+
+// ─── 4. CHURN PREDICTION ──────────────────────────────────────────────────────
+// POST /ai/predict-churn
+router.post('/predict-churn', requireAuth, requireFeature('ai'), async (req: AuthRequest, res) => {
+  const { student_id } = req.body;
+  const { academyId } = req;
+
+  if (!student_id) return sendError(res, 'student_id required', 400);
+
+  try {
+    const { data: student } = await req.supabase!
+      .from('students')
+      .select('*, attendance(*), progress:student_curriculum_progress(*)')
+      .eq('id', student_id)
+      .eq('academy_id', academyId)
+      .single();
+
+    if (!student) return sendError(res, 'Student not found', 404);
+
+    const prompt = `You are a Student Success Analyst for a chess academy. 
+Analyze the student's data and predict the probability of them dropping out (Churn Risk).
+
+Student: ${student.name}
+Level: ${student.level}
+Joined: ${student.created_at}
+Last 10 Attendance Logs: ${JSON.stringify(student.attendance?.slice(-10))}
+Syllabus Progress: ${student.progress?.filter((p: any) => p.status === 'completed').length} modules completed.
+
+Predict the risk (0-100%) and identify 3 key indicators.
+Return ONLY JSON:
+{
+  "risk_score": number,
+  "status": "LOW" | "MEDIUM" | "HIGH",
+  "indicators": string[],
+  "recommendation": "1-2 sentence proactive coaching advice"
+}`;
+
+    const raw = await callGemini(prompt);
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    const result = jsonMatch ? JSON.parse(jsonMatch[0]) : { risk_score: 10, status: 'LOW', indicators: [], recommendation: 'Keep engaging.' };
+
+    // Cache this as an insight
+    if (academyId) {
+      await cacheInsight(req.supabase!, academyId, 'student', student_id, 'churn_risk', result);
+    }
+
+    sendSuccess(res, result);
+  } catch (err: any) {
+    sendError(res, err.message);
+  }
+});
+
+// ─── 5. LEAD FOLLOW-UP DRAFTER ───────────────────────────────────────────────
+// POST /ai/draft-followup
+router.post('/draft-followup', requireAuth, requireFeature('ai'), async (req: AuthRequest, res) => {
+  const { lead_id, channel = 'whatsapp' } = req.body;
+  const { academyId } = req;
+
+  if (!lead_id) return sendError(res, 'lead_id required', 400);
+
+  try {
+    const { data: lead } = await req.supabase!
+      .from('leads')
+      .select('*, interactions:lead_activities(*)')
+      .eq('id', lead_id)
+      .eq('academy_id', academyId)
+      .single();
+
+    if (!lead) return sendError(res, 'Lead not found', 404);
+
+    const prompt = `Draft a personalized ${channel} follow-up message for a potential chess student/parent.
+Lead: ${lead.student_name}
+Source: ${lead.source}
+Last Interaction: ${lead.interactions?.[0]?.content || 'None'}
+Trial Attended: ${lead.trial_attended ? 'Yes' : 'No'}
+
+Make it professional, encouraging, and focused on cognitive benefits of chess.
+Return ONLY JSON:
+{
+  "message": string,
+  "subject": string (if email)
+}`;
+
+    const raw = await callGemini(prompt);
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    const result = jsonMatch ? JSON.parse(jsonMatch[0]) : { message: 'Hello, following up on your interest in chess.' };
+
+    sendSuccess(res, result);
+  } catch (err: any) {
+    sendError(res, err.message);
+  }
+});
+
 export default router;
+
 

@@ -30,29 +30,35 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
   // SaaS Guard for Owners
   if (role === 'Owner') {
     
-    // 1. Status Check - Redirect only if explicitly pending or suspended
-    // If status is missing (due to DB sync), we assume approved to prevent blocking
-    if (academy && academy.id !== '00000000-0000-0000-0000-000000000000') {
-      const status = academy.status;
-      if (status === 'pending' || status === 'suspended' || status === 'rejected') {
-        return <Navigate to="/onboarding/pending" replace />;
-      }
-    }
-
-    // 2. Subscription Check
-    if (academy?.subscription_status === 'none') {
+    // 1. Missing Academy Check - If no academy is found for an Owner, redirect to setup/pricing
+    if (!academy) {
       return <Navigate to="/pricing" replace />;
     }
 
-    if (academy?.subscription_status === 'trial') {
-      const isExpired = new Date(academy.trial_expires_at || '') < new Date();
+    // 2. Status Check - Only block if explicitly suspended or rejected
+    const status = academy.status;
+    if (status === 'suspended' || status === 'rejected') {
+      return <Navigate to="/onboarding/pending" replace />;
+    }
+
+    // 2. Subscription & Trial Check
+    const subStatus = academy?.subscription_status;
+    const trialExpiry = academy?.trial_expires_at;
+
+    if (subStatus === 'none' || subStatus === 'expired') {
+      return <Navigate to="/pricing" replace />;
+    }
+
+    if (subStatus === 'trial') {
+      if (!trialExpiry) {
+         // If for some reason trial date is missing, treat as expired to be safe
+         return <Navigate to="/pricing" replace />;
+      }
+      
+      const isExpired = new Date(trialExpiry) < new Date();
       if (isExpired) {
         return <Navigate to="/pricing" replace />;
       }
-    }
-
-    if (academy?.subscription_status === 'expired') {
-      return <Navigate to="/pricing" replace />;
     }
   }
 

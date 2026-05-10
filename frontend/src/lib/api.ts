@@ -76,8 +76,9 @@ export const fetchWithAuth = async <T = any>(endpoint: string, options: RequestI
     ...((options.headers as Record<string, string>) || {}),
   };
 
-  // Only set Content-Type if not blob and not already set
-  if (!options.isBlob && !headers['Content-Type']) {
+  // Only set Content-Type if not blob, not FormData, and not already set
+  const isFormData = options.body instanceof FormData;
+  if (!options.isBlob && !isFormData && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
 

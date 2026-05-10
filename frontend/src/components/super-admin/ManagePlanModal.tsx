@@ -43,7 +43,7 @@ const ManagePlanModal: React.FC<ManagePlanModalProps> = ({ isOpen, onClose, acad
       toast('Academy plan and status updated', 'success');
       onUpdate();
       onClose();
-    } catch (err) {
+    } catch {
       toast('Failed to update academy', 'error');
     } finally {
       setUpdating(false);

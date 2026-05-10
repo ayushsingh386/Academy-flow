@@ -1,5 +1,6 @@
 import express, { Response } from 'express';
 import { AuthRequest, requireAuth } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 import { triggerPaymentReminderWhatsApp, triggerInvoiceWhatsApp } from '../utils/whatsapp';
 
@@ -9,7 +10,7 @@ const router = express.Router();
  * @desc    Create a new payment record
  * @access  Private
  */
-router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
+router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { student_id, amount, status, due_date, reference_id } = req.body;
     const { academyId } = req;
@@ -95,7 +96,7 @@ router.get('/student/:id', requireAuth, async (req: AuthRequest, res: Response) 
  * @desc    Update payment status
  * @access  Private
  */
-router.patch('/:id/status', requireAuth, async (req: AuthRequest, res: Response) => {
+router.patch('/:id/status', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { status, reference_id } = req.body;
@@ -156,7 +157,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
  * @desc    Auto-generate invoice based on session attendance
  * @access  Private
  */
-router.post('/auto-generate', requireAuth, async (req: AuthRequest, res: Response) => {
+router.post('/auto-generate', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { student_id, month } = req.body; // month: YYYY-MM
     const { academyId } = req;
@@ -272,7 +273,7 @@ router.post('/auto-generate', requireAuth, async (req: AuthRequest, res: Respons
  * @desc    Manual Payment Reminder Trigger
  * @access  Private
  */
-router.post('/:id/remind', requireAuth, async (req: AuthRequest, res: Response) => {
+router.post('/:id/remind', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -303,7 +304,7 @@ router.post('/:id/remind', requireAuth, async (req: AuthRequest, res: Response) 
  * @desc    Delete a payment record
  * @access  Private (Admin)
  */
-router.delete('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;

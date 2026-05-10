@@ -108,7 +108,7 @@ router.post('/test', requireAuth, async (_req: TenantRequest, res) => {
   }
 
   try {
-    const cleaned = adminNumber.replace(/[\s\-\+\(\)]/g, '');
+    const cleaned = adminNumber.replace(/[\s\-+()]/g, '');
     const phone = cleaned.length === 10 ? '91' + cleaned : cleaned;
 
     const response = await fetch(

@@ -112,10 +112,17 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4 animate-in fade-in duration-300">
-      <div className="w-full max-w-lg bg-white rounded-[2.5rem] shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300 overflow-hidden border border-slate-100">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 animate-in fade-in duration-300">
+      {/* Backdrop */}
+      <div 
+        className="absolute inset-0 bg-slate-900/60 backdrop-blur-md"
+        onClick={onClose}
+      />
+
+      {/* Modal Container */}
+      <div className="relative w-full max-w-lg bg-white rounded-t-[2.5rem] sm:rounded-[2.5rem] shadow-2xl flex flex-col h-[90vh] sm:h-auto sm:max-h-[90vh] animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 overflow-hidden border border-slate-100 mt-auto sm:mt-0">
         {/* Header */}
-        <div className="flex justify-between items-center px-10 py-8 bg-slate-900 text-white shrink-0">
+        <div className="flex justify-between items-center px-8 sm:px-10 py-6 sm:py-8 bg-slate-900 text-white shrink-0">
           <div>
             <h2 className="text-xl font-bold italic uppercase tracking-tight">Add Lead</h2>
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">New Inquiry</p>
@@ -124,7 +131,7 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
-          <div className="p-8 space-y-6 overflow-y-auto flex-1 custom-scrollbar bg-white" data-lenis-prevent>
+          <div className="p-6 sm:p-8 space-y-6 overflow-y-auto flex-1 custom-scrollbar bg-white" data-lenis-prevent>
             {errors.submit && (
               <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold flex items-center animate-in fade-in slide-in-from-top-2">
                 <AlertCircle size={18} className="mr-3 shrink-0" /> {errors.submit}
@@ -144,10 +151,8 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   value={formData.studentName}
                   onChange={e => handleChange('studentName', e.target.value)}
                 />
-                {errors.studentName ? (
+                {errors.studentName && (
                   <p className="text-[10px] text-rose-500 font-bold uppercase tracking-widest ml-1">{errors.studentName}</p>
-                ) : (
-                  <p className="text-[9px] text-slate-400 font-medium ml-1 italic">Full name of the child</p>
                 )}
               </div>
               <div className="space-y-2">
@@ -162,10 +167,8 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   value={formData.parentName}
                   onChange={e => handleChange('parentName', e.target.value)}
                 />
-                {errors.parentName ? (
+                {errors.parentName && (
                    <p className="text-[10px] text-rose-500 font-bold uppercase tracking-widest ml-1">{errors.parentName}</p>
-                ) : (
-                  <p className="text-[9px] text-slate-400 font-medium ml-1 italic">Primary point of contact</p>
                 )}
               </div>
             </div>
@@ -183,10 +186,8 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   value={formData.phone}
                   onChange={e => handleChange('phone', e.target.value)}
                 />
-                {errors.phone ? (
+                {errors.phone && (
                   <p className="text-[10px] text-rose-500 font-bold uppercase tracking-widest ml-1">{errors.phone}</p>
-                ) : (
-                  <p className="text-[9px] text-blue-500 font-medium ml-1">Used for automated WhatsApp reminders</p>
                 )}
               </div>
               <div className="space-y-2">
@@ -215,7 +216,6 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
                 >
                   {STAGES.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
                 </select>
-                <p className="text-[9px] text-slate-400 font-medium ml-1">Initial pipeline stage</p>
               </div>
               <div className="space-y-2">
                 <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 flex items-center">
@@ -238,7 +238,6 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   <option value="Google Ads">🔍 Google Ads</option>
                   <option value="Walk-in">🚶 Walk-in Inquiry</option>
                 </select>
-                <p className="text-[9px] text-slate-400 font-medium ml-1">Tracks marketing effectiveness</p>
               </div>
             </div>
 
@@ -254,10 +253,8 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   value={formData.studentAge}
                   onChange={e => handleChange('studentAge', e.target.value)}
                 />
-                {errors.studentAge ? (
+                {errors.studentAge && (
                   <p className="text-[10px] text-rose-500 font-bold uppercase tracking-widest ml-1">{errors.studentAge}</p>
-                ) : (
-                  <p className="text-[9px] text-slate-400 font-medium ml-1">Recommended for better batch grouping</p>
                 )}
               </div>
               <div className="space-y-2">
@@ -282,18 +279,18 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
           </div>
 
           {/* Footer */}
-          <div className="pt-5 px-8 pb-8 flex flex-col sm:flex-row justify-end gap-3 border-t border-gray-100 shrink-0">
+          <div className="p-6 sm:p-8 flex flex-col sm:flex-row justify-end gap-3 border-t border-gray-100 shrink-0 bg-white">
             <button
               type="button"
               onClick={onClose}
-              className="px-8 py-3.5 text-[11px] font-bold text-gray-400 uppercase tracking-widest hover:text-gray-900 hover:bg-gray-50 rounded-2xl transition-all focus:ring-4 focus:ring-gray-100 outline-none"
+              className="w-full sm:w-auto px-8 py-4 sm:py-3.5 text-[11px] font-bold text-gray-400 uppercase tracking-widest hover:text-gray-900 hover:bg-gray-50 rounded-2xl transition-all focus:ring-4 focus:ring-gray-100 outline-none"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-10 py-3.5 bg-blue-600 text-white text-[11px] font-bold uppercase tracking-widest rounded-2xl hover:bg-blue-700 active:scale-95 transition-all shadow-xl shadow-blue-500/20 disabled:opacity-50 flex items-center justify-center min-w-[140px] focus:ring-4 focus:ring-blue-500/30 outline-none"
+              className="w-full sm:w-auto px-10 py-4 sm:py-3.5 bg-blue-600 text-white text-[11px] font-bold uppercase tracking-widest rounded-2xl hover:bg-blue-700 active:scale-95 transition-all shadow-xl shadow-blue-500/20 disabled:opacity-50 flex items-center justify-center min-w-[140px] focus:ring-4 focus:ring-blue-500/30 outline-none"
             >
               {isSubmitting ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

@@ -58,6 +58,10 @@ const AddCoachModal: React.FC<Props> = ({ isOpen, onClose, onSuccess, coach }) =
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) newErrors.email = 'Enter a valid email address';
     else if (email.length > 120) newErrors.email = 'Email must be under 120 characters';
 
+    if (!formData.username) newErrors.username = 'Username is required';
+    else if (formData.username.length < 3) newErrors.username = 'Username must be at least 3 characters';
+    else if (!/^[a-zA-Z0-9._-]+$/.test(formData.username)) newErrors.username = 'Username can only contain letters, numbers, dots, underscores, and hyphens';
+
     if (phone && !/^\+?[\d\s\-()]{10,15}$/.test(phone)) newErrors.phone = 'Enter a valid 10–15 digit phone number';
 
     if (formData.specialization && !VALID_SPECIALIZATIONS.includes(formData.specialization)) {
@@ -93,7 +97,7 @@ const AddCoachModal: React.FC<Props> = ({ isOpen, onClose, onSuccess, coach }) =
           name: sanitizeText(formData.name),
           email: formData.email.trim().toLowerCase(),
           phone: formData.phone.trim() || undefined,
-          username: formData.username.trim(),
+          username: formData.username.trim().toLowerCase(),
           password: formData.password || undefined,
           specialization: formData.specialization || undefined,
           time_slot: formData.time_slot || undefined,

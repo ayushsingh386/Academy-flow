@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { AuthRequest, requireAuth, requireRole } from '../middleware/auth';
+import { AuthRequest, requireAuth } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 
 const router = Router();
@@ -94,7 +95,7 @@ router.get('/:id/members', requireAuth, async (req: AuthRequest, res) => {
 });
 
 // CREATE batch
-router.post('/', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
   try {
     const { name, level, time_slot, capacity, coach_id, days } = req.body;
     const { academyId } = req;
@@ -133,7 +134,7 @@ router.post('/', requireAuth, requireRole(['Admin']), async (req: AuthRequest, r
 });
 
 // UPDATE batch
-router.put('/:id', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -161,7 +162,7 @@ router.put('/:id', requireAuth, requireRole(['Admin']), async (req: AuthRequest,
 });
 
 // TOGGLE batch active status
-router.patch('/:id/toggle', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+router.patch('/:id/toggle', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -190,7 +191,7 @@ router.patch('/:id/toggle', requireAuth, requireRole(['Admin']), async (req: Aut
 });
 
 // DELETE batch
-router.delete('/:id', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -233,7 +234,7 @@ router.get('/:id/syllabus', requireAuth, async (req: AuthRequest, res) => {
 });
 
 // ADD topic to syllabus
-router.post('/:id/syllabus', requireAuth, requireRole(['Admin', 'Coach']), async (req: AuthRequest, res) => {
+router.post('/:id/syllabus', requireAuth, requireRole('COACH'), async (req: AuthRequest, res) => {
   try {
     const { id } = req.params;
     const { topic } = req.body;
@@ -261,7 +262,7 @@ router.post('/:id/syllabus', requireAuth, requireRole(['Admin', 'Coach']), async
 });
 
 // UPDATE topic status
-router.patch('/syllabus/:syllabusId', requireAuth, requireRole(['Admin', 'Coach']), async (req: AuthRequest, res) => {
+router.patch('/syllabus/:syllabusId', requireAuth, requireRole('COACH'), async (req: AuthRequest, res) => {
   try {
     const { syllabusId } = req.params;
     const { status } = req.body;
@@ -289,7 +290,7 @@ router.patch('/syllabus/:syllabusId', requireAuth, requireRole(['Admin', 'Coach'
 });
 
 // DELETE topic
-router.delete('/syllabus/:syllabusId', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+router.delete('/syllabus/:syllabusId', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
   try {
     const { syllabusId } = req.params;
     const { academyId } = req;
