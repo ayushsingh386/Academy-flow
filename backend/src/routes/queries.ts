@@ -1,5 +1,5 @@
 
-import { Router, Response } from 'express';
+import { Router } from 'express';
 import { AuthRequest, requireAuth } from '../middleware/auth';
 import { sendSuccess, sendError, handleRouteError } from '../utils/response';
 

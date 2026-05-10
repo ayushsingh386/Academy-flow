@@ -68,18 +68,25 @@ router.post('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, r
 
         // Sync with coaches table if role is Coach
         if (role === 'Coach') {
-            await req.supabase!
+            const coachEmail = email || `${username}@coach.chesscrm.com`;
+            const { error: coachInsertError } = await req.supabase!
                 .from('coaches')
-                .insert({
+                .upsert({
                     academy_id: academyId,
                     name: full_name || username,
-                    email: email || `${username}@coach.chesscrm.com`,
-                    phone: phone || '',
+                    email: coachEmail,
+                    phone: phone || null,
                     username: username,
                     experience_years: experience_years ? parseInt(experience_years) : 0,
-                    specialization: specialization || '',
-                    availability_status: 'Available'
-                });
+                    specialization: specialization || null,
+                    availability_status: 'Available',
+                    time_slot: null,
+                    completed_sessions: 0
+                }, { onConflict: 'username' });
+            if (coachInsertError) {
+                console.error('[Staff POST] Failed to sync coach to coaches table:', coachInsertError.message);
+                // Still return success for staff creation, but log the sync error
+            }
         }
 
         sendSuccess(res, data, 'Staff member added successfully');
@@ -114,6 +121,26 @@ router.patch('/:id', requireAuth, requireRole(['Owner']), async (req: AuthReques
 
         if (error) throw error;
         if (!data) return sendError(res, 'Staff member not found or access denied', 404);
+
+        // Sync coach record if this staff member is a Coach
+        if (data.role === 'Coach') {
+            const coachUpdates: Record<string, unknown> = {};
+            if (full_name !== undefined) coachUpdates.name = full_name;
+            if (email !== undefined) coachUpdates.email = email;
+            if (phone !== undefined) coachUpdates.phone = phone;
+            if (experience_years !== undefined) coachUpdates.experience_years = parseInt(experience_years) || 0;
+            if (specialization !== undefined) coachUpdates.specialization = specialization;
+
+            if (Object.keys(coachUpdates).length > 0) {
+                const { error: coachErr } = await req.supabase!
+                    .from('coaches')
+                    .update(coachUpdates)
+                    .match({ username: data.username, academy_id: academyId });
+                if (coachErr) {
+                    console.error('[Staff PATCH] Coach sync failed:', coachErr.message);
+                }
+            }
+        }
 
         sendSuccess(res, data, 'Staff member updated');
     } catch (err: any) {

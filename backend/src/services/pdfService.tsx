@@ -1,5 +1,5 @@
 import React from 'react';
-import { Page, Text, View, Document, StyleSheet, renderToBuffer, Font } from '@react-pdf/renderer';
+import { Page, Text, View, Document, StyleSheet, renderToBuffer } from '@react-pdf/renderer';
 import { createClient } from '@supabase/supabase-js';
 
 // Setup Supabase
@@ -208,7 +208,7 @@ export async function uploadToSupabase(buffer: Buffer, path: string): Promise<st
     await supabaseAdmin.storage.createBucket('reports', { public: true });
   }
 
-  const { data, error } = await supabaseAdmin.storage
+  const { error } = await supabaseAdmin.storage
     .from('reports')
     .upload(path, buffer, {
       contentType: 'application/pdf',

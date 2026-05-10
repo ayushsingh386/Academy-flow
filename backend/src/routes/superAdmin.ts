@@ -13,7 +13,7 @@ const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey);
 router.use(superAdminGuard);
 
 // GET /api/superadmin/dashboard — Main stats for dashboard
-router.get('/dashboard', async (req: SuperAdminRequest, res: Response) => {
+router.get('/dashboard', async (_req: SuperAdminRequest, res: Response) => {
   try {
     const [academiesRes, studentsRes] = await Promise.all([
       supabaseAdmin.from('academies').select('id, status, created_at', { count: 'exact' }),
@@ -62,7 +62,7 @@ router.get('/dashboard', async (req: SuperAdminRequest, res: Response) => {
 });
 
 // GET /api/superadmin/settings — Load platform-wide configuration
-router.get('/settings', async (req: SuperAdminRequest, res: Response) => {
+router.get('/settings', async (_req: SuperAdminRequest, res: Response) => {
   try {
     // For now, we'll store these in a specialized row in system_config or return defaults
     const { data: settings } = await supabaseAdmin
@@ -97,11 +97,22 @@ router.patch('/settings', async (req: SuperAdminRequest, res: Response) => {
     const config = req.body;
     
     // Upsert the system settings
-    const { error } = await supabaseAdmin
+    const { error: upsertError } = await supabaseAdmin
       .from('system_settings')
-      .upsert({ id: 'global', config, updated_at: new Date().toISOString() });
+      .upsert({ 
+        id: 'global', 
+        config, 
+        updated_at: new Date().toISOString() 
+      });
 
-    if (error) throw error;
+    if (upsertError) {
+      console.error('[SuperAdmin Settings Patch] Supabase error:', upsertError);
+      return res.status(400).json({ 
+        error: 'Failed to update settings', 
+        message: upsertError.message,
+        details: upsertError.details
+      });
+    }
 
     await supabaseAdmin.from('audit_logs').insert({
       action: 'superadmin.settings_update',
@@ -111,6 +122,7 @@ router.patch('/settings', async (req: SuperAdminRequest, res: Response) => {
 
     res.json({ success: true });
   } catch (error: unknown) {
+    console.error('[SuperAdmin Settings Patch] Fatal exception:', error);
     const errorMessage = error instanceof Error ? error.message : 'Internal server error';
     res.status(500).json({ error: errorMessage });
   }
@@ -156,7 +168,7 @@ router.get('/logs', async (req: SuperAdminRequest, res: Response) => {
 });
 
 // GET /api/superadmin/academies — All tenants with health data
-router.get('/academies', async (req: SuperAdminRequest, res: Response) => {
+router.get('/academies', async (_req: SuperAdminRequest, res: Response) => {
   try {
     const { data } = await supabaseAdmin
       .from('academies')
@@ -179,7 +191,7 @@ router.get('/academies', async (req: SuperAdminRequest, res: Response) => {
 });
 
 // GET /api/superadmin/users — Global user directory
-router.get('/users', async (req: SuperAdminRequest, res: Response) => {
+router.get('/users', async (_req: SuperAdminRequest, res: Response) => {
   try {
     const { data: { users: authUsers }, error: authError } = await supabaseAdmin.auth.admin.listUsers();
     if (authError) throw authError;
@@ -216,14 +228,17 @@ router.patch('/academy/:academyId', async (req: SuperAdminRequest, res: Response
     if (status) updates.status = status;
     if (subscription_plan) updates.subscription_plan = subscription_plan;
 
-    const { data, error } = await supabaseAdmin
+    const { data, error: patchError } = await supabaseAdmin
       .from('academies')
       .update(updates)
       .eq('id', academyId)
       .select()
       .single();
 
-    if (error) throw error;
+    if (patchError) {
+      console.error('[SuperAdmin Academy Patch] Supabase error:', patchError);
+      return res.status(400).json({ error: patchError.message });
+    }
 
     await supabaseAdmin.from('audit_logs').insert({
       action: 'superadmin.academy_update',
@@ -233,6 +248,7 @@ router.patch('/academy/:academyId', async (req: SuperAdminRequest, res: Response
 
     res.json({ success: true, academy: data });
   } catch (error: unknown) {
+    console.error('[SuperAdmin Academy Patch] Fatal exception:', error);
     const errorMessage = error instanceof Error ? error.message : 'Internal server error';
     res.status(500).json({ error: errorMessage });
   }
@@ -507,7 +523,7 @@ router.post('/academy/:academyId/impersonate', async (req: SuperAdminRequest, re
 });
 
 // GET /api/superadmin/billing — Platform revenue & subscription analytics
-router.get('/billing', async (req: SuperAdminRequest, res: Response) => {
+router.get('/billing', async (_req: SuperAdminRequest, res: Response) => {
   try {
     const { data: academies } = await supabaseAdmin
       .from('academies')

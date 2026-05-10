@@ -15,14 +15,37 @@ export interface SuperAdminRequest extends Request {
 }
 
 export async function superAdminGuard(req: SuperAdminRequest, res: Response, next: NextFunction) {
-  // IP whitelist check (skip in development if not configured)
-  if (process.env.NODE_ENV === 'production' && ALLOWED_IPS.length > 0 && ALLOWED_IPS[0] !== '') {
-    const requestIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
-    
-    if (!ALLOWED_IPS.includes(requestIp)) {
-      console.warn(`[SuperAdmin Security] Blocked unauthorized IP access attempt: ${requestIp} for resource ${req.originalUrl}`);
-      return res.status(403).json({ error: 'Access denied', message: 'Your IP address is not authorized to access administrative resources.' });
+  // Retrieve allowed IPs from environment, filtering out empty strings
+  const ALLOWED_IPS = (process.env.SUPER_ADMIN_ALLOWED_IPS || '')
+    .split(',')
+    .map(ip => ip.trim())
+    .filter(ip => ip !== '');
+
+  const requestIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
+
+  // Log for debugging (only once)
+  if (req.method === 'GET' && req.originalUrl.includes('dashboard')) {
+    console.log(`[SuperAdmin Auth] Request from IP: ${requestIp} (Proxied: ${req.headers['x-forwarded-for']})`);
+  }
+
+  try {
+    // 1. IP Whitelist Check (Only if configured)
+    if (ALLOWED_IPS.length > 0) {
+      const isAllowed = ALLOWED_IPS.includes(requestIp) || 
+                       requestIp === '127.0.0.1' || 
+                       requestIp === '::1' || 
+                       requestIp === '::ffff:127.0.0.1';
+
+      if (!isAllowed) {
+        console.warn(`[SuperAdmin Security] Blocked unauthorized IP: ${requestIp}. To allow this IP, add it to SUPER_ADMIN_ALLOWED_IPS.`);
+        return res.status(403).json({ 
+          error: 'Access denied', 
+          message: `Your IP address (${requestIp}) is not authorized to access administrative resources. Please whitelist it in the environment configuration.` 
+        });
+      }
     }
+  } catch (error) {
+    return res.status(500).json({ error: 'Internal security check error' });
   }
 
   const token = req.headers.authorization?.substring(7);

@@ -50,9 +50,10 @@ const ImportStudentsModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) =>
           const values = line.split(',').map(v => v.trim());
           const student: any = {};
           headers.forEach((header, index) => {
-            if (header.includes('name')) student.name = values[index];
+            // Check 'parent' BEFORE 'name' to prevent parent_name overwriting student name
+            if (header.includes('parent')) student.parentName = values[index];
+            else if (header === 'name' || (header.includes('name') && !header.includes('parent'))) student.name = values[index];
             else if (header.includes('age')) student.age = parseInt(values[index]) || 0;
-            else if (header.includes('parent')) student.parentName = values[index];
             else if (header.includes('phone') || header.includes('mobile')) student.phone = values[index];
             else if (header.includes('email')) student.email = values[index];
             else if (header.includes('level')) student.level = values[index];

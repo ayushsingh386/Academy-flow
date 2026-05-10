@@ -6,7 +6,10 @@ import { requirePlanLimit } from '../middleware/subscription';
 import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 import multer from 'multer';
-import { PDFParse } from 'pdf-parse';
+import * as pdfParseModule from 'pdf-parse';
+// pdf-parse is a CJS module; access .default at runtime, cast to callable for TS
+const pdf = ((pdfParseModule as unknown as { default: (buf: Buffer) => Promise<{ text: string }> }).default
+  || (pdfParseModule as unknown as (buf: Buffer) => Promise<{ text: string }>));
 import { callGemini, truncateText } from '../utils/gemini';
 import { z } from 'zod';
 import { AutomationService } from '../services/automation-service';
@@ -91,8 +94,7 @@ router.post('/scrape-pdf', requireAuth, (req: AuthRequest, res: Response, next: 
     if (!req.file) return sendError(res, "No PDF file uploaded", 400);
 
     const dataBuffer = req.file.buffer;
-    const parser = new PDFParse({ data: dataBuffer });
-    const extraction = await parser.getText();
+    const extraction = await pdf(dataBuffer);
     const text = extraction.text;
 
     try {
@@ -141,7 +143,6 @@ router.post('/scrape-pdf', requireAuth, (req: AuthRequest, res: Response, next: 
 
 // Get all leads (Tenant isolated via RLS)
 router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
-  const automationService = new AutomationService(req.supabase!);
   try {
     const { academyId } = req;
     const { data: leads, error } = await req.supabase!

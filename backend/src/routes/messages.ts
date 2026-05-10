@@ -10,7 +10,7 @@ const router = Router();
  * Send a manual direct message to a lead or student
  */
 router.post('/send', requireAuth, async (req: AuthRequest, res: Response) => {
-  const { to, content, leadId, studentId } = req.body;
+  const { to, content, leadId } = req.body;
   const { academyId } = req;
 
   if (!to || !content) {

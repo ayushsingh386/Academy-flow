@@ -128,7 +128,7 @@ export async function sendWhatsAppTemplate(
 }
 
 // ─── Utility: Log WhatsApp activity to DB ───
-async function logWhatsAppActivity(academyId: string, leadId: string | null, type: string, content: string) {
+async function logWhatsAppActivity(academyId: string, leadId: string | null, _type: string, content: string) {
   if (leadId) {
     try {
       await supabaseAdmin.from('lead_activities').insert([{

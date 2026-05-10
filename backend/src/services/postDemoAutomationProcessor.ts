@@ -29,7 +29,7 @@ type TaskResult = { sent?: boolean; skipped?: boolean; reason?: string };
 
 const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> = {
 
-  async send_enrollment_cta(task: any, demo: Demo): Promise<TaskResult> {
+  async send_enrollment_cta(_task: any, demo: Demo): Promise<TaskResult> {
     if (!demo?.parent_phone) return { skipped: true, reason: 'No parent phone' };
     const msg =
       `🎉 *${demo.student_name} is ready to begin their chess journey!*\n\n` +
@@ -41,7 +41,7 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
     return { sent: true };
   },
 
-  async send_batch_recommendation(task: any, demo: Demo): Promise<TaskResult> {
+  async send_batch_recommendation(_task: any, demo: Demo): Promise<TaskResult> {
     if (!demo?.parent_phone) return { skipped: true, reason: 'No parent phone' };
     const { data: feedback } = await supabase
       .from('demo_feedback').select('coach_recommended_batch_id, coach_notes')
@@ -64,7 +64,7 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
     return { sent: true };
   },
 
-  async send_follow_up_whatsapp(task: any, demo: Demo): Promise<TaskResult> {
+  async send_follow_up_whatsapp(_task: any, demo: Demo): Promise<TaskResult> {
     if (!demo?.parent_phone) return { skipped: true, reason: 'No parent phone' };
     const msg =
       `Hello ${demo.parent_name || 'Parent'}! 👋\n\n` +
@@ -76,7 +76,7 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
     return { sent: true };
   },
 
-  async send_payment_link(task: any, demo: Demo): Promise<TaskResult> {
+  async send_payment_link(_task: any, demo: Demo): Promise<TaskResult> {
     if (!demo?.parent_phone) return { skipped: true, reason: 'No parent phone' };
     const msg =
       `💳 *Complete ${demo.student_name}'s Enrollment*\n\n` +
@@ -87,7 +87,7 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
     return { sent: true };
   },
 
-  async send_curriculum_recommendation(task: any, demo: Demo): Promise<TaskResult> {
+  async send_curriculum_recommendation(_task: any, demo: Demo): Promise<TaskResult> {
     if (!demo?.parent_phone) return { skipped: true, reason: 'No parent phone' };
     const levelMap: Record<string, string> = {
       complete_beginner: 'our beginner program — learning moves, basic tactics, and fun games',
@@ -105,7 +105,7 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
     return { sent: true };
   },
 
-  async create_student_profile(task: any, demo: Demo): Promise<TaskResult> {
+  async create_student_profile(_task: any, demo: Demo): Promise<TaskResult> {
     // Placeholder — integrate with your existing student creation logic
     console.log(`[PostDemo] create_student_profile for demo ${demo.id} — integrate with student creation service`);
     return { skipped: true, reason: 'Manual integration required — see comment in handler' };

@@ -1,0 +1,6 @@
+name,age,parent_name,phone,email,level,rating
+Arjun Sharma,10,Rahul Sharma,9876543210,arjun.sharma@gmail.com,Beginner,800
+Priya Mehta,12,Sunita Mehta,9823456781,priya.mehta@gmail.com,Intermediate,1200
+Rohan Gupta,9,Vijay Gupta,9912345678,rohan.gupta@gmail.com,Beginner,900
+Ananya Verma,14,Kavita Verma,9845671234,ananya.verma@gmail.com,Advanced,1600
+Karan Singh,11,Manpreet Singh,9734567890,karan.singh@gmail.com,Intermediate,1050
