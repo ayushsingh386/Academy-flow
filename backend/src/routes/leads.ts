@@ -22,7 +22,7 @@ const router = express.Router();
 const LeadSchema = z.object({
   parent_name: z.string().min(2).max(100),
   student_name: z.string().min(2).max(100),
-  phone: z.string().regex(/^\+?[\d\s-]{10,15}$/, 'Invalid phone format'),
+  phone: z.string().regex(/^\+?[\d\s\-().]{7,20}$/, 'Invalid phone format'),
   email: z.string().email().or(z.literal('')).optional().nullable(),
   source: z.string().max(50).optional(),
   assigned_coach_id: z.string().uuid().nullable().optional(),
@@ -51,7 +51,7 @@ const BulkLeadSchema = z.object({
 const LeadUpdateSchema = z.object({
   parent_name: z.string().min(2).max(100).optional(),
   student_name: z.string().min(2).max(100).optional(),
-  phone: z.string().regex(/^\+?[\d\s-]{10,15}$/, 'Invalid phone format').optional(),
+  phone: z.string().regex(/^\+?[\d\s\-().]{7,20}$/, 'Invalid phone format').optional(),
   email: z.string().email().or(z.literal('')).optional().nullable(),
   source: z.string().max(50).optional(),
   assigned_coach_id: z.string().uuid().nullable().optional(),
