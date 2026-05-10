@@ -29,7 +29,7 @@ const BulkStudentSchema = z.object({
     age: z.union([z.number(), z.string()]).optional().nullable(),
     parent_name: z.string().optional(),
     parentName: z.string().optional(),
-    phone: z.string().regex(/^\+?[\d\s\-().]{7,20}$/, 'Invalid phone format'),
+    phone: z.string().regex(/^\+?[\d\s\-().]{7,20}$/, 'Invalid phone format').or(z.literal('')).optional().nullable(),
     email: z.string().email().or(z.literal('')).optional().nullable(),
     level: z.string().max(50).optional(),
     rating: z.number().optional(),
@@ -215,7 +215,10 @@ router.post('/bulk', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const validation = BulkStudentSchema.safeParse(req.body);
     if (!validation.success) {
-      return sendError(res, validation.error.issues[0].message, 400);
+      const error = validation.error.issues[0];
+      const path = error.path.join('.');
+      const msg = path ? `${path}: ${error.message}` : error.message;
+      return sendError(res, msg, 400);
     }
 
     const { students } = validation.data;
@@ -225,7 +228,7 @@ router.post('/bulk', requireAuth, async (req: AuthRequest, res: Response) => {
       name: s.name,
       age: typeof s.age === 'string' ? parseInt(s.age) : s.age,
       parent_name: s.parentName || s.parent_name || 'Parent',
-      phone: s.phone,
+      phone: s.phone ? String(s.phone) : '',
       email: s.email || '',
       level: s.level || 'Beginner',
       rating: s.rating || 800,

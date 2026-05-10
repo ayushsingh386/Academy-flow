@@ -62,9 +62,9 @@ const ImportStudentsModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) =>
           return student;
         });
 
-        const validResults = results.filter(r => r.name && r.phone);
+        const validResults = results.filter(r => r.name);
         if (validResults.length === 0) {
-          throw new Error("No valid student data found. Ensure headers include 'Name' and 'Phone'.");
+          throw new Error("No valid student data found. Ensure headers include 'Name'.");
         }
 
         setData(validResults);
