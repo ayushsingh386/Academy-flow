@@ -29,7 +29,7 @@ const BulkStudentSchema = z.object({
     age: z.union([z.number(), z.string()]).optional().nullable(),
     parent_name: z.string().optional(),
     parentName: z.string().optional(),
-    phone: z.string().regex(/^\+?[\d\s\-().]{7,20}$/, 'Invalid phone format').or(z.literal('')).optional().nullable(),
+    phone: z.string().optional().nullable(),
     email: z.string().email().or(z.literal('')).optional().nullable(),
     level: z.string().max(50).optional(),
     rating: z.number().optional(),
