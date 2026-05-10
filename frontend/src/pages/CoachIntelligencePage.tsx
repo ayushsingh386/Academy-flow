@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Calendar, Clock, Target, TrendingUp, Sparkles, 
-  Save, Plus, Trash2, Shield, Info, Brain
+  Calendar, Target, TrendingUp, Sparkles, 
+  Save, Plus, Trash2, Info, Brain
 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';

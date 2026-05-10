@@ -5,7 +5,6 @@ import {
   Download,
   Filter,
   Search,
-  CheckCircle,
   Clock,
   MoreVertical,
   Loader2,
@@ -81,12 +80,15 @@ const Billing: React.FC = () => {
       {/* Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {revenueMetrics.map((metric) => (
-          <div key={metric.label} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300">
-            <div className={`p-3 w-fit rounded-xl ${metric.bg} ${metric.color} mb-4`}>
-              <metric.icon className="w-6 h-6" />
+          <div key={metric.label} className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group">
+            <div className="flex items-center justify-between mb-4">
+              <div className={`p-3 rounded-xl ${metric.bg} ${metric.color} group-hover:scale-110 transition-transform`}>
+                <metric.icon className="w-6 h-6" />
+              </div>
+              <div className="w-1.5 h-1.5 rounded-full bg-slate-200" />
             </div>
-            <p className="text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">{metric.label}</p>
-            <h3 className="text-sm font-bold text-slate-900 tracking-tight">{metric.value}</h3>
+            <p className="text-[11px] font-bold text-slate-400 mb-1 uppercase tracking-widest">{metric.label}</p>
+            <h3 className="text-xl font-bold text-slate-900 tracking-tight">{metric.value}</h3>
           </div>
         ))}
       </div>
@@ -167,119 +169,14 @@ const Billing: React.FC = () => {
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-visible">
-          {/* Desktop View */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50/50 border-b border-slate-100">
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Academy</th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Current Plan</th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Next Billing</th>
-                  <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-slate-400">
-                      <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2" />
-                      Loading billing records...
-                    </td>
-                  </tr>
-                ) : academies.map((academy) => (
-                  <tr key={academy.id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="text-sm font-bold text-slate-900">{academy.academy_name}</div>
-                      <div className="text-xs text-slate-500">{academy.owner?.email}</div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-sm font-medium text-slate-700 capitalize">{academy.subscription_plan || 'Pro Plan'}</span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
-                        academy.subscription_status === 'active'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                          : 'bg-amber-50 text-amber-700 border-amber-100'
-                      }`}>
-                        {academy.subscription_status === 'active' ? <CheckCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                        {academy.subscription_status || 'Trial'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-slate-500 font-medium">
-                      {new Date().toLocaleDateString()}
-                    </td>
-                    <td className="px-6 py-4 text-right relative">
-                      <div className="flex items-center justify-end gap-2">
-                        <button 
-                          onClick={() => {
-                            setSelectedAcademy(academy);
-                            setShowPlanModal(true);
-                          }}
-                          className="px-3 py-1.5 text-[11px] font-black text-indigo-600 hover:bg-indigo-50 border border-indigo-100 rounded-lg transition-all uppercase tracking-wider"
-                        >
-                          Manage Plan
-                        </button>
-                        <button 
-                          onClick={() => setOpenDropdown(openDropdown === academy.id ? null : academy.id)}
-                          className={`p-2 rounded-lg transition-all ${openDropdown === academy.id ? 'bg-slate-100 text-slate-900 shadow-inner' : 'text-slate-400 hover:bg-slate-50 hover:text-slate-600'}`}
-                        >
-                          <MoreVertical className="w-5 h-5" />
-                        </button>
-
-                        {openDropdown === academy.id && (
-                          <div className="absolute right-6 top-12 w-48 bg-white rounded-xl shadow-xl border border-slate-100 z-[100] py-1.5 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                            <button 
-                              onClick={() => {
-                                toast('Payment history feature coming soon', 'info');
-                                setOpenDropdown(null);
-                              }}
-                              className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors uppercase tracking-wider"
-                            >
-                              <Clock size={14} /> View History
-                            </button>
-                            
-                            <button 
-                              onClick={() => {
-                                toast('Downloading invoices...', 'success');
-                                setOpenDropdown(null);
-                              }}
-                              className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors uppercase tracking-wider"
-                            >
-                              <CreditCard size={14} /> Download Invoices
-                            </button>
-
-                            <div className="h-[1px] bg-slate-50 my-1" />
-                            
-                            <button 
-                              onClick={() => {
-                                setSelectedAcademy(academy);
-                                setShowPlanModal(true);
-                                setOpenDropdown(null);
-                              }}
-                              className="flex items-center gap-2.5 w-full px-4 py-2.5 text-xs font-bold text-indigo-600 hover:bg-indigo-50 transition-colors uppercase tracking-wider"
-                            >
-                              <Zap size={14} /> Update Plan
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile View */}
-          <div className="md:hidden divide-y divide-slate-100">
-            {loading ? (
-              <div className="px-6 py-12 text-center text-slate-400">
-                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2" />
-                Loading billing records...
-              </div>
-            ) : academies.map((academy) => (
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="divide-y divide-slate-50">
+          {loading ? (
+            <div className="p-8 text-center text-slate-500">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto mb-2 text-indigo-500" />
+              Loading billing records...
+            </div>
+          ) : academies.map((academy) => (
               <div key={academy.id} className="p-4 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
