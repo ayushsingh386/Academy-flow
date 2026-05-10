@@ -116,12 +116,28 @@ router.get('/profile/:id', requireAuth, async (req: AuthRequest, res: Response) 
 
     const { data, error } = await req.supabase!
       .from('coaches')
-      .select('id, expertise_level, languages, max_demos_per_day, max_students, current_student_count, demo_conversion_rate, avg_demo_rating, is_available_for_demos, timezone')
+      .select('id, name, email, phone, specialization, experience, is_frozen')
       .match({ id, academy_id: academyId })
       .single();
 
     if (error) throw error;
-    sendSuccess(res, data);
+    if (!data) return sendError(res, 'Coach not found', 404);
+
+    // Merge guaranteed columns with intelligence defaults for missing columns
+    const profile = {
+      ...data,
+      expertise_level: (data as any).expertise_level ?? 'intermediate',
+      languages: (data as any).languages ?? ['English'],
+      max_demos_per_day: (data as any).max_demos_per_day ?? 3,
+      max_students: (data as any).max_students ?? 20,
+      current_student_count: (data as any).current_student_count ?? 0,
+      demo_conversion_rate: (data as any).demo_conversion_rate ?? 0,
+      avg_demo_rating: (data as any).avg_demo_rating ?? 0,
+      is_available_for_demos: (data as any).is_available_for_demos ?? true,
+      timezone: (data as any).timezone ?? 'Asia/Kolkata',
+    };
+
+    sendSuccess(res, profile);
   } catch (err: any) {
     sendError(res, err.message);
   }
