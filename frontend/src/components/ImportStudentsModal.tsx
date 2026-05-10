@@ -44,13 +44,12 @@ const ImportStudentsModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) =>
         const lines = text.split('\n');
         if (lines.length < 2) throw new Error("CSV file is empty or missing headers");
         
-        const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+        const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/"/g, ''));
         
         const results = lines.slice(1).filter(l => l.trim()).map(line => {
-          const values = line.split(',').map(v => v.trim());
+          const values = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(v => v.trim().replace(/^"|"$/g, ''));
           const student: any = {};
           headers.forEach((header, index) => {
-            // Check 'parent' BEFORE 'name' to prevent parent_name overwriting student name
             if (header.includes('parent')) student.parentName = values[index];
             else if (header === 'name' || (header.includes('name') && !header.includes('parent'))) student.name = values[index];
             else if (header.includes('age')) student.age = parseInt(values[index]) || 0;

@@ -42,10 +42,10 @@ const ImportLeadsModal: React.FC<Props> = ({ isOpen, onClose }) => {
       try {
         const text = e.target?.result as string;
         const lines = text.split('\n');
-        const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
+        const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/"/g, ''));
         
         const results = lines.slice(1).filter(l => l.trim()).map(line => {
-          const values = line.split(',').map(v => v.trim());
+          const values = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(v => v.trim().replace(/^"|"$/g, ''));
           const lead: any = {};
           headers.forEach((header, index) => {
             // Map common synonyms to our internal field names
