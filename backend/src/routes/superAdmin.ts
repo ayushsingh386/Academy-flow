@@ -19,7 +19,6 @@ router.get('/dashboard', async (req: SuperAdminRequest, res: Response) => {
       supabaseAdmin.from('academies').select('id, status, created_at', { count: 'exact' }),
       supabaseAdmin.from('students').select('id', { count: 'exact', head: true })
     ]);
-
     const academies = academiesRes.data || [];
     const totalAcademies = academiesRes.count || 0;
     const activeAcademies = academies.filter(a => a.status === 'approved').length;
@@ -28,7 +27,7 @@ router.get('/dashboard', async (req: SuperAdminRequest, res: Response) => {
 
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const now = new Date();
-    const last6Months = Array.from({ length: 6 }, (_, i) => {
+    const last12Months = Array.from({ length: 12 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       return { 
         month: months[d.getMonth()], 
@@ -41,7 +40,7 @@ router.get('/dashboard', async (req: SuperAdminRequest, res: Response) => {
       if (!a.created_at) return;
       const d = new Date(a.created_at);
       const sortKey = d.getFullYear() * 100 + d.getMonth();
-      const monthItem = last6Months.find(item => item.sortKey === sortKey);
+      const monthItem = last12Months.find(item => item.sortKey === sortKey);
       if (monthItem) monthItem.count++;
     });
 
@@ -53,12 +52,66 @@ router.get('/dashboard', async (req: SuperAdminRequest, res: Response) => {
         mrr,
         conversionRate: totalAcademies > 0 ? Math.round((activeAcademies / totalAcademies) * 100) : 0,
         totalTrials: totalAcademies - activeAcademies,
-        academyGrowth: last6Months.map(({ month, count }) => ({ month, count }))
+        academyGrowth: last12Months.map(({ month, count }) => ({ month, count }))
       }
     });
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Internal server error';
-    console.error('[SuperAdmin Dashboard Error]', error);
+    res.status(500).json({ error: errorMessage });
+  }
+});
+
+// GET /api/superadmin/settings — Load platform-wide configuration
+router.get('/settings', async (req: SuperAdminRequest, res: Response) => {
+  try {
+    // For now, we'll store these in a specialized row in system_config or return defaults
+    const { data: settings } = await supabaseAdmin
+      .from('system_settings')
+      .select('*')
+      .maybeSingle();
+
+    const defaultSettings = {
+      trialDays: 14,
+      defaultPlanLimits: {
+        students: 20,
+        coaches: 2
+      },
+      featureToggles: {
+        aiFeatures: true,
+        whatsappAutomation: false,
+        tournaments: false
+      },
+      maintenanceMode: false
+    };
+
+    res.json(settings?.config || defaultSettings);
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : 'Internal server error';
+    res.status(500).json({ error: errorMessage });
+  }
+});
+
+// PATCH /api/superadmin/settings — Update platform-wide configuration
+router.patch('/settings', async (req: SuperAdminRequest, res: Response) => {
+  try {
+    const config = req.body;
+    
+    // Upsert the system settings
+    const { error } = await supabaseAdmin
+      .from('system_settings')
+      .upsert({ id: 'global', config, updated_at: new Date().toISOString() });
+
+    if (error) throw error;
+
+    await supabaseAdmin.from('audit_logs').insert({
+      action: 'superadmin.settings_update',
+      new_value: config,
+      severity: 'warning',
+    } as any);
+
+    res.json({ success: true });
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : 'Internal server error';
     res.status(500).json({ error: errorMessage });
   }
 });

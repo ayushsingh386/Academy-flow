@@ -17,10 +17,11 @@ export interface SuperAdminRequest extends Request {
 export async function superAdminGuard(req: SuperAdminRequest, res: Response, next: NextFunction) {
   // IP whitelist check (skip in development if not configured)
   if (process.env.NODE_ENV === 'production' && ALLOWED_IPS.length > 0 && ALLOWED_IPS[0] !== '') {
-    const requestIp = req.ip || req.socket.remoteAddress || '';
+    const requestIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0].trim() || req.ip || req.socket.remoteAddress || '';
+    
     if (!ALLOWED_IPS.includes(requestIp)) {
-      console.warn('[SuperAdmin] Unauthorized IP attempt:', requestIp);
-      return res.status(403).json({ error: 'Access denied' });
+      console.warn(`[SuperAdmin Security] Blocked unauthorized IP access attempt: ${requestIp} for resource ${req.originalUrl}`);
+      return res.status(403).json({ error: 'Access denied', message: 'Your IP address is not authorized to access administrative resources.' });
     }
   }
 
@@ -44,10 +45,13 @@ export async function superAdminGuard(req: SuperAdminRequest, res: Response, nex
     const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
     
     if (error || !user) {
-      throw new Error('Invalid token');
+      console.warn(`[SuperAdmin] Invalid token: ${error?.message || 'No user found'}`);
+      return res.status(401).json({ error: 'Invalid token' });
     }
 
     const role = user.user_metadata?.role || user.app_metadata?.role;
+    console.log(`[SuperAdmin] Authorizing request for ${user.email}. Role: ${role}`);
+    
     if (role !== 'super_admin') {
       console.warn(`[SuperAdmin] Access denied for user ${user.email} with role ${role}`);
       return res.status(403).json({ error: 'Super admin privileges required' });
