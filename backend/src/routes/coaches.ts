@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { supabase as supabaseAdmin } from '../config/supabase';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { requireRole } from '../middleware/require-role';
+import bcrypt from 'bcryptjs';
 import { sendSuccess, sendError } from '../utils/response';
 import { z } from 'zod';
 import { fromZodError } from 'zod-validation-error';
@@ -28,7 +29,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     const { academyId } = req;
     const { data: coaches, error } = await req.supabase!
       .from('coaches')
-      .select('*')
+      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, created_at')
       .eq('academy_id', academyId);
 
     if (error) throw error;
@@ -119,7 +120,8 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
     const { data, error } = await req.supabase!
       .from('coaches')
       .insert([{ name, email, phone, experience_years, specialization, time_slot, username, academy_id: academyId }])
-      .select().single();
+      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id')
+      .single();
 
     if (error) {
       await supabaseAdmin.auth.admin.deleteUser(authUser.user.id);
@@ -132,6 +134,22 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
       }));
       await req.supabase!.from('coach_availability').insert(avails);
     }
+
+    // 4. Sync to staff table for unified login
+    const password_hash = await bcrypt.hash(password, 10);
+    await req.supabase!.from('staff').insert({
+      academy_id: academyId,
+      username: username.toLowerCase(),
+      password_hash,
+      full_name: name,
+      role: 'Coach',
+      email: email.toLowerCase(),
+      phone,
+      experience_years: experience_years || 0,
+      specialization,
+      is_active: true
+    });
+
     sendSuccess(res, data, 'Coach created', 201);
   } catch (err: any) {
     sendError(res, err.message);
@@ -153,7 +171,11 @@ router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
       }
     }
 
-    const { data, error } = await req.supabase!.from('coaches').update(updates).match({ id, academy_id: academyId }).select().single();
+    const { data, error } = await req.supabase!.from('coaches')
+      .update(updates)
+      .match({ id, academy_id: academyId })
+      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id')
+      .single();
     if (error) throw error;
 
     if (available_start_time && available_end_time) {
@@ -173,9 +195,54 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
   try {
     const { id } = req.params;
     const { academyId } = req;
-    const { password, ...updates } = req.body;
-    const { data, error } = await req.supabase!.from('coaches').update(updates).match({ id, academy_id: academyId }).select().single();
+    const { password, available_start_time, available_end_time, ...updates } = req.body;
+    
+    // 1. Update coaches table
+    const { data, error } = await req.supabase!.from('coaches')
+      .update(updates)
+      .match({ id, academy_id: academyId })
+      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen')
+      .single();
+    
     if (error) throw error;
+
+    // 2. Update password in Supabase Auth if provided
+    if (password) {
+      const { data: users } = await supabaseAdmin.auth.admin.listUsers();
+      const user = users.users.find(u => u.email === `${data.username}@coach.chesscrm.com`);
+      if (user) {
+        await supabaseAdmin.auth.admin.updateUserById(user.id, { password });
+      }
+
+      // Also update password_hash in staff table
+      const password_hash = await bcrypt.hash(password, 10);
+      await req.supabase!.from('staff').update({ password_hash }).match({ username: data.username, academy_id: academyId });
+    }
+
+    // Update other fields in staff table
+    await req.supabase!.from('staff').update({
+      full_name: data.name,
+      email: data.email,
+      phone: data.phone,
+      experience_years: data.experience_years,
+      specialization: data.specialization
+    }).match({ username: data.username, academy_id: academyId });
+
+    // 3. Update coach_availability if times provided
+    if (available_start_time && available_end_time) {
+      // Re-insert 7-day default availability
+      await req.supabase!.from('coach_availability').delete().match({ coach_id: id, academy_id: academyId });
+      const avails = Array.from({length: 7}).map((_, i) => ({
+        academy_id: academyId,
+        coach_id: id,
+        day_of_week: i,
+        start_time: available_start_time,
+        end_time: available_end_time,
+        is_available: true
+      }));
+      await req.supabase!.from('coach_availability').insert(avails);
+    }
+
     sendSuccess(res, data);
   } catch (err: any) {
     sendError(res, err.message);
@@ -191,6 +258,9 @@ router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest
       const { data: users } = await supabaseAdmin.auth.admin.listUsers();
       const user = users.users.find(u => u.email === `${coach.username}@coach.chesscrm.com`);
       if (user) await supabaseAdmin.auth.admin.deleteUser(user.id);
+      
+      // Also delete from staff table
+      await req.supabase!.from('staff').delete().match({ username: coach.username, academy_id: academyId });
     }
     await req.supabase!.from('coaches').delete().match({ id, academy_id: academyId });
     sendSuccess(res, null, 'Deleted');
@@ -448,7 +518,9 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const { academyId, role } = req;
     
-    let query = req.supabase!.from('coaches').select('*').eq('id', id);
+    let query = req.supabase!.from('coaches')
+      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, created_at')
+      .eq('id', id);
     
     if (role !== 'super_admin') {
       query = query.eq('academy_id', academyId);

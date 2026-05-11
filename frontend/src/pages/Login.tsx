@@ -20,6 +20,10 @@ const Login: React.FC = () => {
     setIsLoading(true);
     
     try {
+      // Clear any existing sessions to prevent mixed-login issues
+      await supabase.auth.signOut();
+      localStorage.removeItem('staff_token');
+      
       // 1. Try Owner Login via Supabase first
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email: identifier.trim(),

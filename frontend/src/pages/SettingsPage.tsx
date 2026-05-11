@@ -39,10 +39,10 @@ interface SecurityLog {
 
 const SETTINGS_TABS = [
   { id: 'profile', label: 'Profile', icon: UserIcon, roles: ['Owner', 'Admin', 'Coach', 'Sales Person'] },
-  { id: 'branding', label: 'Branding', icon: Palette, roles: ['Owner', 'Admin'] },
-  { id: 'users', label: 'Users & Roles', icon: Users, roles: ['Owner', 'Admin'] },
+  { id: 'branding', label: 'Branding', icon: Palette, roles: ['Owner', 'Admin'], permission: 'Dashboard' },
+  { id: 'users', label: 'Users & Roles', icon: Users, roles: ['Owner', 'Admin'], permission: 'Staff Members' },
   { id: 'security', label: 'Security', icon: Shield, roles: ['Owner', 'Admin', 'Coach', 'Sales Person'] },
-  { id: 'billing', label: 'Billing', icon: CreditCard, roles: ['Owner'] },
+  { id: 'billing', label: 'Billing', icon: CreditCard, roles: ['Owner'], permission: 'Academy Plan' },
   { id: 'notifications', label: 'Notifications', icon: Bell, roles: ['Owner', 'Admin', 'Coach', 'Sales Person'] },
   { id: 'preferences', label: 'Preferences', icon: Database, roles: ['Owner', 'Admin'] },
   { id: 'domain', label: 'Domain', icon: Globe, roles: ['Owner'] },
@@ -50,22 +50,36 @@ const SETTINGS_TABS = [
 ];
 
 const MODULES = [
-  'Dashboard', 'Leads', 'Demo Management', 'Manage Staff', 'Students', 
-  'Batches', 'Coaches', 'Fees & Money', 'Subscription', 
-  'Topics to Teach', 'Homework', 'Messages', 'Reports',
-  'Attendance', 'Extra Sessions', 'Emergency Records'
+  'Dashboard', 'Leads', 'Demo Management', 'Automation', 'Messages',
+  'Students', 'Batches', 'Attendance', 'Homework', 
+  'Coaches', 'Coach Intelligence', 'Staff Members', 
+  'Fees & Payments', 'Academy Plan', 
+  'Syllabus', 'Reports', 'Emergency Logs', 'Extra Sessions'
 ];
 
 const SettingsPage: React.FC = () => {
-  const { academy, refreshAcademy, user, role, signOut } = useAuth();
+  const { academy, refreshAcademy, user, role, signOut, permissions } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   
-  // Tab Management
+  // Filter tabs based on role and permissions
+  const filteredTabs = SETTINGS_TABS.filter(tab => {
+    const roleAllowed = tab.roles.includes(role as any);
+    if (!roleAllowed) return false;
+    
+    if (role !== 'Owner' && tab.permission) {
+      return permissions?.includes(tab.permission);
+    }
+    
+    return true;
+  });
+
   const [activeTab, setActiveTab] = useState(() => {
     const params = new URLSearchParams(location.search);
-    return params.get('tab') || 'profile';
+    const initialTab = params.get('tab') || 'profile';
+    // Ensure initial tab is allowed
+    return filteredTabs.find(t => t.id === initialTab) ? initialTab : filteredTabs[0]?.id || 'profile';
   });
 
   const [loading, setLoading] = useState(false);
@@ -352,7 +366,6 @@ const SettingsPage: React.FC = () => {
     }
   };
 
-  const filteredTabs = SETTINGS_TABS.filter(s => s.roles.includes(role || ''));
 
   const onFileSelect = (e: React.ChangeEvent<HTMLInputElement>, type: 'logo' | 'favicon') => {
     if (e.target.files && e.target.files.length > 0) {

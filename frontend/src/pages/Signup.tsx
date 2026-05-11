@@ -68,8 +68,8 @@ const Signup: React.FC = () => {
             })
           });
         }
-        toast("Success! Academy created. Redirecting...", 'success');
-        setTimeout(() => navigate('/login'), 2000);
+        toast("Success! Academy created. Redirecting to your dashboard...", 'success');
+        setTimeout(() => navigate('/dashboard'), 2000);
       }
     } catch (err: any) {
       toast(err.message || "Signup failed", 'error');

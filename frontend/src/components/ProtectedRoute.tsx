@@ -4,11 +4,12 @@ import { useAuth } from '../hooks/useAuth';
 
 interface ProtectedRouteProps {
   allowedRoles?: ('Owner' | 'Admin' | 'Sales Person' | 'Coach' | 'Parent' | 'super_admin')[];
+  requiredPermission?: string;
 }
 
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
-  const { user, role, academy, loading } = useAuth();
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles, requiredPermission }) => {
+  const { user, role, academy, loading, permissions } = useAuth();
 
   if (loading) {
     return <div className="h-screen w-full flex items-center justify-center font-medium">Loading session...</div>;
@@ -26,22 +27,30 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
   if (allowedRoles && role && !allowedRoles.includes(role as any)) {
     return <Navigate to="/unauthorized" replace />;
   }
+  
+  // Permission Check for Staff
+  if (requiredPermission && role !== 'Owner') {
+    if (!permissions || !permissions.includes(requiredPermission)) {
+      return <Navigate to="/unauthorized" replace />;
+    }
+  }
 
   // SaaS Guard for Owners
   if (role === 'Owner') {
-    
     // 1. Missing Academy Check - If no academy is found for an Owner, redirect to setup/pricing
-    if (!academy) {
-      return <Navigate to="/pricing" replace />;
-    }
+    // if (!academy) {
+    //   return <Navigate to="/pricing" replace />;
+    // }
 
     // 2. Status Check - Only block if explicitly suspended or rejected
-    const status = academy.status;
+    const status = academy?.status;
     if (status === 'suspended' || status === 'rejected') {
       return <Navigate to="/onboarding/pending" replace />;
     }
 
     // 2. Subscription & Trial Check
+    // Removed mandatory pricing redirect as per user request to allow direct dashboard access
+    /*
     const subStatus = academy?.subscription_status;
     const trialExpiry = academy?.trial_expires_at;
 
@@ -51,7 +60,6 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
 
     if (subStatus === 'trial') {
       if (!trialExpiry) {
-         // If for some reason trial date is missing, treat as expired to be safe
          return <Navigate to="/pricing" replace />;
       }
       
@@ -60,6 +68,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
         return <Navigate to="/pricing" replace />;
       }
     }
+    */
   }
 
   return <Outlet />;

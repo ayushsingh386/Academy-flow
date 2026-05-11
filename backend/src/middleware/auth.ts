@@ -40,6 +40,7 @@ export interface AuthRequest extends Request {
   isStaff?: boolean;
   academy?: AcademyInfo; 
   subdomain?: string;
+  permissions?: string[];
 }
 
 /**
@@ -100,11 +101,13 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         role: UserRole;
         academyId: string;
         type: string;
+        permissions?: string[];
       };
       if (decoded && decoded.type === 'staff') {
         req.user = { id: decoded.id, username: decoded.username };
         req.role = decoded.role;
         req.academyId = decoded.academyId;
+        req.permissions = decoded.permissions || [];
         req.isStaff = true;
         req.supabase = getSupabase(); 
         return next();
@@ -122,6 +125,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
     req.user = user;
     req.role = (user.user_metadata?.role || user.app_metadata?.role || 'Owner') as UserRole; 
+    req.permissions = user.user_metadata?.permissions || user.app_metadata?.permissions || (req.role === 'Owner' ? ['*'] : []);
     req.isStaff = false;
     req.supabase = getSupabase(token);
     

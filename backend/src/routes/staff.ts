@@ -25,7 +25,7 @@ router.get('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, re
 
 // Add new staff member (Owner only)
 router.post('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, res: Response) => {
-    const { username, password, full_name, role, email, phone, experience_years, specialization } = req.body;
+    const { username, password, full_name, role, email, phone, experience_years, specialization, permissions } = req.body;
     const { academyId } = req;
 
     if (!username || !password || !role) {
@@ -59,6 +59,7 @@ router.post('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, r
                 phone,
                 experience_years: experience_years ? parseInt(experience_years) : 0,
                 specialization,
+                permissions: permissions || [],
                 is_active: true
             })
             .select()
@@ -100,13 +101,13 @@ router.post('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, r
 router.patch('/:id', requireAuth, requireRole(['Owner']), async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const { academyId } = req;
-    const { full_name, role, is_active, email, phone, password, experience_years, specialization } = req.body;
+    const { full_name, role, is_active, email, phone, password, experience_years, specialization, permissions } = req.body;
 
     try {
         const updateData: any = { full_name, role, is_active, email, phone };
         if (experience_years !== undefined) updateData.experience_years = parseInt(experience_years) || 0;
         if (specialization !== undefined) updateData.specialization = specialization;
-        // if (req.body.permissions !== undefined) updateData.permissions = req.body.permissions;
+        if (permissions !== undefined) updateData.permissions = permissions;
         
         if (password) {
             updateData.password_hash = await bcrypt.hash(password, 10);
