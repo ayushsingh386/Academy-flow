@@ -17,11 +17,16 @@ const ROLE_DEFAULTS: Record<string, string[]> = {
   'Owner': ['*'],
   'Admin': [
     'Dashboard', 'Dashboard: AI', 'Dashboard: Stats', 'Dashboard: Revenue', 'Dashboard: Analytics', 'Dashboard: Tasks', 'Dashboard: Operations',
-    'Leads', 'Demo Management', 'Automation', 'Messages', 'Students', 'Batches', 'Attendance', 'Homework', 'Coaches', 'Coach Intelligence', 'Staff Members', 'Fees & Payments', 'Academy Plan', 'Syllabus', 'Reports', 'Emergency Logs', 'Extra Sessions'
+    'Leads', 'Demo Management', 'Students', 'Batches', 'Attendance', 
+    'Homework', 'Syllabus', 'Extra Sessions', 'Coach Intelligence', 'Coaches', 
+    'Messages', 'Automation', 'Fees & Payments', 'Reports', 'Staff Members'
   ],
-  'Coach': ['Students', 'Batches', 'Attendance', 'Homework', 'Syllabus', 'Extra Sessions', 'Coach Intelligence'],
-  'Sales Person': ['Leads', 'Demo Management', 'Messages'],
-  'Parent': ['Dashboard']
+  'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard'],
+  'Coach': [
+    'Students', 'Batches', 'Attendance', 'Homework', 'Syllabus', 
+    'Extra Sessions', 'Coach Intelligence', 'Availability'
+  ],
+  'Parent': ['Homework', 'Attendance', 'Syllabus']
 };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -266,4 +271,3 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     </AuthContext.Provider>
   );
 };
-

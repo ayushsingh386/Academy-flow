@@ -47,6 +47,7 @@ const LandingPage = lazy(() => import('./pages/LandingPage'));
 const AccessPendingPage = lazy(() => import('./pages/AccessPendingPage'));
 const PricingPage = lazy(() => import('./pages/PricingPage'));
 const CoachIntelligencePage = lazy(() => import('./pages/CoachIntelligencePage'));
+const CoachAvailabilityPage = lazy(() => import('./pages/CoachAvailabilityPage'));
 
 // Super Admin Pages
 const SuperAdminLayout = lazy(() => import('./pages/super-admin/SuperAdminLayout'));
@@ -170,12 +171,16 @@ const App: React.FC = () => {
                 <Route path="/coach-intelligence" element={<CoachIntelligencePage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Leads" allowedRoles={['Owner', 'Sales Person']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Leads" allowedRoles={['Owner', 'Admin', 'Sales Person']} />}>
                 <Route path="/leads" element={<LeadsPage />} />
               </Route>
               
-              <Route element={<ProtectedRoute requiredPermission="Demo Management" allowedRoles={['Owner', 'Sales Person']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Demo Management" allowedRoles={['Owner', 'Admin', 'Sales Person']} />}>
                 <Route path="/demos" element={<DemosPage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute requiredPermission="Availability" allowedRoles={['Owner', 'Admin', 'Coach']} />}>
+                <Route path="/availability" element={<CoachAvailabilityPage />} />
               </Route>
 
             </Route>

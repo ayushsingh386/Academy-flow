@@ -8,14 +8,33 @@ interface ProtectedRouteProps {
 }
 
 
+const ROLE_DEFAULTS: Record<string, string[]> = {
+  'Admin': [
+    'Dashboard', 'Leads', 'Demo Management', 'Automation', 'Messages', 'Students', 
+    'Batches', 'Attendance', 'Homework', 'Coaches', 'Coach Intelligence', 
+    'Staff Members', 'Fees & Payments', 'Academy Plan', 'Syllabus', 'Reports', 
+    'Extra Sessions', 'Availability'
+  ],
+  'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard'],
+  'Coach': ['Students', 'Batches', 'Attendance', 'Homework', 'Syllabus', 'Extra Sessions', 'Coach Intelligence', 'Availability'],
+  'Parent': ['Homework', 'Attendance', 'Syllabus']
+};
+
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles, requiredPermission }) => {
-  const { user, role, academy, loading, permissions } = useAuth();
+  const { user, role, academy, loading, permissions: userPermissions } = useAuth();
 
   if (loading) {
-    return <div className="h-screen w-full flex items-center justify-center font-medium">Loading session...</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-600"></div>
+    </div>;
   }
 
-  // Super Admin Bypass - Must be BEFORE role checks to allow administrative cross-navigation
+  // Redirect Coaches away from Dashboard if they end up there
+  if (role === 'Coach' && window.location.pathname === '/dashboard') {
+    return <Navigate to="/availability" replace />;
+  }
+
+  // Super Admin Bypass
   if (role === 'super_admin') {
     return <Outlet />;
   }
@@ -29,10 +48,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles, requiredP
   }
   
   // Permission Check for Staff
-  if (requiredPermission && role !== 'Owner') {
-    const hasBasePermission = permissions?.includes(requiredPermission);
-    const hasGranularPermission = permissions?.some(p => p.startsWith(`${requiredPermission}:`));
-    const hasWildcard = permissions?.includes('*');
+  if (requiredPermission && (role as string) !== 'Owner') {
+    const effectivePermissions = userPermissions && userPermissions.length > 0 
+      ? userPermissions 
+      : (role ? ROLE_DEFAULTS[role] : []);
+
+    const hasBasePermission = effectivePermissions?.includes(requiredPermission);
+    const hasGranularPermission = effectivePermissions?.some(p => p.startsWith(`${requiredPermission}:`));
+    const hasWildcard = effectivePermissions?.includes('*');
 
     if (!hasBasePermission && !hasGranularPermission && !hasWildcard) {
       return <Navigate to="/unauthorized" replace />;
@@ -46,7 +69,6 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles, requiredP
     //   return <Navigate to="/pricing" replace />;
     // }
 
-    // 2. Status Check - Only block if explicitly suspended or rejected
     const status = academy?.status;
     if (status === 'suspended' || status === 'rejected') {
       return <Navigate to="/onboarding/pending" replace />;

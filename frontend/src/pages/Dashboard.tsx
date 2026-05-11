@@ -131,7 +131,18 @@ const SubscriptionBanner: React.FC = () => {
 // ── Main Dashboard ─────────────────────────────────────────────────────
 const DashboardPage = () => {
   const { role, academy, permissions } = useAuth();
-  const hasPermission = (p: string) => role === 'Owner' || (permissions && (permissions.includes(p) || permissions.includes('*')));
+  const hasPermission = (p: string) => {
+    if (role === 'Owner') return true;
+    if (!permissions || permissions.length === 0) return false;
+    if (permissions.includes('*')) return true;
+    if (permissions.includes(p)) return true;
+    // Hierarchical check: if asking for "Dashboard: Stats", "Dashboard" permission is enough
+    if (p.includes(':')) {
+      const parent = p.split(':')[0];
+      if (permissions.includes(parent)) return true;
+    }
+    return false;
+  };
   const navigate = useNavigate();
   const [dbStats, setDbStats] = useState<{
     leadCount: number;
@@ -193,10 +204,14 @@ const DashboardPage = () => {
   }, [academy, loadERP]);
 
   const stats = [
-    { title: 'All Inquiries',  value: dbStats?.leadCount ?? '0',    change: '+0%', isPositive: true,  icon: UserPlus,    color: 'bg-blue-500',    lightColor: 'bg-blue-50' },
-    { title: 'All Students',   value: dbStats?.studentCount ?? '0', change: '+0%', isPositive: true,  icon: Users,       color: 'bg-emerald-500', lightColor: 'bg-emerald-50' },
+    ...(hasPermission('Dashboard: Stats') ? [
+      { title: 'All Inquiries',  value: dbStats?.leadCount ?? '0',    change: '+0%', isPositive: true,  icon: UserPlus,    color: 'bg-blue-500',    lightColor: 'bg-blue-50' },
+      { title: 'All Students',   value: dbStats?.studentCount ?? '0', change: '+0%', isPositive: true,  icon: Users,       color: 'bg-emerald-500', lightColor: 'bg-emerald-50' },
+    ] : []),
     ...(hasPermission('Dashboard: Revenue') ? [{ title: 'Total Collection',    value: `₹${dbStats?.totalRevenue?.toLocaleString() ?? '0'}`, change: '+0%', isPositive: true, icon: DollarSign, color: 'bg-amber-500', lightColor: 'bg-amber-50' }] : []),
-    { title: 'Success Rate',     value: dbStats?.leadCount ? `${((dbStats.studentCount / dbStats.leadCount) * 100).toFixed(1)}%` : '0%', change: '0%', isPositive: true, icon: Target, color: 'bg-purple-500', lightColor: 'bg-purple-50' },
+    ...(hasPermission('Dashboard: Stats') ? [
+      { title: 'Success Rate',     value: dbStats?.leadCount ? `${((dbStats.studentCount / dbStats.leadCount) * 100).toFixed(1)}%` : '0%', change: '0%', isPositive: true, icon: Target, color: 'bg-purple-500', lightColor: 'bg-purple-50' },
+    ] : []),
   ];
 
   const studentLevelData = dbStats?.levels ? [
@@ -237,55 +252,85 @@ const DashboardPage = () => {
       </div>
 
       {/* Quick Actions Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <button 
-          onClick={() => setIsAddLeadOpen(true)}
-          className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-blue-200 hover:shadow-lg hover:shadow-blue-500/5 transition-all group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all">
-              <Magnet size={18} />
+      {hasPermission('Dashboard: Operations') && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <button 
+            onClick={() => setIsAddLeadOpen(true)}
+            className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-blue-200 hover:shadow-lg hover:shadow-blue-500/5 transition-all group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all">
+                <Magnet size={18} />
+              </div>
+              <div className="text-left">
+                <p className="text-xs font-bold text-slate-900">Add Inquiry</p>
+                <p className="text-[10px] text-slate-400 font-medium">New prospect</p>
+              </div>
             </div>
-            <div className="text-left">
-              <p className="text-xs font-bold text-slate-900">Add Inquiry</p>
-              <p className="text-[10px] text-slate-400 font-medium">New lead record</p>
-            </div>
-          </div>
-          <Plus size={16} className="text-slate-300 group-hover:text-blue-600 transition-colors" />
-        </button>
+            <Plus size={14} className="text-slate-300 group-hover:text-blue-600" />
+          </button>
 
-        <button 
-          onClick={() => setIsAddStudentOpen(true)}
-          className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-emerald-200 hover:shadow-lg hover:shadow-emerald-500/5 transition-all group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-all">
-              <UserPlus size={18} />
+          <button 
+            onClick={() => setIsAddStudentOpen(true)}
+            className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-emerald-200 hover:shadow-lg hover:shadow-emerald-500/5 transition-all group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-all">
+                <CheckCircle size={18} />
+              </div>
+              <div className="text-left">
+                <p className="text-xs font-bold text-slate-900">Enrollment</p>
+                <p className="text-[10px] text-slate-400 font-medium">Convert inquiry</p>
+              </div>
             </div>
-            <div className="text-left">
-              <p className="text-xs font-bold text-slate-900">Add Student</p>
-              <p className="text-[10px] text-slate-400 font-medium">Enrol new student</p>
-            </div>
-          </div>
-          <Plus size={16} className="text-slate-300 group-hover:text-emerald-600 transition-colors" />
-        </button>
+            <Plus size={14} className="text-slate-300 group-hover:text-emerald-600" />
+          </button>
 
-        <button 
-          onClick={() => navigate('/attendance-monthly')}
-          className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-amber-200 hover:shadow-lg hover:shadow-amber-500/5 transition-all group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-all">
-              <CheckCircle size={18} />
+          <button 
+            onClick={() => navigate('/demos')}
+            className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-amber-200 hover:shadow-lg hover:shadow-amber-500/5 transition-all group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-all">
+                <Calendar size={18} />
+              </div>
+              <div className="text-left">
+                <p className="text-xs font-bold text-slate-900">Demo Calendar</p>
+                <p className="text-[10px] text-slate-400 font-medium">View sessions</p>
+              </div>
             </div>
-            <div className="text-left">
-              <p className="text-xs font-bold text-slate-900">Attendance</p>
-              <p className="text-[10px] text-slate-400 font-medium">Mark student presence</p>
-            </div>
-          </div>
-          <ChevronRight size={16} className="text-slate-300 group-hover:text-amber-600 transition-colors" />
-        </button>
-      </div>
+            <ChevronRight size={14} className="text-slate-300 group-hover:text-amber-600" />
+          </button>
+        </div>
+      )}
+
+      {/* Main Stats Grid */}
+      {hasPermission('Dashboard: Stats') && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {dbStats ? stats.map((stat, i) => (
+            <motion.div
+              key={stat.title}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.1 }}
+              className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-xl shadow-slate-200/40 group hover:border-blue-100 transition-all"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <div className={`p-3 rounded-2xl ${stat.lightColor} ${stat.color.replace('bg-', 'text-')} transition-all group-hover:scale-110`}>
+                  <stat.icon size={20} />
+                </div>
+                <div className={`flex items-center gap-1 px-2 py-1 rounded-lg ${stat.isPositive ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'} text-[10px] font-bold`}>
+                  {stat.change}
+                </div>
+              </div>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{stat.title}</p>
+              <h3 className="text-3xl font-bold text-slate-900 mt-1 tabular-nums">{stat.value}</h3>
+            </motion.div>
+          )) : (
+            [...Array(4)].map((_, i) => <SkeletonStat key={i} />)
+          )}
+        </div>
+      )}
 
       {/* Subscription Banner */}
       <SubscriptionBanner />

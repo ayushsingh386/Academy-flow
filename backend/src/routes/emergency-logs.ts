@@ -1,5 +1,6 @@
 import express, { Response } from 'express';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 
 const router = express.Router();
@@ -73,7 +74,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
 });
 
 // ── PATCH /emergency-logs/:id — resolve or update ────────────
-router.patch('/:id', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res: Response) => {
+router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;

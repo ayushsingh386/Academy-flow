@@ -20,6 +20,7 @@ interface Coach {
   time_slot?: string;
   availability_status?: 'Available' | 'Not Available' | 'Class' | 'Demo';
   completed_sessions?: number;
+  is_frozen?: boolean;
 }
 
 const CoachesPage: React.FC = () => {
@@ -84,6 +85,19 @@ const CoachesPage: React.FC = () => {
       case 'Class': return { color: 'text-blue-600', bg: 'bg-blue-50', dot: 'bg-blue-500' };
       case 'Demo': return { color: 'text-amber-600', bg: 'bg-amber-50', dot: 'bg-amber-500' };
       default: return { color: 'text-emerald-600', bg: 'bg-emerald-50', dot: 'bg-emerald-500' };
+    }
+  };
+  
+  const toggleFreeze = async (coach: Coach) => {
+    try {
+      await fetchWithAuth(`/coaches/${coach.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ is_frozen: !coach.is_frozen })
+      });
+      toast(`Availability ${!coach.is_frozen ? 'frozen' : 'unfrozen'} successfully`, 'success');
+      loadCoaches();
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error');
     }
   };
 
@@ -179,6 +193,11 @@ const CoachesPage: React.FC = () => {
                       <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
                         {coach.specialization || 'Chess Coach'}
                       </span>
+                      {coach.is_frozen && (
+                        <span className="flex items-center gap-1 px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-widest bg-amber-50 text-amber-600 border border-amber-200">
+                          <Shield size={8} /> Frozen
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -213,6 +232,12 @@ const CoachesPage: React.FC = () => {
                             className="w-full px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-slate-600 hover:text-amber-600 hover:bg-amber-50 flex items-center gap-3 transition-colors">
                             <Clock size={14} /> Toggle Status
                           </button>
+                          {(role === 'Admin' || role === 'Owner') && (
+                            <button onClick={() => { toggleFreeze(coach); setActiveMenu(null); }}
+                              className="w-full px-4 py-2.5 text-left text-[10px] font-semibold uppercase tracking-widest text-slate-600 hover:text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors">
+                              <Shield size={14} /> {coach.is_frozen ? 'Unfreeze Schedule' : 'Freeze Schedule'}
+                            </button>
+                          )}
                           <div className="my-1 border-t border-slate-50" />
                           {(role === 'Admin' || role === 'Owner') && (
                             <button onClick={() => { handleDelete(coach.id); setActiveMenu(null); }}

@@ -40,7 +40,7 @@ const Login: React.FC = () => {
         } else if (role === 'Owner' || role === 'Admin') {
           navigate('/dashboard');
         } else if (role === 'Coach') {
-          navigate('/students');
+          navigate('/availability');
         } else if (role === 'Sales Person') {
           navigate('/leads');
         } else {
@@ -59,7 +59,7 @@ const Login: React.FC = () => {
       toast('Login successful', 'success');
       
       const role = result.user?.role || 'Staff';
-      if (role === 'Coach') window.location.href = '/students';
+      if (role === 'Coach') window.location.href = '/availability';
       else if (role === 'Sales Person') window.location.href = '/leads';
       else window.location.href = '/dashboard';
       

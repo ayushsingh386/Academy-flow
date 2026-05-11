@@ -1,6 +1,7 @@
 import express, { Response } from 'express';
 import { createClient } from '@supabase/supabase-js';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 import { generateMonthlyReport } from '../services/reportGenerationService';
 import { generatePDFBuffer, uploadToSupabase } from '../services/pdfService';
@@ -17,7 +18,7 @@ const supabaseAdmin = createClient(
  * @desc    Generate a single student's monthly report using AI
  * @access  Private (Owner, Admin, Coach)
  */
-router.post('/generate', requireAuth, requireRole(['Owner', 'Admin', 'Coach']), async (req: AuthRequest, res: Response) => {
+router.post('/generate', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   const { student_id, year_month, coach_notes } = req.body;
   
   if (!student_id || !year_month) {
@@ -36,7 +37,7 @@ router.post('/generate', requireAuth, requireRole(['Owner', 'Admin', 'Coach']), 
  * @desc    Generate reports for entire batch (staggered)
  * @access  Private (Owner, Admin)
  */
-router.post('/generate-batch', requireAuth, requireRole(['Owner', 'Admin']), async (req: AuthRequest, res: Response) => {
+router.post('/generate-batch', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   const { batch_id, year_month } = req.body;
   
   if (!year_month) {
@@ -114,7 +115,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
  * @desc    Approve a draft report
  * @access  Private (Owner, Admin, Coach)
  */
-router.patch('/:id/approve', requireAuth, requireRole(['Owner', 'Admin', 'Coach']), async (req: AuthRequest, res: Response) => {
+router.patch('/:id/approve', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   const { coach_personal_note } = req.body;
   
   const { error } = await supabaseAdmin
@@ -135,7 +136,7 @@ router.patch('/:id/approve', requireAuth, requireRole(['Owner', 'Admin', 'Coach'
  * @desc    Generate PDF and publish report to parents
  * @access  Private (Owner, Admin, Coach)
  */
-router.post('/:id/publish', requireAuth, requireRole(['Owner', 'Admin', 'Coach']), async (req: AuthRequest, res: Response) => {
+router.post('/:id/publish', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   try {
     const { coach_personal_note } = req.body;
 

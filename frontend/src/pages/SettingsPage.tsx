@@ -50,12 +50,31 @@ const SETTINGS_TABS = [
 ];
 
 const MODULES = [
-  'Dashboard', 'Dashboard: AI', 'Dashboard: Stats', 'Dashboard: Revenue', 'Dashboard: Analytics', 'Dashboard: Tasks', 'Dashboard: Operations',
-  'Leads', 'Demo Management', 'Automation', 'Messages',
-  'Students', 'Batches', 'Attendance', 'Homework', 
-  'Coaches', 'Coach Intelligence', 'Staff Members', 
-  'Fees & Payments', 'Academy Plan', 
-  'Syllabus', 'Reports', 'Emergency Logs', 'Extra Sessions'
+  'Dashboard', 
+  'Dashboard: AI', 
+  'Dashboard: Stats', 
+  'Dashboard: Revenue', 
+  'Dashboard: Analytics', 
+  'Dashboard: Tasks', 
+  'Dashboard: Operations',
+  'Leads',
+  'Demo Management',
+  'Automation',
+  'Messages',
+  'Students',
+  'Batches',
+  'Attendance',
+  'Homework',
+  'Coaches',
+  'Availability',
+  'Coach Intelligence',
+  'Staff Members',
+  'Fees & Payments',
+  'Academy Plan',
+  'Syllabus',
+  'Reports',
+  'Emergency Logs',
+  'Extra Sessions'
 ];
 
 const SettingsPage: React.FC = () => {

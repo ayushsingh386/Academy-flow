@@ -1,5 +1,6 @@
 import express from 'express';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 import { triggerDemoWhatsApp } from '../utils/whatsapp';
 import { sendSuccess, sendError } from '../utils/response';
 import { AutomationService } from '../services/automation-service';
@@ -104,7 +105,7 @@ async function validateBooking(supabase: SupabaseClient, coachId: string, academ
   return { valid: true };
 }
 
-router.post('/', requireAuth, requireRole(['Admin', 'Sales Person']), async (req: AuthRequest, res) => {
+router.post('/', requireAuth, requireRole('SALES'), async (req: AuthRequest, res) => {
   try {
     const { lead_id, coach_id, demo_time, demo_link, notes } = req.body;
     const { academyId } = req;
@@ -239,7 +240,7 @@ router.post('/:id/feedback', requireAuth, async (req: AuthRequest, res) => {
   }
 });
 
-router.post('/:id/convert', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+router.post('/:id/convert', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
   try {
     const { id } = req.params;
     const { decision } = req.body;
@@ -256,7 +257,7 @@ router.post('/:id/convert', requireAuth, requireRole(['Admin']), async (req: Aut
   }
 });
 
-router.delete('/:id', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res) => {
+router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
   try {
     const { error } = await req.supabase!.from('demos').delete().match({ id: req.params.id, academy_id: req.academyId });
     if (error) throw error;

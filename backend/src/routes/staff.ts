@@ -1,12 +1,13 @@
 import express, { Response } from 'express';
 import bcrypt from 'bcryptjs';
 import { sendSuccess, sendError } from '../utils/response';
-import { AuthRequest, requireAuth, requireRole } from '../middleware/auth';
+import { AuthRequest, requireAuth } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 
 const router = express.Router();
 
 // Get all staff members (Owner only)
-router.get('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, res: Response) => {
+router.get('/', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res: Response) => {
     try {
         const { academyId } = req;
         const { data, error } = await req.supabase!
@@ -24,7 +25,7 @@ router.get('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, re
 });
 
 // Add new staff member (Owner only)
-router.post('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, res: Response) => {
+router.post('/', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res: Response) => {
     const { username, password, full_name, role, email, phone, experience_years, specialization, permissions } = req.body;
     const { academyId } = req;
 
@@ -98,7 +99,7 @@ router.post('/', requireAuth, requireRole(['Owner']), async (req: AuthRequest, r
 });
 
 // Update staff member (Owner only)
-router.patch('/:id', requireAuth, requireRole(['Owner']), async (req: AuthRequest, res: Response) => {
+router.patch('/:id', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const { academyId } = req;
     const { full_name, role, is_active, email, phone, password, experience_years, specialization, permissions } = req.body;
@@ -151,7 +152,7 @@ router.patch('/:id', requireAuth, requireRole(['Owner']), async (req: AuthReques
 });
 
 // Get staff login history (Owner only)
-router.get('/history', requireAuth, requireRole(['Owner']), async (req: AuthRequest, res: Response) => {
+router.get('/history', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res: Response) => {
     try {
         const { academyId } = req;
         const { data, error } = await req.supabase!
@@ -170,7 +171,7 @@ router.get('/history', requireAuth, requireRole(['Owner']), async (req: AuthRequ
 });
 
 // Delete staff member (Owner only)
-router.delete('/:id', requireAuth, requireRole(['Owner']), async (req: AuthRequest, res: Response) => {
+router.delete('/:id', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const { academyId } = req;
 

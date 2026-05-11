@@ -1,5 +1,6 @@
 import express, { Response } from 'express';
-import { requireAuth, requireRole, AuthRequest } from '../middleware/auth';
+import { requireAuth, AuthRequest } from '../middleware/auth';
+import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 
 const router = express.Router();
@@ -28,7 +29,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
 });
 
 // ── POST /extra-sessions — schedule makeup class ─────────────
-router.post('/', requireAuth, requireRole(['Admin', 'Coach']), async (req: AuthRequest, res: Response) => {
+router.post('/', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   try {
     const { student_id, coach_id, batch_id, scheduled_at, duration_minutes, reason, notes, meeting_link } = req.body;
     const { academyId } = req;
@@ -60,7 +61,7 @@ router.post('/', requireAuth, requireRole(['Admin', 'Coach']), async (req: AuthR
 });
 
 // ── PATCH /extra-sessions/:id — update status ────────────────
-router.patch('/:id', requireAuth, requireRole(['Admin', 'Coach']), async (req: AuthRequest, res: Response) => {
+router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -83,7 +84,7 @@ router.patch('/:id', requireAuth, requireRole(['Admin', 'Coach']), async (req: A
 });
 
 // ── DELETE /extra-sessions/:id ───────────────────────────────
-router.delete('/:id', requireAuth, requireRole(['Admin']), async (req: AuthRequest, res: Response) => {
+router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;

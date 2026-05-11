@@ -4,7 +4,8 @@ import {
   LayoutDashboard, BookOpen, X,
   PlusSquare, ChevronLeft, ChevronRight,
   Layers, IndianRupee, Crown, Send, PieChart, CheckCircle2, AlertTriangle,
-  UserCheck, Magnet, ShieldCheck, LogOut, PlayCircle, Users, PenTool, Zap, Brain
+  UserCheck, Magnet, ShieldCheck, LogOut, PlayCircle, Users, PenTool, Zap, Brain,
+  Calendar
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
@@ -23,9 +24,10 @@ const NAV_ITEMS = [
   { to: '/attendance-monthly', icon: CheckCircle2,    label: 'Attendance',     section: 'operations' },
   { to: '/assignments',        icon: PenTool,         label: 'Homework',       section: 'operations' },
   
-  // Team
+  // Team & Management
   { to: '/coaches',            icon: UserCheck,       label: 'Coaches',              section: 'team' },
-  { to: '/coach-intelligence', icon: Brain,           label: 'Coach Intelligence',   section: 'team' },
+  { to: '/coach-intelligence', icon: Brain,           label: 'Coach Intelligence',   section: 'coach' },
+  { to: '/availability',       icon: Calendar,        label: 'Availability',         section: 'coach' },
   { to: '/settings?tab=users', icon: ShieldCheck,     label: 'Staff Members',        section: 'team' },
   
   // Accounts
@@ -111,26 +113,28 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
     </div>
   );
 
-  const filterItems = (items: readonly typeof NAV_ITEMS[number][]) => {
-    if (role === 'Owner' || role === 'super_admin') return items;
+  const shouldShow = (item: typeof NAV_ITEMS[number]) => {
+    if (role === 'Owner' || role === 'super_admin') return true;
+    
+    // Explicitly hide Dashboard from Coaches
+    if (role === 'Coach' && item.label === 'Dashboard') return false;
+    
+    // Explicitly show Availability to Coaches
+    if (role === 'Coach' && item.label === 'Availability') return true;
 
-    // Permissions now always exist because AuthProvider provides ROLE_DEFAULTS
-    return items.filter(item => {
-      const hasBasePermission = permissions.includes(item.label);
-      const hasGranularPermission = permissions.some(p => p.startsWith(`${item.label}:`));
-      const hasWildcard = permissions.includes('*');
-
-      return hasBasePermission || hasGranularPermission || hasWildcard;
-    });
+    const hasBasePermission = permissions.includes(item.label);
+    const hasGranularPermission = permissions.some(p => p.startsWith(`${item.label}:`));
+    const hasWildcard = permissions.includes('*');
+    return hasBasePermission || hasGranularPermission || hasWildcard;
   };
 
-
-  const overview   = filterItems(NAV_ITEMS.filter(i => i.section === 'overview'));
-  const crm        = filterItems(NAV_ITEMS.filter(i => i.section === 'crm'));
-  const operations = filterItems(NAV_ITEMS.filter(i => i.section === 'operations'));
-  const team       = filterItems(NAV_ITEMS.filter(i => i.section === 'team'));
-  const finance    = filterItems(NAV_ITEMS.filter(i => i.section === 'finance'));
-  const admin      = filterItems(NAV_ITEMS.filter(i => i.section === 'admin'));
+  const overview = NAV_ITEMS.filter(item => item.section === 'overview' && shouldShow(item));
+  const crm = NAV_ITEMS.filter(item => item.section === 'crm' && shouldShow(item));
+  const operations = NAV_ITEMS.filter(item => item.section === 'operations' && shouldShow(item));
+  const coachZone = NAV_ITEMS.filter(item => item.section === 'coach' && shouldShow(item));
+  const team = NAV_ITEMS.filter(item => item.section === 'team' && shouldShow(item));
+  const admin = NAV_ITEMS.filter(item => item.section === 'admin' && shouldShow(item));
+  const finance = NAV_ITEMS.filter(item => item.section === 'finance' && shouldShow(item));
 
   return (
     <>
@@ -210,9 +214,10 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           className={`flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar pb-4 ${collapsed ? 'px-2 pt-2' : 'px-3 pt-1'}`}
         >
           {overview.length > 0 && renderSection('Overview', overview)}
+          {coachZone.length > 0 && renderSection('Coach Corner', coachZone)}
           {crm.length > 0 && renderSection('Growth', crm)}
           {operations.length > 0 && renderSection('School Operations', operations)}
-          {team.length > 0 && renderSection('Team', team)}
+          {team.length > 0 && renderSection('Staff & Team', team)}
           {finance.length > 0 && renderSection('Finance', finance)}
           {admin.length > 0 && renderSection('Resources & Admin', admin)}
         </nav>
