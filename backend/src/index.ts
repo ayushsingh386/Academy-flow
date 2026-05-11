@@ -159,6 +159,20 @@ app.use('/api/assignments', assignmentsRouter);
 app.use('/api/communications', communicationsRouter);
 app.use('/api/attendance-sessions', attendanceSessionsRouter);
 app.use('/api/queries', queriesRouter);
+// Health check
+app.get('/api/health-check', (req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    env: {
+      has_jwt_secret: !!process.env.JWT_SECRET,
+      jwt_secret_len: process.env.JWT_SECRET?.length,
+      has_supabase_url: !!process.env.SUPABASE_URL,
+      node_env: process.env.NODE_ENV
+    }
+  });
+});
+
 app.use('/api/auth', authRouter);
 app.use('/api/staff', staffRouter);
 app.use('/api/saas', saasRouter);

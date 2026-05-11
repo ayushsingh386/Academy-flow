@@ -26,8 +26,8 @@ const NAV_ITEMS = [
   
   // Team & Management
   { to: '/coaches',            icon: UserCheck,       label: 'Coaches',              section: 'team' },
-  { to: '/coach-intelligence', icon: Brain,           label: 'Coach Intelligence',   section: 'coach' },
-  { to: '/availability',       icon: Calendar,        label: 'Availability',         section: 'coach' },
+  { to: '/coach-intelligence', icon: Brain,           label: 'Coach Intelligence',   section: 'team' },
+  { to: '/availability',       icon: Calendar,        label: 'Availability',         section: 'team' },
   { to: '/settings?tab=users', icon: ShieldCheck,     label: 'Staff Members',        section: 'team' },
   
   // Accounts
@@ -114,7 +114,12 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
   );
 
   const shouldShow = (item: typeof NAV_ITEMS[number]) => {
-    if (role === 'Owner' || role === 'super_admin') return true;
+    if (role === 'super_admin') return true;
+    
+    // Explicitly hide Availability from Owners and Admins (it's for self-management by Coaches)
+    if ((role === 'Owner' || role === 'Admin') && item.label === 'Availability') return false;
+
+    if (role === 'Owner' || role === 'Admin') return true;
     
     // Explicitly hide Dashboard from Coaches
     if (role === 'Coach' && item.label === 'Dashboard') return false;
@@ -131,7 +136,6 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
   const overview = NAV_ITEMS.filter(item => item.section === 'overview' && shouldShow(item));
   const crm = NAV_ITEMS.filter(item => item.section === 'crm' && shouldShow(item));
   const operations = NAV_ITEMS.filter(item => item.section === 'operations' && shouldShow(item));
-  const coachZone = NAV_ITEMS.filter(item => item.section === 'coach' && shouldShow(item));
   const team = NAV_ITEMS.filter(item => item.section === 'team' && shouldShow(item));
   const admin = NAV_ITEMS.filter(item => item.section === 'admin' && shouldShow(item));
   const finance = NAV_ITEMS.filter(item => item.section === 'finance' && shouldShow(item));
@@ -214,7 +218,6 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           className={`flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar pb-4 ${collapsed ? 'px-2 pt-2' : 'px-3 pt-1'}`}
         >
           {overview.length > 0 && renderSection('Overview', overview)}
-          {coachZone.length > 0 && renderSection('Coach Corner', coachZone)}
           {crm.length > 0 && renderSection('Growth', crm)}
           {operations.length > 0 && renderSection('School Operations', operations)}
           {team.length > 0 && renderSection('Staff & Team', team)}

@@ -2,6 +2,8 @@ import { Router, Response } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { sendSuccess, sendError } from '../utils/response';
 
+import { requireRole } from '../middleware/require-role';
+
 const router = Router();
 
 /**
@@ -32,7 +34,7 @@ router.get('/:coachId', requireAuth, async (req: AuthRequest, res: Response) => 
  * Bulk upsert: replaces ALL availability slots for a coach
  * Body: { slots: [{ day_of_week, start_time, end_time, is_available }] }
  */
-router.put('/:coachId', requireAuth, async (req: AuthRequest, res: Response) => {
+router.put('/:coachId', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { coachId } = req.params;
     const { slots } = req.body;

@@ -6,8 +6,8 @@ import { requireRole } from '../middleware/require-role';
 
 const router = express.Router();
 
-// Get all staff members (Owner only)
-router.get('/', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res: Response) => {
+// Get all staff members (Admin and Owner can view)
+router.get('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
     try {
         const { academyId } = req;
         const { data, error } = await req.supabase!
@@ -25,7 +25,7 @@ router.get('/', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res:
 });
 
 // Add new staff member (Owner only)
-router.post('/', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res: Response) => {
+router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
     const { username, password, full_name, role, email, phone, experience_years, specialization, permissions } = req.body;
     const { academyId } = req;
 
@@ -60,7 +60,8 @@ router.post('/', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res
                 phone,
                 experience_years: experience_years ? parseInt(experience_years) : 0,
                 specialization,
-                is_active: true
+                is_active: true,
+                // permissions: permissions || [] // Temporarily disabled until column is added to DB
             })
             .select('id, username, full_name, email, phone, role, academy_id, is_active, created_at')
             .single();
@@ -98,7 +99,7 @@ router.post('/', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res
 });
 
 // Update staff member (Owner only)
-router.patch('/:id', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res: Response) => {
+router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const { academyId } = req;
     const { full_name, role, is_active, email, phone, password, experience_years, specialization, permissions } = req.body;
@@ -107,7 +108,7 @@ router.patch('/:id', requireAuth, requireRole('OWNER'), async (req: AuthRequest,
         const updateData: any = { full_name, role, is_active, email, phone };
         if (experience_years !== undefined) updateData.experience_years = parseInt(experience_years) || 0;
         if (specialization !== undefined) updateData.specialization = specialization;
-        // if (permissions !== undefined) updateData.permissions = permissions;
+        // if (permissions !== undefined) updateData.permissions = permissions; // Temporarily disabled until column is added to DB
         
         if (password) {
             updateData.password_hash = await bcrypt.hash(password, 10);
@@ -170,7 +171,7 @@ router.get('/history', requireAuth, requireRole('OWNER'), async (req: AuthReques
 });
 
 // Delete staff member (Owner only)
-router.delete('/:id', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res: Response) => {
+router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const { academyId } = req;
 

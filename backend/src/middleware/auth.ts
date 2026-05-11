@@ -100,7 +100,10 @@ export const tenantMiddleware = async (req: AuthRequest, res: Response, next: Ne
 
 export const requireAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
+  const academyHeader = req.headers['x-academy-id'] as string;
+  
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    console.warn('[Auth] No token provided in Authorization header');
     return res.status(401).json({ error: 'Unauthorized: No token provided' });
   }
 
@@ -109,7 +112,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
   try {
     // 1. Try Staff JWT first (Internal system)
     try {
-      const decoded = jwt.verify(token, JWT_SECRET) as {
+      const decoded = jwt.verify(token, JWT_SECRET!) as {
         id: string;
         username: string;
         role: UserRole;
@@ -117,7 +120,9 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         type: string;
         permissions?: string[];
       };
+      
       if (decoded && decoded.type === 'staff') {
+        // console.log('[Auth] Valid Staff JWT verified for:', decoded.username);
         req.user = { id: decoded.id, username: decoded.username };
         req.role = decoded.role;
         req.academyId = decoded.academyId;
@@ -128,39 +133,70 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         req.supabase = getSupabase(); 
         return next();
       }
-    } catch {
-      // Not a valid staff token, proceed to Supabase check
-    }
+    } catch (jwtError) {
+        // Log details if it's likely a staff token (has our custom claims)
+        const decodedAnyway = jwt.decode(token) as any;
+        if (decodedAnyway && decodedAnyway.type === 'staff') {
+          console.error('[Auth] Staff JWT verification failed:', (jwtError as Error).message);
+          console.error('[Auth] Token prefix:', token.substring(0, 15), '... Secret length:', JWT_SECRET?.length);
+        }
+      }
 
-    // 2. Fetch from Supabase
-    const { data: { user: sbUser }, error } = await supabase.auth.getUser(token);
-    if (error || !sbUser) {
+      // 2. Fetch from Supabase
+      try {
+        // Use the user's token with Supabase to get user details
+        const { data: { user: sbUser }, error } = await supabase.auth.getUser(token);
+        if (error || !sbUser) {
+          // Check if this was supposed to be a staff token
+          const decodedAnyway = jwt.decode(token) as any;
+          const isStaffIntent = decodedAnyway && decodedAnyway.type === 'staff';
+          
+          console.error('[Auth] Auth failed.', {
+            isStaffToken: isStaffIntent,
+            sbError: error?.message || 'No user returned',
+            academyHeader
+          });
+
+          return res.status(401).json({ 
+            error: 'Unauthorized: Invalid token', 
+            details: isStaffIntent 
+              ? 'Staff session expired or invalid secret. Please log in again.' 
+              : (error?.message || 'Supabase could not verify this token')
+          });
+        }
+
+      const role = (sbUser.user_metadata?.role || 'Owner') as UserRole;
+      const permissions = sbUser.user_metadata?.permissions || ROLE_DEFAULTS[sbUser.user_metadata?.role || 'Owner'] || ['Dashboard'];
+
+      req.user = {
+        id: sbUser.id,
+        username: sbUser.email || '',
+        email: sbUser.email || '',
+        role,
+        academyId: sbUser.user_metadata?.academy_id || sbUser.app_metadata?.academy_id || null,
+        permissions
+      } as any;
+      
+      req.role = role;
+      req.permissions = permissions;
+    } catch (sbError: any) {
+      console.error('[Auth] Critical error during Supabase verification:', sbError.message);
       return res.status(401).json({ error: 'Unauthorized: Invalid token' });
     }
-    const user = sbUser;
-
-    req.user = user;
-    req.role = (user.user_metadata?.role || user.app_metadata?.role || 'Owner') as UserRole; 
-    
-    // permissions prioritization: user_metadata > app_metadata > role_defaults
-    req.permissions = user.user_metadata?.permissions || 
-                      user.app_metadata?.permissions || 
-                      ROLE_DEFAULTS[req.role] || 
-                      ['Dashboard'];
 
     req.isStaff = false;
     req.supabase = getSupabase(token);
     
     // 3. Extract tenant claim from JWT
-    const sessionId = user.app_metadata?.academy_id || user.user_metadata?.academy_id;
+    const sessionId = req.academyId;
 
     // 4. Dual Validation Security Check
     // Compare subdomain-derived academyId (if present) with JWT claim
     if (req.academyId && sessionId && req.academyId !== sessionId) {
       auditLog({
         academyId: req.academyId,
-        actorId: user.id,
-        actorEmail: user.email,
+        actorId: req.user?.id || 'unknown',
+        actorEmail: (req.user as any)?.email || 'unknown',
         action: 'SECURITY_VIOLATION',
         resourceType: 'TENANT',
         metadata: {
@@ -172,7 +208,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         }
       });
 
-      console.warn(`[Security Violation] User ${user.email} blocked from accessing ${req.academyId} using token for ${sessionId}`);
+      console.warn(`[Security Violation] User ${(req.user as any)?.email} blocked from accessing ${req.academyId} using token for ${sessionId}`);
 
       return res.status(403).json({ 
         error: 'Access Denied', 
@@ -190,7 +226,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
       const { data: ownedAcademy } = await supabase
         .from('academies')
         .select('id')
-        .eq('owner_user_id', user.id)
+        .eq('owner_user_id', req.user?.id)
         .maybeSingle();
       
       if (ownedAcademy) {
@@ -206,7 +242,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
                           (req.role === 'Owner' && (originalUrl.includes('/api/academies/settings') || originalUrl.includes('/api/auth/me')));
 
     if (!req.academyId && !isProvisioning && req.role !== 'super_admin') {
-      console.error(`[Auth] No academy context for user ${user.email} on ${req.path}`);
+      console.error(`[Auth] No academy context for user ${(req.user as any)?.email} on ${req.path}`);
       return res.status(403).json({ error: 'Academy context required. Please contact support.' });
     }
 
