@@ -13,6 +13,14 @@ interface StaffJWTPayload {
   exp: number;
 }
 
+const ROLE_DEFAULTS: Record<string, string[]> = {
+  'Owner': ['*'],
+  'Admin': ['Dashboard', 'Leads', 'Demo Management', 'Automation', 'Messages', 'Students', 'Batches', 'Attendance', 'Homework', 'Coaches', 'Coach Intelligence', 'Staff Members', 'Fees & Payments', 'Academy Plan', 'Syllabus', 'Reports', 'Emergency Logs', 'Extra Sessions'],
+  'Coach': ['Dashboard', 'Students', 'Batches', 'Attendance', 'Homework', 'Syllabus', 'Extra Sessions', 'Coach Intelligence'],
+  'Sales Person': ['Dashboard', 'Leads', 'Demo Management', 'Messages'],
+  'Parent': ['Dashboard']
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<Role | null>(null);
@@ -144,7 +152,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(currentUser);
         const userRole = (currentUser?.user_metadata?.role ?? 'Owner') as Role;
         setRole(userRole);
-        setPermissions(currentUser?.user_metadata?.permissions ?? []);
+        
+        // Use defaults if permissions are missing or empty
+        const userPermissions = currentUser?.user_metadata?.permissions;
+        setPermissions(userPermissions && userPermissions.length > 0 
+          ? userPermissions 
+          : (ROLE_DEFAULTS[userRole] || ['Dashboard'])
+        );
         let academyId = currentUser?.user_metadata?.academy_id;
         
         if (!academyId && userRole === 'Owner') {
@@ -190,7 +204,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (decoded.exp * 1000 > Date.now()) {
               setUser({ id: decoded.id, email: decoded.username } as User);
               setRole(decoded.role as Role);
-              setPermissions(decoded.permissions || []);
+              
+              // Use defaults if permissions are missing or empty
+              setPermissions(decoded.permissions && decoded.permissions.length > 0 
+                ? decoded.permissions 
+                : (ROLE_DEFAULTS[decoded.role] || ['Dashboard'])
+              );
               if (decoded.academyId) await fetchAcademyDetails(decoded.academyId);
               setLoading(false);
               return;

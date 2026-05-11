@@ -107,11 +107,11 @@ const App: React.FC = () => {
                 <Route path="/dashboard" element={<DashboardPage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Staff Members" allowedRoles={['Owner', 'Admin']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Staff Members" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/staff" element={<Navigate to="/settings?tab=users" replace />} />
               </Route>
               
-              <Route element={<ProtectedRoute requiredPermission="Reports" allowedRoles={['Owner', 'Admin']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Reports" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/reports" element={<ReportsPage />} />
               </Route>
 
@@ -129,32 +129,32 @@ const App: React.FC = () => {
                 <Route path="/subscription" element={<Navigate to="/settings?tab=billing" replace />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Fees & Payments" allowedRoles={['Owner', 'Admin']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Fees & Payments" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/payments" element={<PaymentsPage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Attendance" allowedRoles={['Owner', 'Admin']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Attendance" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/attendance-monthly" element={<AttendancePage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Messages" allowedRoles={['Owner', 'Admin']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Messages" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/communications" element={<CommunicationsPage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Automation" allowedRoles={['Owner', 'Admin']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Automation" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/automation" element={<AutomationPage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Emergency Logs" allowedRoles={['Owner', 'Admin']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Emergency Logs" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/emergency-log" element={<EmergencyLogPage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Students" allowedRoles={['Owner', 'Admin', 'Coach']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Students" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/students" element={<StudentsPage />} />
                 <Route path="/students/:id" element={<StudentProfile />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Syllabus" allowedRoles={['Owner', 'Admin', 'Coach']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Syllabus" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/syllabus" element={<SyllabusPage />} />
               </Route>
 
