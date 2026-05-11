@@ -23,6 +23,14 @@ const CACHE_TTL = 30000; // 30 seconds
 
 export type UserRole = 'Owner' | 'Admin' | 'Sales Person' | 'Coach' | 'Parent' | 'super_admin';
 
+const ROLE_DEFAULTS: Record<string, string[]> = {
+  'Owner': ['*'],
+  'Admin': ['Dashboard', 'Leads', 'Demo Management', 'Automation', 'Messages', 'Students', 'Batches', 'Attendance', 'Homework', 'Coaches', 'Coach Intelligence', 'Staff Members', 'Fees & Payments', 'Academy Plan', 'Syllabus', 'Reports', 'Emergency Logs', 'Extra Sessions'],
+  'Coach': ['Dashboard', 'Students', 'Batches', 'Attendance', 'Homework', 'Syllabus', 'Extra Sessions', 'Coach Intelligence'],
+  'Sales Person': ['Dashboard', 'Leads', 'Demo Management', 'Messages'],
+  'Parent': ['Dashboard']
+};
+
 export interface AcademyInfo {
   id: string;
   academy_name?: string;
@@ -107,7 +115,9 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
         req.user = { id: decoded.id, username: decoded.username };
         req.role = decoded.role;
         req.academyId = decoded.academyId;
-        req.permissions = decoded.permissions || [];
+        req.permissions = decoded.permissions && decoded.permissions.length > 0 
+          ? decoded.permissions 
+          : (ROLE_DEFAULTS[decoded.role] || ['Dashboard']);
         req.isStaff = true;
         req.supabase = getSupabase(); 
         return next();
@@ -125,7 +135,13 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
 
     req.user = user;
     req.role = (user.user_metadata?.role || user.app_metadata?.role || 'Owner') as UserRole; 
-    req.permissions = user.user_metadata?.permissions || user.app_metadata?.permissions || (req.role === 'Owner' ? ['*'] : []);
+    
+    // permissions prioritization: user_metadata > app_metadata > role_defaults
+    req.permissions = user.user_metadata?.permissions || 
+                      user.app_metadata?.permissions || 
+                      ROLE_DEFAULTS[req.role] || 
+                      ['Dashboard'];
+
     req.isStaff = false;
     req.supabase = getSupabase(token);
     

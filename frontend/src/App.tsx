@@ -103,7 +103,7 @@ const App: React.FC = () => {
           <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
             <Route element={<Layout><Outlet /></Layout>}>
               
-              <Route element={<ProtectedRoute requiredPermission="Dashboard" allowedRoles={['Owner', 'Admin']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Dashboard" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
               </Route>
 
