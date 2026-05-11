@@ -130,7 +130,8 @@ const SubscriptionBanner: React.FC = () => {
 
 // ── Main Dashboard ─────────────────────────────────────────────────────
 const DashboardPage = () => {
-  const { role, academy } = useAuth();
+  const { role, academy, permissions } = useAuth();
+  const hasPermission = (p: string) => role === 'Owner' || (permissions && (permissions.includes(p) || permissions.includes('*')));
   const navigate = useNavigate();
   const [dbStats, setDbStats] = useState<{
     leadCount: number;
@@ -194,7 +195,7 @@ const DashboardPage = () => {
   const stats = [
     { title: 'All Inquiries',  value: dbStats?.leadCount ?? '0',    change: '+0%', isPositive: true,  icon: UserPlus,    color: 'bg-blue-500',    lightColor: 'bg-blue-50' },
     { title: 'All Students',   value: dbStats?.studentCount ?? '0', change: '+0%', isPositive: true,  icon: Users,       color: 'bg-emerald-500', lightColor: 'bg-emerald-50' },
-    ...(role !== 'Coach' ? [{ title: 'Total Collection',    value: `₹${dbStats?.totalRevenue?.toLocaleString() ?? '0'}`, change: '+0%', isPositive: true, icon: DollarSign, color: 'bg-amber-500', lightColor: 'bg-amber-50' }] : []),
+    ...(hasPermission('Dashboard: Revenue') ? [{ title: 'Total Collection',    value: `₹${dbStats?.totalRevenue?.toLocaleString() ?? '0'}`, change: '+0%', isPositive: true, icon: DollarSign, color: 'bg-amber-500', lightColor: 'bg-amber-50' }] : []),
     { title: 'Success Rate',     value: dbStats?.leadCount ? `${((dbStats.studentCount / dbStats.leadCount) * 100).toFixed(1)}%` : '0%', change: '0%', isPositive: true, icon: Target, color: 'bg-purple-500', lightColor: 'bg-purple-50' },
   ];
 
@@ -355,115 +356,123 @@ const DashboardPage = () => {
       )}
 
       {/* Metrics Grid */}
-      {!dbStats ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {[...Array(4)].map((_, i) => <SkeletonStat key={i} />)}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          {stats.map((stat, idx) => (
-            <div key={idx} className="p-6 bg-white rounded-2xl shadow-sm border border-slate-100 hover:shadow-xl hover:shadow-blue-500/10 transition-all duration-300 group">
-              <div className="flex items-start justify-between">
-                <div className={`p-2.5 rounded-xl ${stat.lightColor} group-hover:bg-blue-600 transition-all`}>
-                  <stat.icon className={`w-5 h-5 ${stat.color.replace('bg-', 'text-')} group-hover:text-white transition-colors`} />
+      {hasPermission('Dashboard: Stats') && (
+        !dbStats ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            {[...Array(4)].map((_, i) => <SkeletonStat key={i} />)}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            {stats.map((stat, idx) => (
+              <div key={idx} className="p-6 bg-white rounded-2xl shadow-sm border border-slate-100 hover:shadow-xl hover:shadow-blue-500/10 transition-all duration-300 group">
+                <div className="flex items-start justify-between">
+                  <div className={`p-2.5 rounded-xl ${stat.lightColor} group-hover:bg-blue-600 transition-all`}>
+                    <stat.icon className={`w-5 h-5 ${stat.color.replace('bg-', 'text-')} group-hover:text-white transition-colors`} />
+                  </div>
+                  <div className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-tight ${stat.isPositive ? 'text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-lg' : 'text-rose-500 bg-rose-50 px-2 py-0.5 rounded-lg'}`}>
+                    {stat.change}
+                  </div>
                 </div>
-                <div className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-tight ${stat.isPositive ? 'text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-lg' : 'text-rose-500 bg-rose-50 px-2 py-0.5 rounded-lg'}`}>
-                  {stat.change}
+                <div className="mt-4">
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em]">{stat.title}</p>
+                  <h3 className="text-3xl font-bold text-slate-900 mt-1 tracking-tighter">{stat.value}</h3>
                 </div>
               </div>
-              <div className="mt-4">
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em]">{stat.title}</p>
-                <h3 className="text-3xl font-bold text-slate-900 mt-1 tracking-tighter">{stat.value}</h3>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )
       )}
 
       {/* Today's Focus (ERP Status) */}
-      <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100">
-        <div className="flex items-center justify-between mb-4 px-2">
-          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
-            <Clock size={14} className="text-blue-600" />
-            Today's Focus
-          </h3>
+      {hasPermission('Dashboard: Operations') && (
+        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100">
+          <div className="flex items-center justify-between mb-4 px-2">
+            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2">
+              <Clock size={14} className="text-blue-600" />
+              Today's Focus
+            </h3>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            {[
+              { label: 'Trials Booked', value: erpStats?.demosScheduled ?? '—', icon: Calendar, color: 'text-blue-600', bg: 'bg-blue-50', path: '/demos' },
+              { label: 'Trials Over', value: erpStats?.demosCompleted ?? '—', icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50', path: '/demos' },
+              { label: 'Follow-Ups', value: erpStats?.pendingFollowUps ?? '—', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50', path: '/leads', pulse: (erpStats?.pendingFollowUps ?? 0) > 0 },
+              { label: 'Extra', value: erpStats?.extraSessionsUpcoming ?? '—', icon: Plus, color: 'text-purple-600', bg: 'bg-purple-50', path: '/extra-sessions' },
+              { label: 'Alerts', value: erpStats?.openEmergencies ?? '—', icon: Shield, color: 'text-red-600', bg: 'bg-red-50', path: '/emergency-log', pulse: (erpStats?.openEmergencies ?? 0) > 0 },
+            ].map(w => (
+              <button key={w.label} onClick={() => navigate(w.path)}
+                className="bg-white rounded-xl border border-slate-100 p-3 sm:p-4 flex flex-col gap-1.5 sm:gap-2 hover:border-blue-200 transition-all text-left">
+                <div className={`w-7 h-7 sm:w-8 sm:h-8 ${w.bg} rounded-lg flex items-center justify-center relative`}>
+                  <w.icon size={12} className={w.color} />
+                  {w.pulse && <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full animate-pulse border-2 border-white" />}
+                </div>
+                <div>
+                  <p className="text-base sm:text-lg font-bold text-slate-900 leading-tight">{w.value}</p>
+                  <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate">{w.label}</p>
+                </div>
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          {[
-            { label: 'Trials Booked', value: erpStats?.demosScheduled ?? '—', icon: Calendar, color: 'text-blue-600', bg: 'bg-blue-50', path: '/demos' },
-            { label: 'Trials Over', value: erpStats?.demosCompleted ?? '—', icon: CheckCircle, color: 'text-emerald-600', bg: 'bg-emerald-50', path: '/demos' },
-            { label: 'Follow-Ups', value: erpStats?.pendingFollowUps ?? '—', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50', path: '/leads', pulse: (erpStats?.pendingFollowUps ?? 0) > 0 },
-            { label: 'Extra', value: erpStats?.extraSessionsUpcoming ?? '—', icon: Plus, color: 'text-purple-600', bg: 'bg-purple-50', path: '/extra-sessions' },
-            { label: 'Alerts', value: erpStats?.openEmergencies ?? '—', icon: Shield, color: 'text-red-600', bg: 'bg-red-50', path: '/emergency-log', pulse: (erpStats?.openEmergencies ?? 0) > 0 },
-          ].filter(w => role !== 'Coach' || ['Extra', 'Alerts'].includes(w.label)).map(w => (
-            <button key={w.label} onClick={() => navigate(w.path)}
-              className="bg-white rounded-xl border border-slate-100 p-3 sm:p-4 flex flex-col gap-1.5 sm:gap-2 hover:border-blue-200 transition-all text-left">
-              <div className={`w-7 h-7 sm:w-8 sm:h-8 ${w.bg} rounded-lg flex items-center justify-center relative`}>
-                <w.icon size={12} className={w.color} />
-                {w.pulse && <span className="absolute -top-1 -right-1 w-2 h-2 bg-red-500 rounded-full animate-pulse border-2 border-white" />}
-              </div>
-              <div>
-                <p className="text-base sm:text-lg font-bold text-slate-900 leading-tight">{w.value}</p>
-                <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate">{w.label}</p>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       {/* Charts + AI Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 pb-4">
         {/* Lead Velocity Chart */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="lg:col-span-2 p-5 sm:p-8 bg-white rounded-2xl shadow-sm border border-slate-100"
-        >
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Academy Velocity</h3>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Growth Conversion Engine</p>
-            </div>
-          </div>
-          {leadTrendData.length === 0 ? (
-            <SkeletonChart height={280} />
-          ) : (
-            <div className="h-[280px] w-full relative">
-              <ResponsiveContainer width="100%" height={280}>
-                <BarChart data={leadTrendData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f8fafc" />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} />
-                  <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 40px -8px rgba(0,0,0,0.12)', padding: '12px' }} />
-                  <Bar dataKey="leads" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={22} />
-                  <Bar dataKey="enrolled" fill="#10b981" radius={[6, 6, 0, 0]} barSize={22} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </motion.div>
-
-        <div className="space-y-6">
-          <TodayTasks />
-          <div className="p-5 bg-white rounded-2xl shadow-sm border border-slate-100">
-            <h3 className="text-sm font-bold text-slate-900 tracking-tight">Student Levels</h3>
-            <div className="h-[140px] w-full relative mt-2">
-              <ResponsiveContainer width="100%" height={140}>
-                <PieChart>
-                  <Pie data={studentLevelData} cx="50%" cy="50%" innerRadius={40} outerRadius={55} paddingAngle={8} dataKey="value" stroke="none">
-                    {studentLevelData.map((_, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-lg font-bold text-slate-900">{totalStudents}</span>
-                <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Total</span>
+        {hasPermission('Dashboard: Analytics') ? (
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="lg:col-span-2 p-5 sm:p-8 bg-white rounded-2xl shadow-sm border border-slate-100"
+          >
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Academy Velocity</h3>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">Growth Conversion Engine</p>
               </div>
             </div>
-          </div>
-          <AiQuickActions />
+            {leadTrendData.length === 0 ? (
+              <SkeletonChart height={280} />
+            ) : (
+              <div className="h-[280px] w-full relative">
+                <ResponsiveContainer width="100%" height={280}>
+                  <BarChart data={leadTrendData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f8fafc" />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} dy={10} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} />
+                    <Tooltip cursor={{ fill: '#f1f5f9' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 40px -8px rgba(0,0,0,0.12)', padding: '12px' }} />
+                    <Bar dataKey="leads" fill="#3b82f6" radius={[6, 6, 0, 0]} barSize={22} />
+                    <Bar dataKey="enrolled" fill="#10b981" radius={[6, 6, 0, 0]} barSize={22} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </motion.div>
+        ) : <div className="lg:col-span-2" />}
+
+        <div className="space-y-6">
+          {hasPermission('Dashboard: Tasks') && <TodayTasks />}
+          {hasPermission('Dashboard: Analytics') && (
+            <div className="p-5 bg-white rounded-2xl shadow-sm border border-slate-100">
+              <h3 className="text-sm font-bold text-slate-900 tracking-tight">Student Levels</h3>
+              <div className="h-[140px] w-full relative mt-2">
+                <ResponsiveContainer width="100%" height={140}>
+                  <PieChart>
+                    <Pie data={studentLevelData} cx="50%" cy="50%" innerRadius={40} outerRadius={55} paddingAngle={8} dataKey="value" stroke="none">
+                      {studentLevelData.map((_, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-lg font-bold text-slate-900">{totalStudents}</span>
+                  <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Total</span>
+                </div>
+              </div>
+            </div>
+          )}
+          {hasPermission('Dashboard: AI') && <AiQuickActions />}
         </div>
       </div>
 

@@ -50,7 +50,8 @@ const SETTINGS_TABS = [
 ];
 
 const MODULES = [
-  'Dashboard', 'Leads', 'Demo Management', 'Automation', 'Messages',
+  'Dashboard', 'Dashboard: AI', 'Dashboard: Stats', 'Dashboard: Revenue', 'Dashboard: Analytics', 'Dashboard: Tasks', 'Dashboard: Operations',
+  'Leads', 'Demo Management', 'Automation', 'Messages',
   'Students', 'Batches', 'Attendance', 'Homework', 
   'Coaches', 'Coach Intelligence', 'Staff Members', 
   'Fees & Payments', 'Academy Plan', 

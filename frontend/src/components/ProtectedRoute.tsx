@@ -30,7 +30,11 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles, requiredP
   
   // Permission Check for Staff
   if (requiredPermission && role !== 'Owner') {
-    if (!permissions || !permissions.includes(requiredPermission)) {
+    const hasBasePermission = permissions?.includes(requiredPermission);
+    const hasGranularPermission = permissions?.some(p => p.startsWith(`${requiredPermission}:`));
+    const hasWildcard = permissions?.includes('*');
+
+    if (!hasBasePermission && !hasGranularPermission && !hasWildcard) {
       return <Navigate to="/unauthorized" replace />;
     }
   }

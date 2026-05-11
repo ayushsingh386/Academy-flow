@@ -116,8 +116,11 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
 
     // Permissions now always exist because AuthProvider provides ROLE_DEFAULTS
     return items.filter(item => {
-      // Direct match between NAV_ITEMS label and permission string
-      return permissions.includes(item.label) || permissions.includes('*');
+      const hasBasePermission = permissions.includes(item.label);
+      const hasGranularPermission = permissions.some(p => p.startsWith(`${item.label}:`));
+      const hasWildcard = permissions.includes('*');
+
+      return hasBasePermission || hasGranularPermission || hasWildcard;
     });
   };
 
