@@ -112,34 +112,13 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
   );
 
   const filterItems = (items: readonly typeof NAV_ITEMS[number][]) => {
-    if (role === 'Owner') return items;
+    if (role === 'Owner' || role === 'super_admin') return items;
 
-    // Use custom permissions if available
-    if (permissions && permissions.length > 0) {
-      return items.filter(item => {
-        // Map "Staff Members" label to "Staff" permission
-        const permKey = item.label === 'Staff Members' ? 'Staff' : item.label;
-        return permissions.includes(permKey);
-      });
-    }
-    
-    // Fallback to legacy role-based logic if no specific permissions set
-    if (role === 'Admin') {
-      const allowed = ['Performance', 'Fees & Payments', 'Mark Attendance', 'Students', 'Batches', 'Coaches', 'Extra Sessions', 'Messages', 'Homework', 'Syllabus', 'Dashboard', 'Settings'];
-      return items.filter(i => allowed.includes(i.label));
-    }
-    
-    if (role === 'Coach') {
-      const allowed = ['Students', 'Batches', 'Mark Attendance', 'Syllabus', 'Homework', 'Extra Sessions', 'Dashboard', 'Settings', 'Coach Intelligence'];
-      return items.filter(i => allowed.includes(i.label));
-    }
-    
-    if (role === 'Sales Person') {
-      const allowed = ['Leads', 'Demo Management', 'Batches', 'Coaches', 'Dashboard', 'Settings'];
-      return items.filter(i => allowed.includes(i.label));
-    }
-    
-    return []; // No access by default
+    // Permissions now always exist because AuthProvider provides ROLE_DEFAULTS
+    return items.filter(item => {
+      // Direct match between NAV_ITEMS label and permission string
+      return permissions.includes(item.label) || permissions.includes('*');
+    });
   };
 
 
