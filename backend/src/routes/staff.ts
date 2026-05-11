@@ -12,7 +12,7 @@ router.get('/', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res:
         const { academyId } = req;
         const { data, error } = await req.supabase!
             .from('staff')
-            .select('*')
+            .select('id, username, full_name, email, phone, role, academy_id, is_active, created_at')
             .eq('academy_id', academyId)
             .order('created_at', { ascending: false });
 
@@ -60,10 +60,9 @@ router.post('/', requireAuth, requireRole('OWNER'), async (req: AuthRequest, res
                 phone,
                 experience_years: experience_years ? parseInt(experience_years) : 0,
                 specialization,
-                permissions: permissions || [],
                 is_active: true
             })
-            .select()
+            .select('id, username, full_name, email, phone, role, academy_id, is_active, created_at')
             .single();
 
         if (error) throw error;
@@ -108,7 +107,7 @@ router.patch('/:id', requireAuth, requireRole('OWNER'), async (req: AuthRequest,
         const updateData: any = { full_name, role, is_active, email, phone };
         if (experience_years !== undefined) updateData.experience_years = parseInt(experience_years) || 0;
         if (specialization !== undefined) updateData.specialization = specialization;
-        if (permissions !== undefined) updateData.permissions = permissions;
+        // if (permissions !== undefined) updateData.permissions = permissions;
         
         if (password) {
             updateData.password_hash = await bcrypt.hash(password, 10);
@@ -118,7 +117,7 @@ router.patch('/:id', requireAuth, requireRole('OWNER'), async (req: AuthRequest,
             .from('staff')
             .update(updateData)
             .match({ id, academy_id: academyId })
-            .select()
+            .select('id, username, full_name, email, phone, role, academy_id, is_active, created_at')
             .single();
 
         if (error) throw error;
@@ -179,7 +178,7 @@ router.delete('/:id', requireAuth, requireRole('OWNER'), async (req: AuthRequest
         // 1. Get staff details first to check for linked coach
         const { data: staff, error: fetchError } = await req.supabase!
             .from('staff')
-            .select('*')
+            .select('id, username, full_name, email, phone, role, academy_id, is_active, created_at')
             .match({ id, academy_id: academyId })
             .single();
 
@@ -216,7 +215,7 @@ router.get('/profile', requireAuth, async (req: AuthRequest, res: Response) => {
         const { academyId, user } = req;
         const { data, error } = await req.supabase!
             .from('staff')
-            .select('*')
+            .select('id, username, full_name, email, phone, role, academy_id, is_active, created_at')
             .match({ id: user!.id, academy_id: academyId })
             .single();
 
@@ -247,7 +246,7 @@ router.patch('/profile', requireAuth, async (req: AuthRequest, res: Response) =>
             .from('staff')
             .update(updateData)
             .match({ id: user!.id, academy_id: academyId })
-            .select()
+            .select('id, username, full_name, email, phone, role, academy_id, is_active, created_at')
             .single();
 
         if (error) throw error;

@@ -518,6 +518,7 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
     const { academyId, role } = req;
     
+    // 1. Try to find by Coach ID directly
     let query = req.supabase!.from('coaches')
       .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, created_at')
       .eq('id', id);
@@ -526,12 +527,38 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
       query = query.eq('academy_id', academyId);
     }
     
-    const { data, error } = await query.maybeSingle();
+    const { data: coachData, error: coachError } = await query.maybeSingle();
     
-    if (error) throw error;
-    if (!data) return sendError(res, 'Coach not found', 404);
-    sendSuccess(res, data);
+    if (coachError) throw coachError;
+    
+    if (coachData) {
+      return sendSuccess(res, coachData);
+    }
+
+    // 2. If not found, check if 'id' is actually a Staff ID
+    // Look up staff to get username
+    const { data: staffData } = await req.supabase!
+      .from('staff')
+      .select('username')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (staffData) {
+      const { data: coachByUsername, error: usernameError } = await req.supabase!
+        .from('coaches')
+        .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, created_at')
+        .match({ username: staffData.username, academy_id: academyId })
+        .maybeSingle();
+      
+      if (usernameError) throw usernameError;
+      if (coachByUsername) {
+        return sendSuccess(res, coachByUsername);
+      }
+    }
+
+    return sendError(res, 'Coach not found', 404);
   } catch (err: any) {
+    console.error('[Coach GET by ID]', err);
     sendError(res, err.message);
   }
 });

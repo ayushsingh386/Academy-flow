@@ -38,7 +38,7 @@ router.post('/unified-login', async (req: Request, res: Response) => {
         // Fetch staff member by username OR email across all academies
         const { data: staffList, error } = await supabaseAdmin
             .from('staff')
-            .select('*')
+            .select('id, username, full_name, email, phone, role, academy_id, is_active, password_hash')
             .or(`username.eq.${identifier},email.eq.${identifier}`)
             .eq('is_active', true);
 
@@ -80,7 +80,7 @@ router.post('/unified-login', async (req: Request, res: Response) => {
                 username: staff.username, 
                 role: staff.role, 
                 academyId: staff.academy_id,
-                permissions: staff.permissions || [],
+                permissions: (staff as any).permissions || [],
                 type: 'staff' 
             },
             JWT_SECRET,
@@ -124,7 +124,7 @@ router.post('/staff-login', async (req: Request, res: Response) => {
         // Fetch staff member
         const { data: staff, error } = await supabaseAdmin
             .from('staff')
-            .select('*')
+            .select('id, username, full_name, email, phone, role, academy_id, is_active, password_hash')
             .eq('username', username)
             .eq('academy_id', academyId)
             .eq('is_active', true)
@@ -147,7 +147,7 @@ router.post('/staff-login', async (req: Request, res: Response) => {
                 username: staff.username, 
                 role: staff.role, 
                 academyId: staff.academy_id,
-                permissions: staff.permissions || [],
+                permissions: (staff as any).permissions || [],
                 type: 'staff' 
             },
             JWT_SECRET,
