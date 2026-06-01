@@ -77,7 +77,11 @@ const FollowUpSchedulerModal: React.FC<Props> = ({ isOpen, onClose, leadId, lead
   const done    = followUps.filter(f => f.status === 'done' || f.status === 'skipped');
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4" data-lenis-prevent>
+    <div 
+      className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-md p-0 sm:p-4" 
+      data-lenis-prevent
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className="modal-sheet bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full sm:max-w-lg overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-250">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <div>
