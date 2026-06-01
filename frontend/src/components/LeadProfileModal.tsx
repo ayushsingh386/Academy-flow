@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLeads } from '../hooks/useLeads';
-import { X, PhoneCall, CalendarPlus, Edit3, User, Mail, Plus, Users, MessageSquare, XCircle, Clock, AlertTriangle, AlertCircle, CheckCircle, Loader2, Zap, Sparkles, RefreshCw } from 'lucide-react';
+import { X, PhoneCall, CalendarPlus, Edit3, User, Mail, Plus, Users, MessageSquare, XCircle, Clock, AlertTriangle, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { STAGES, type Lead } from '../types';
 import { fetchWithAuth } from '../lib/api';
@@ -43,7 +43,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
   const [conflictReason, setConflictReason] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isValidating, setIsValidating] = useState(false);
-  const [isScoring, setIsScoring] = useState(false);
+
 
   // New modal states
   const [isSalesCallOpen, setIsSalesCallOpen] = useState(false);
@@ -171,22 +171,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
     setTimeout(() => setActionMessage(null), 5000);
   };
 
-  const handleRefreshAiScore = async () => {
-    setIsScoring(true);
-    try {
-      const res = await fetchWithAuth('/ai/lead-score', { 
-        method: 'POST',
-        body: JSON.stringify({ lead_id: lead.id })
-      });
-      setLocalLead(prev => prev ? { ...prev, ai_score: res.score, ai_score_reason: res.reason } : null);
-      showSuccess('AI Conversion Score updated!');
-      await refreshLeads();
-    } catch (err: any) {
-      showError(err.message || 'AI Scoring failed.');
-    } finally {
-      setIsScoring(false);
-    }
-  };
+
 
   // ─── Action Handlers ───
 
@@ -489,58 +474,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
         </div>
 
         <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8 pb-32 lg:pb-12">
-          {/* AI Conversion Score */}
-          <div className="p-4 bg-slate-50 border border-slate-100 rounded-[24px] overflow-hidden relative group">
-            <div className="absolute top-0 right-0 p-4 text-blue-500/5 group-hover:scale-110 transition-transform duration-700">
-              <Zap size={64} fill="currentColor" />
-            </div>
-            <div className="relative z-10">
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-200">
-                    <Zap size={14} fill="currentColor" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Conversion Prediction</p>
-                    <h4 className="text-sm font-bold text-slate-900 leading-none">Lead Intent Score</h4>
-                  </div>
-                </div>
-                <button 
-                  onClick={handleRefreshAiScore}
-                  disabled={isScoring}
-                  className="p-2 hover:bg-white rounded-lg border border-transparent hover:border-slate-200 transition-all text-slate-400 hover:text-blue-600 disabled:opacity-50"
-                >
-                  <RefreshCw size={14} className={cn(isScoring && "animate-spin")} />
-                </button>
-              </div>
-              
-              <div className="flex items-end gap-3 mt-4">
-                <span className={cn(
-                  "text-3xl font-black tracking-tighter",
-                  (lead.ai_score || 0) > 70 ? "text-emerald-600" : (lead.ai_score || 0) > 40 ? "text-blue-600" : "text-slate-400"
-                )}>
-                  {lead.ai_score ? `${lead.ai_score}%` : '--'}
-                </span>
-                <div className="flex-1 pb-1">
-                  <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
-                    <div 
-                      className={cn(
-                        "h-full transition-all duration-1000 ease-out",
-                        (lead.ai_score || 0) > 70 ? "bg-emerald-500" : (lead.ai_score || 0) > 40 ? "bg-blue-500" : "bg-slate-300"
-                      )}
-                      style={{ width: `${lead.ai_score || 0}%` }}
-                    ></div>
-                  </div>
-                </div>
-              </div>
-              
-              {lead.ai_score_reason && (
-                <p className="mt-3 text-[11px] text-slate-500 font-medium leading-relaxed italic">
-                  "{lead.ai_score_reason}"
-                </p>
-              )}
-            </div>
-          </div>
+
 
           {/* Toast */}
           {actionMessage && (
