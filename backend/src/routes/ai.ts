@@ -22,7 +22,7 @@ async function cacheInsight(supabase: SupabaseClient, academyId: string, entityT
 // ─── 1. SMART LEAD SCORING ────────────────────────────────────────────────────
 // POST /ai/lead-score
 router.post('/lead-score', requireAuth, requireFeature('ai'), async (req: AuthRequest, res) => {
-  const { lead_id } = req.body;
+  const lead_id = req.body.lead_id || req.body.leadId;
   const { academyId } = req;
 
   if (!lead_id) return sendError(res, 'lead_id required', 400);
@@ -109,7 +109,12 @@ router.post('/score-all-leads', requireAuth, requireFeature('ai'), async (req: A
         if (lead.lead_status === 'cold') score -= 15;
         score = Math.max(0, Math.min(100, score));
 
-        await req.supabase!.from('leads').update({ lead_score: score }).eq('id', lead.id).eq('academy_id', academyId);
+        await req.supabase!.from('leads').update({ 
+          lead_score: score,
+          score: score,
+          ai_score: score,
+          last_scored_at: new Date().toISOString()
+        }).eq('id', lead.id).eq('academy_id', academyId);
         scored++;
       } catch {
         // Ignore errors for individual leads
