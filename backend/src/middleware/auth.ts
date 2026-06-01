@@ -188,7 +188,7 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
     req.supabase = getSupabase(token);
     
     // 3. Extract tenant claim from JWT
-    const sessionId = req.academyId;
+    const sessionId = (req.user as any)?.academyId;
 
     // 4. Dual Validation Security Check
     // Compare subdomain-derived academyId (if present) with JWT claim
