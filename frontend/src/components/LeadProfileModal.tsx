@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLeads } from '../hooks/useLeads';
-import { X, PhoneCall, CalendarPlus, Edit3, User, Mail, Plus, Users, MessageSquare, XCircle, Clock, AlertTriangle, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
+import { X, PhoneCall, CalendarPlus, Edit3, User, Mail, Plus, Users, MessageSquare, XCircle, Clock, AlertTriangle, AlertCircle, CheckCircle, Loader2, Sparkles } from 'lucide-react';
 import { format } from 'date-fns';
 import { STAGES, type Lead } from '../types';
 import { fetchWithAuth } from '../lib/api';
-import { cn, getWhatsAppLink } from '../lib/utils';
+import { getWhatsAppLink } from '../lib/utils';
 import SalesCallModal from './SalesCallModal';
 import FollowUpSchedulerModal from './FollowUpSchedulerModal';
 
@@ -43,6 +43,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
   const [conflictReason, setConflictReason] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isValidating, setIsValidating] = useState(false);
+  const [isScoring, setIsScoring] = useState(false);
 
 
   // New modal states
