@@ -3,6 +3,7 @@ import { Phone, AlertCircle, Calendar, CheckCircle, ChevronRight, Clock } from '
 import { format } from 'date-fns';
 import { fetchWithAuth } from '../lib/api';
 import { useNavigate } from 'react-router-dom';
+import LeadProfileModal from './LeadProfileModal';
 
 interface Task {
   id: string;
@@ -18,35 +19,41 @@ const TodayTasks: React.FC = () => {
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(false);
+  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+
+  const loadTasks = useCallback(async () => {
+    try {
+      const response = await fetchWithAuth('/tasks/today');
+      // Standardize backend data to component interface
+      const mappedTasks = (response || []).map((t: any) => ({
+        id: t.id,
+        title: t.title,
+        subtitle: t.description || (t.leads?.student_name ? `Lead: ${t.leads.student_name}` : 'No details'),
+        time: t.due_date,
+        type: 'FOLLOW_UP', // Default for now
+        priority: t.status === 'High' ? 'CRITICAL' : 'HIGH',
+        relatedId: t.lead_id
+      }));
+
+      setTasks(mappedTasks);
+      setErrorNull();
+    } catch (err) {
+      console.error('Failed to load today tasks:', err);
+    }
+  }, []);
+
+  const setErrorNull = () => {};
 
   useEffect(() => {
     let isMounted = true;
-    const loadTasks = async () => {
-      try {
-        const response = await fetchWithAuth('/tasks/today');
-        // Standardize backend data to component interface
-        const mappedTasks = (response || []).map((t: any) => ({
-          id: t.id,
-          title: t.title,
-          subtitle: t.description || (t.leads?.student_name ? `Lead: ${t.leads.student_name}` : 'No details'),
-          time: t.due_date,
-          type: 'FOLLOW_UP', // Default for now
-          priority: t.status === 'High' ? 'CRITICAL' : 'HIGH',
-          relatedId: t.lead_id
-        }));
-
-        if (isMounted) {
-          setTasks(mappedTasks);
-          setLoading(false);
-        }
-      } catch (err) {
-        console.error('Failed to load today tasks:', err);
-        if (isMounted) setLoading(false);
-      }
+    const initialLoad = async () => {
+      setLoading(true);
+      await loadTasks();
+      if (isMounted) setLoading(false);
     };
-    loadTasks();
+    initialLoad();
     return () => { isMounted = false; };
-  }, []);
+  }, [loadTasks]);
 
   const getPriorityStyles = useCallback((priority: Task['priority']) => {
     switch (priority) {
@@ -64,10 +71,25 @@ const TodayTasks: React.FC = () => {
     }
   }, []);
 
+  const handleCompleteTask = async (e: React.MouseEvent, taskId: string) => {
+    e.stopPropagation(); // prevent modal opening
+    try {
+      await fetchWithAuth(`/tasks/${taskId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_completed: true })
+      });
+      // Remove from list
+      setTasks(prev => prev.filter(t => t.id !== taskId));
+    } catch (err) {
+      console.error('Failed to complete task:', err);
+    }
+  };
+
   // Memoize rendered task items to avoid re-renders
   const renderedTasks = useMemo(() => tasks.map((task) => (
     <div 
       key={task.id} 
+      onClick={() => task.relatedId && setSelectedLeadId(task.relatedId)}
       className="p-5 hover:bg-slate-50 transition-all group cursor-pointer flex items-center"
     >
       <div className={`p-3 rounded-2xl mr-4 flex-shrink-0 shadow-lg shadow-inner ${getPriorityStyles(task.priority)}`}>
@@ -91,7 +113,10 @@ const TodayTasks: React.FC = () => {
          </div>
       </div>
 
-      <button className="ml-4 p-2 bg-slate-100 rounded-xl text-slate-400 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-sm">
+      <button 
+        onClick={(e) => handleCompleteTask(e, task.id)}
+        className="ml-4 p-2 bg-slate-100 rounded-xl text-slate-400 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-sm"
+      >
          <CheckCircle size={20} />
       </button>
     </div>
@@ -106,35 +131,45 @@ const TodayTasks: React.FC = () => {
   }
 
   return (
-    <div className="bg-white rounded-[2.5rem] border border-slate-50 shadow-sm overflow-hidden">
-      <div className="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/20">
-        <div>
-          <h3 className="text-xl font-semibold text-slate-900 tracking-tight italic uppercase">Daily Tasks</h3>
-          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.2em] mt-1">Pending Priority Matrix</p>
+    <>
+      <div className="bg-white rounded-[2.5rem] border border-slate-50 shadow-sm overflow-hidden">
+        <div className="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/20">
+          <div>
+            <h3 className="text-xl font-semibold text-slate-900 tracking-tight italic uppercase">Daily Tasks</h3>
+            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.2em] mt-1">Pending Priority Matrix</p>
+          </div>
+          <span className="px-3 py-1 bg-blue-600 text-white text-[10px] font-bold rounded-lg uppercase tracking-widest shadow-lg shadow-blue-500/20">
+             {tasks.length}
+          </span>
         </div>
-        <span className="px-3 py-1 bg-blue-600 text-white text-[10px] font-bold rounded-lg uppercase tracking-widest shadow-lg shadow-blue-500/20">
-           {tasks.length}
-        </span>
+
+        <div className="divide-y divide-slate-50">
+          {renderedTasks}
+        </div>
+
+        {tasks.length === 0 && (
+          <div className="p-12 text-center">
+             <div className="bg-emerald-50 text-emerald-500 w-16 h-16 rounded-[1.5rem] flex items-center justify-center mx-auto mb-4 border-2 border-emerald-100/50">
+                <CheckCircle size={32} />
+             </div>
+             <h4 className="text-lg font-bold text-slate-900 uppercase">Clear</h4>
+             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">No pending actions</p>
+          </div>
+        )}
+
+        <button onClick={() => navigate('/leads')} className="w-full p-6 bg-slate-50/50 text-slate-400 text-[10px] font-bold uppercase tracking-[0.3em] hover:bg-slate-50 hover:text-blue-600 transition-all flex items-center justify-center border-t border-slate-50">
+           View Full Queue <ChevronRight size={14} className="ml-2" />
+        </button>
       </div>
 
-      <div className="divide-y divide-slate-50">
-        {renderedTasks}
-      </div>
-
-      {tasks.length === 0 && (
-        <div className="p-12 text-center">
-           <div className="bg-emerald-50 text-emerald-500 w-16 h-16 rounded-[1.5rem] flex items-center justify-center mx-auto mb-4 border-2 border-emerald-100/50">
-              <CheckCircle size={32} />
-           </div>
-           <h4 className="text-lg font-bold text-slate-900 uppercase">Clear</h4>
-           <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">No pending actions</p>
-        </div>
+      {selectedLeadId && (
+        <LeadProfileModal 
+          isOpen={!!selectedLeadId} 
+          onClose={() => setSelectedLeadId(null)} 
+          leadId={selectedLeadId} 
+        />
       )}
-
-      <button onClick={() => navigate('/leads')} className="w-full p-6 bg-slate-50/50 text-slate-400 text-[10px] font-bold uppercase tracking-[0.3em] hover:bg-slate-50 hover:text-blue-600 transition-all flex items-center justify-center border-t border-slate-50">
-         View Full Queue <ChevronRight size={14} className="ml-2" />
-      </button>
-    </div>
+    </>
   );
 };
 

@@ -49,6 +49,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
   const [isSalesCallOpen, setIsSalesCallOpen] = useState(false);
   const [isFollowUpOpen, setIsFollowUpOpen] = useState(false);
   const [followUps, setFollowUps] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState<'note' | 'call'>('note');
 
   const fetchActivities = useCallback(async () => {
     if (!leadId) return;
@@ -750,34 +751,47 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
 
           {/* Add Note / Log Call */}
           <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
-            <h3 className="text-sm font-semibold text-gray-900 mb-2 flex items-center">
-              <Edit3 size={14} className="mr-2" /> Add Activity or Note
-            </h3>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-gray-900 flex items-center">
+                <Edit3 size={14} className="mr-2" /> Add Activity or Note
+              </h3>
+              <div className="flex bg-gray-200/60 p-0.5 rounded-lg text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('note')}
+                  className={`px-3 py-1 rounded-md transition-all ${
+                    activeTab === 'note' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  📝 Note
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('call')}
+                  className={`px-3 py-1 rounded-md transition-all ${
+                    activeTab === 'call' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  📞 Log Call
+                </button>
+              </div>
+            </div>
+            
             <div className="space-y-3">
               <textarea
-                className="w-full text-sm p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow resize-none bg-white"
+                className="w-full text-sm p-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow resize-none bg-white font-medium"
                 rows={3}
-                placeholder="Type note details here..."
-                value={newNote}
-                onChange={(e) => setNewNote(e.target.value)}
+                placeholder={activeTab === 'note' ? 'Type note details here...' : 'Type call outcome and notes here...'}
+                value={activeTab === 'note' ? newNote : callDetails}
+                onChange={(e) => activeTab === 'note' ? setNewNote(e.target.value) : setCallDetails(e.target.value)}
               />
               <div className="flex justify-end gap-2">
-                {callDetails !== '' && (
-                  <input
-                    type="text"
-                    placeholder="Call details..."
-                    className="flex-1 text-sm px-3 py-2 border border-gray-200 rounded-lg"
-                    value={callDetails}
-                    onChange={(e) => setCallDetails(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleLogCall()}
-                  />
-                )}
                 <button
-                  onClick={callDetails ? handleLogCall : handleAddNote}
-                  disabled={!newNote.trim() && !callDetails.trim()}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors flex items-center"
+                  onClick={activeTab === 'note' ? handleAddNote : handleLogCall}
+                  disabled={activeTab === 'note' ? !newNote.trim() : !callDetails.trim()}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors flex items-center font-bold"
                 >
-                  <Plus size={16} className="mr-1" /> Add
+                  <Plus size={16} className="mr-1" /> {activeTab === 'note' ? 'Add Note' : 'Log Call'}
                 </button>
               </div>
             </div>
