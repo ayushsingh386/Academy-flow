@@ -6,6 +6,7 @@ import { AlertProvider } from './context/AlertProvider';
 import { ToastProvider } from './context/ToastProvider';
 import ToastContainer from './components/Toast';
 import ProtectedRoute from './components/ProtectedRoute';
+import PublicRoute from './components/PublicRoute';
 import Layout from './components/Layout';
 import Unauthorized from './components/Unauthorized';
 import SmoothScroll from './components/SmoothScroll';
@@ -84,10 +85,14 @@ const App: React.FC = () => {
     <AppProviders>
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          {/* Public Routes */}
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
+          {/* Auth-aware Public Routes — redirect logged-in users away */}
+          <Route element={<PublicRoute />}>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+          </Route>
+
+          {/* Always-public Routes */}
           <Route path="/unauthorized" element={<Unauthorized />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/onboarding/pending" element={<AccessPendingPage />} />
