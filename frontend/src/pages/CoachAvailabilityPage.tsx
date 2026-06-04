@@ -66,7 +66,7 @@ const CoachAvailabilityPage: React.FC = () => {
       setManualClassGrid(mKeys);
 
       const dKeys = new Set<string>();
-      (demosData || []).filter((d: any) => d.coach_id === coachId && ['SCHEDULED', 'COMPLETED'].includes(d.status)).forEach((d: any) => {
+      (demosData || []).filter((d: any) => d.coach_id === coachId && d.status === 'SCHEDULED').forEach((d: any) => {
         const dt = new Date(d.demo_time);
         const pad = (n: number) => String(n).padStart(2, '0');
         const m = dt.getMinutes() >= 30 ? '30' : '00';

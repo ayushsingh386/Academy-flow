@@ -58,7 +58,8 @@ import {
   initHomeworkAlertCron, 
   initExtraSessionReminderCron, 
   initMonthlyReportCron, 
-  initSlotGenerationCron
+  initSlotGenerationCron,
+  initSpeedToLeadCron
 } from './cron';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -72,6 +73,7 @@ import staffRouter from './routes/staff';
 import saasRouter from './routes/saas';
 import messagesRouter from './routes/messages';
 import superAdminRouter from './routes/superAdmin';
+import calendlyRouter from './routes/calendly';
 
 
 dotenv.config();
@@ -159,6 +161,8 @@ app.use('/api/assignments', assignmentsRouter);
 app.use('/api/communications', communicationsRouter);
 app.use('/api/attendance-sessions', attendanceSessionsRouter);
 app.use('/api/queries', queriesRouter);
+app.use('/api/calendly', calendlyRouter);
+
 // Health check
 app.get('/api/health-check', (req, res) => {
   res.json({
@@ -204,6 +208,7 @@ initOverdueCheckCron();
 initDemoReminderCron();
 initLeadResponsivenessCron();
 initNewLeadFollowUpCron();
+initSpeedToLeadCron();
 initDailyDigestCron();
 initCallbackReminderCron();
 initPaymentCron();

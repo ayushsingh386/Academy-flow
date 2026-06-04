@@ -200,7 +200,7 @@ const PaymentsPage: React.FC = () => {
 
       {/* Table Container */}
       <div className="bg-white rounded-[3rem] border border-slate-100 shadow-2xl shadow-slate-200/40 overflow-hidden relative">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto min-h-[400px]">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-slate-50/50 border-b border-slate-100">
@@ -236,6 +236,7 @@ const PaymentsPage: React.FC = () => {
               ) : (
                 filteredPayments.map((p, idx) => {
                   const status = getStatusConfig(p.status);
+                  const openUpward = idx >= filteredPayments.length - 2 && filteredPayments.length >= 3;
                   return (
                     <tr key={`${p.id}-${idx}`} className="hover:bg-blue-50/30 transition-all group">
                       <td className="px-10 py-7">
@@ -268,7 +269,10 @@ const PaymentsPage: React.FC = () => {
                         {activeMenuId === p.id && (
                           <>
                             <div className="fixed inset-0 z-10" onClick={() => setActiveMenuId(null)} />
-                            <div className="absolute right-10 top-16 w-56 bg-white rounded-[2rem] shadow-2xl border border-slate-100 py-3 z-20 animate-in fade-in zoom-in-95 duration-200 text-left">
+                            <div className={cn(
+                              "absolute right-10 w-56 bg-white rounded-[2rem] shadow-2xl border border-slate-100 py-3 z-20 animate-in fade-in zoom-in-95 duration-200 text-left",
+                              openUpward ? "bottom-full mb-1" : "top-16"
+                            )}>
                               <button onClick={() => { setSelectedPayment(p); setIsInvoiceModalOpen(true); setActiveMenuId(null); }}
                                 className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors">
                                 <Download size={16} /> Get Invoice

@@ -45,6 +45,7 @@ const SETTINGS_TABS = [
   { id: 'billing', label: 'Billing', icon: CreditCard, roles: ['Owner'], permission: 'Academy Plan' },
   { id: 'notifications', label: 'Notifications', icon: Bell, roles: ['Owner', 'Admin', 'Coach', 'Sales Person'] },
   { id: 'preferences', label: 'Preferences', icon: Database, roles: ['Owner', 'Admin'] },
+  { id: 'integrations', label: 'Integrations', icon: Key, roles: ['Owner', 'Admin', 'Coach'] },
   { id: 'domain', label: 'Domain', icon: Globe, roles: ['Owner'] },
   { id: 'danger', label: 'Danger Zone', icon: AlertTriangle, roles: ['Owner'] },
 ];
@@ -129,6 +130,38 @@ const SettingsPage: React.FC = () => {
     new_password: ''
   });
 
+  const [calendlyOrgUrl, setCalendlyOrgUrl] = useState('');
+  const [calendlyLink, setCalendlyLink] = useState('');
+
+  const fetchCalendlyConfig = useCallback(async () => {
+    try {
+      const res = await fetchWithAuth('/calendly/config');
+      if (res) {
+        setCalendlyOrgUrl(res.calendly_org_url || '');
+        setCalendlyLink(res.calendly_link || '');
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const handleCalendlySave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await fetchWithAuth('/calendly/config', {
+        method: 'PUT',
+        body: JSON.stringify({
+          calendly_org_url: calendlyOrgUrl,
+          calendly_link: calendlyLink
+        })
+      });
+      toast('Calendly config saved', 'success');
+    } catch (err: any) {
+      toast(err.message || 'Update failed', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Staff Management State
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [securityLogs, setSecurityLogs] = useState<SecurityLog[]>([]);
@@ -203,7 +236,8 @@ const SettingsPage: React.FC = () => {
 
     if (activeTab === 'users') fetchStaffData();
     if (activeTab === 'security') fetchSecurityLogs();
-  }, [academy, user, activeTab, fetchStaffData, fetchSecurityLogs]);
+    if (activeTab === 'integrations') fetchCalendlyConfig();
+  }, [academy, user, activeTab, fetchStaffData, fetchSecurityLogs, fetchCalendlyConfig]);
 
   // Real-time Theme Preview
   useEffect(() => {
@@ -960,6 +994,54 @@ const SettingsPage: React.FC = () => {
                         <RefreshCcw size={18} /> Sync All Settings
                       </button>
                    </div>
+                </div>
+              )}
+
+              {/* INTEGRATIONS TAB */}
+              {activeTab === 'integrations' && (
+                <div className="p-6 md:p-10 space-y-12">
+                  <form onSubmit={handleCalendlySave} className="space-y-12">
+                    <div className="space-y-6">
+                      <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-50 pb-2 flex items-center gap-2">
+                        <Key size={14} /> Calendly Integration Settings
+                      </h3>
+                      
+                      {(role === 'Owner' || role === 'Admin') && (
+                        <div className="space-y-4">
+                          <p className="text-xs text-gray-500 uppercase leading-relaxed font-bold tracking-tight">
+                            Configure organization-level Calendly URL for Round Robin scheduling or unified academy trial bookings.
+                          </p>
+                          <Input 
+                            label="Calendly Organization Booking URL" 
+                            value={calendlyOrgUrl} 
+                            onChange={v => setCalendlyOrgUrl(v)} 
+                            placeholder="https://calendly.com/your-academy"
+                          />
+                        </div>
+                      )}
+
+                      {role === 'Coach' && (
+                        <div className="space-y-4">
+                          <p className="text-xs text-gray-500 uppercase leading-relaxed font-bold tracking-tight">
+                            Connect your personal Calendly scheduling link. This link will be used when bookings trials or demos with you.
+                          </p>
+                          <Input 
+                            label="Personal Calendly Booking URL" 
+                            value={calendlyLink} 
+                            onChange={v => setCalendlyLink(v)} 
+                            placeholder="https://calendly.com/your-name/demo"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex justify-end pt-8 border-t border-gray-50">
+                      <button disabled={loading} type="submit" className="flex items-center gap-2 px-8 py-3 bg-primary text-white rounded-2xl font-bold hover:bg-primary/90 transition-all shadow-lg active:scale-95 disabled:opacity-50">
+                        {loading ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
+                        Save Integration
+                      </button>
+                    </div>
+                  </form>
                 </div>
               )}
 

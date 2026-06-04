@@ -113,9 +113,9 @@ export const initDemoReminderCron = () => {
       // 1-hour reminders (haven't sent reminder yet)
       const { data: hourDemos } = await supabase
         .from('demos')
-        .select('id, status, reminder_sent')
+        .select('id, status, reminder_1h_sent')
         .eq('status', 'SCHEDULED')
-        .eq('reminder_sent', false)
+        .eq('reminder_1h_sent', false)
         .gte('demo_time', oneHourStart)
         .lte('demo_time', oneHourEnd);
 
@@ -127,7 +127,7 @@ export const initDemoReminderCron = () => {
           // Send to coach
           await triggerCoachDemoReminder(demo.id);
           // Mark reminder sent
-          await supabase.from('demos').update({ reminder_sent: true }).eq('id', demo.id);
+          await supabase.from('demos').update({ reminder_1h_sent: true }).eq('id', demo.id);
         }
       }
 
@@ -135,12 +135,12 @@ export const initDemoReminderCron = () => {
       const fifteenMinStart = new Date(Date.now() + 10 * 60 * 1000).toISOString();
       const fifteenMinEnd = new Date(Date.now() + 20 * 60 * 1000).toISOString();
 
-      // Final reminders (already sent 1-hour reminder)
+      // Final reminders
       const { data: finalDemos } = await supabase
         .from('demos')
-        .select('id, status, reminder_sent')
+        .select('id, status, reminder_15m_sent')
         .eq('status', 'SCHEDULED')
-        .eq('reminder_sent', true) // Already got 1-hour reminder
+        .eq('reminder_15m_sent', false)
         .gte('demo_time', fifteenMinStart)
         .lte('demo_time', fifteenMinEnd);
 
@@ -149,6 +149,8 @@ export const initDemoReminderCron = () => {
         for (const demo of finalDemos) {
           await triggerDemoWhatsApp(demo.id, 'DEMO_REMINDER');
           await triggerCoachDemoReminder(demo.id);
+          // Mark 15m reminder sent
+          await supabase.from('demos').update({ reminder_15m_sent: true }).eq('id', demo.id);
         }
       }
       // ── Also process reminders for new demo_sessions table ──────
@@ -497,3 +499,65 @@ export const initSlotGenerationCron = () => {
     }
   });
 };
+
+/**
+ * Cron 12: Speed-to-Lead Alert (Every 5 minutes)
+ * Alerts the caller the moment a new lead arrives
+ */
+export const initSpeedToLeadCron = () => {
+  console.log('[cron]: Speed-to-lead alert scheduled (every 5 min)');
+
+  cron.schedule('*/5 * * * *', async () => {
+    try {
+      console.log('[cron]: Running speed-to-lead check...');
+      
+      const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const oneMinuteAgo = new Date(Date.now() - 1 * 60 * 1000).toISOString();
+
+      const { data: leads, error } = await supabase
+        .from('leads')
+        .select('id, student_name, parent_name, phone, academy_id, stage, created_at, last_contacted_at')
+        .eq('stage', 'NEW')
+        .is('last_contacted_at', null)
+        .gte('created_at', tenMinutesAgo)
+        .lte('created_at', oneMinuteAgo);
+
+      if (error) throw error;
+
+      if (leads && leads.length > 0) {
+        console.log(`[cron]: Found ${leads.length} new uncontacted lead(s) for speed-to-lead alerts.`);
+        
+        for (const lead of leads) {
+          try {
+            const message = `🔥 *New Lead Alert — Call NOW!*\n\n` +
+              `Student: ${lead.student_name}\n` +
+              `Parent: ${lead.parent_name}\n` +
+              `📞 ${lead.phone}\n` +
+              `⏱ Just arrived — call within 15 minutes for best conversion.\n\n` +
+              `Open CRM: https://academyflows.vercel.app/leads`;
+
+            await sendAdminNotification(message);
+
+            const { error: logError } = await supabase
+              .from('lead_activity_log')
+              .insert([{
+                event_type: 'SPEED_TO_LEAD_ALERT',
+                description: 'Auto speed-to-lead WhatsApp sent to admin',
+                lead_id: lead.id,
+                academy_id: lead.academy_id
+              }]);
+
+            if (logError) throw logError;
+          } catch (err: unknown) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            console.error(`[cron ERROR]: Speed-to-lead alert failed for lead ${lead.id}:`, errMsg);
+          }
+        }
+      }
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      console.error('[cron ERROR]: Speed-to-lead check failed:', errMsg);
+    }
+  });
+};
+

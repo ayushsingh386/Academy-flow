@@ -24,6 +24,8 @@ export interface Lead {
   ai_score?: number;
   ai_score_reason?: string;
   last_scored_at?: string;
+  country?: string;
+  timezone?: string;
 }
 
 export interface Reminder {

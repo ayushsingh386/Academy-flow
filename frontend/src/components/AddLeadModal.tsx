@@ -22,6 +22,8 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
     source: 'Website',
     studentAge: '',
     studentLevel: 'Beginner',
+    country: 'India',
+    timezone: 'Asia/Kolkata',
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -79,6 +81,8 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
         email: formData.email.trim().toLowerCase(),
         student_age: formData.studentAge ? Number(formData.studentAge) : undefined,
         student_level: formData.studentLevel as any,
+        country: formData.country,
+        timezone: formData.timezone,
       });
       onClose();
       setFormData({ 
@@ -89,7 +93,9 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
         stage: 'New' as LeadStage, 
         source: 'Website',
         studentAge: '',
-        studentLevel: 'Beginner'
+        studentLevel: 'Beginner',
+        country: 'India',
+        timezone: 'Asia/Kolkata',
       });
       setErrors({});
     } catch (err: unknown) {
@@ -109,6 +115,25 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
         return next;
       });
     }
+  };
+
+  const handleCountryChange = (country: string) => {
+    let tz = 'UTC';
+    if (country === 'India') tz = 'Asia/Kolkata';
+    else if (country === 'United Kingdom') tz = 'Europe/London';
+    else if (country === 'United States') tz = 'America/New_York';
+    else if (country === 'United Arab Emirates') tz = 'Asia/Dubai';
+    else if (country === 'Canada') tz = 'America/Toronto';
+    else if (country === 'Australia') tz = 'Australia/Sydney';
+    else if (country === 'Singapore') tz = 'Asia/Singapore';
+    else if (country === 'Germany') tz = 'Europe/Berlin';
+    else if (country === 'Netherlands') tz = 'Europe/Amsterdam';
+
+    setFormData(prev => ({
+      ...prev,
+      country,
+      timezone: tz
+    }));
   };
 
   return (
@@ -273,6 +298,39 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose }) => {
                   <option value="Expert">Expert</option>
                   <option value="Master">Master</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1">Country</label>
+                <select
+                  className="w-full px-5 py-3.5 bg-gray-50 border border-gray-200 rounded-[1.25rem] focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm font-bold shadow-sm outline-none appearance-none text-gray-900"
+                  value={formData.country}
+                  onChange={e => handleCountryChange(e.target.value)}
+                >
+                  <option value="India">India</option>
+                  <option value="United Kingdom">United Kingdom</option>
+                  <option value="United States">United States</option>
+                  <option value="United Arab Emirates">United Arab Emirates</option>
+                  <option value="Canada">Canada</option>
+                  <option value="Australia">Australia</option>
+                  <option value="Singapore">Singapore</option>
+                  <option value="Germany">Germany</option>
+                  <option value="Netherlands">Netherlands</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1">Timezone</label>
+                <input
+                  type="text"
+                  maxLength={60}
+                  className="w-full px-5 py-3.5 bg-gray-50 border border-gray-200 rounded-[1.25rem] focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all text-sm font-semibold shadow-sm placeholder:font-medium placeholder:text-gray-400 outline-none text-gray-900"
+                  placeholder="Timezone"
+                  value={formData.timezone}
+                  onChange={e => handleChange('timezone', e.target.value)}
+                />
               </div>
             </div>
 

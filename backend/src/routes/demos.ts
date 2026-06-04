@@ -1,7 +1,7 @@
 import express from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { requireRole } from '../middleware/require-role';
-import { triggerDemoWhatsApp } from '../utils/whatsapp';
+import { triggerDemoWhatsApp, sendAdminNotification } from '../utils/whatsapp';
 import { sendSuccess, sendError } from '../utils/response';
 import { AutomationService } from '../services/automation-service';
 import { SupabaseClient } from '@supabase/supabase-js';
@@ -159,6 +159,42 @@ router.patch('/:id/status', requireAuth, async (req: AuthRequest, res) => {
       .update({ status: status?.toUpperCase(), notes, updated_at: new Date().toISOString() })
       .match({ id, academy_id: req.academyId }).select().single();
     if (error) throw error;
+
+    if (status?.toUpperCase() === 'COMPLETED') {
+      try {
+        const { data: lead, error: leadError } = await req.supabase!
+          .from('leads')
+          .select('student_name, parent_name, phone')
+          .eq('id', data.lead_id)
+          .single();
+
+        if (leadError) throw leadError;
+
+        if (lead) {
+          const { error: taskError } = await req.supabase!.from('tasks').insert([{
+            academy_id: data.academy_id,
+            title: `Call ${lead.parent_name} — Demo just completed`,
+            description: `${lead.student_name}'s demo with coach just finished. Call ${lead.parent_name} on ${lead.phone} within 2 hours to close enrollment. Strike while warm.`,
+            due_date: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+            lead_id: data.lead_id
+          }]);
+          if (taskError) throw taskError;
+
+          const message = `✅ *Demo Completed — Call Now!*\n\n` +
+            `Student: ${lead.student_name}\n` +
+            `Parent: ${lead.parent_name}\n` +
+            `📞 ${lead.phone}\n` +
+            `⏰ Call within 2 hours — conversion rate drops sharply after that.\n\n` +
+            `Open lead: https://academyflows.vercel.app/leads`;
+
+          await sendAdminNotification(message);
+        }
+      } catch (sideEffectErr: unknown) {
+        const sideEffectErrMsg = sideEffectErr instanceof Error ? sideEffectErr.message : String(sideEffectErr);
+        console.error('[Demo Completion side-effect error]:', sideEffectErrMsg);
+      }
+    }
+
     sendSuccess(res, data);
   } catch (err: any) {
     sendError(res, err.message);

@@ -42,7 +42,7 @@ interface ScheduleModalProps {
 const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, editingDemo, onSuccess }) => {
   const [formData, setFormData] = useState({ lead_id: '', coach_id: '', scheduled_at: '', notes: '', demo_link: '' });
   const [leadsList, setLeadsList] = useState<{ id: string; student_name: string; parent_name: string; }[]>([]);
-  const [coachesList, setCoachesList] = useState<{ id: string; name: string; }[]>([]);
+  const [coachesList, setCoachesList] = useState<{ id: string; name: string; calendly_link?: string; }[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const { toast } = useToast();
@@ -67,6 +67,8 @@ const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, edit
   }, [isOpen, editingDemo]);
 
   const [availabilityConflict, setAvailabilityConflict] = useState<string | null>(null);
+  const [availableCoaches, setAvailableCoaches] = useState<any[]>([]);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [checkingAvailability, setCheckingAvailability] = useState(false);
 
   useEffect(() => {
@@ -74,11 +76,22 @@ const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, edit
       const check = async () => {
         try {
           setCheckingAvailability(true);
+          setAvailableCoaches([]);
           const res = await fetchWithAuth(`/coaches/${formData.coach_id}/availability-check?time=${formData.scheduled_at}`);
           if (res && !res.available) {
             setAvailabilityConflict(res.reason || 'Coach is not available at this time');
+            // Fetch both suggestions and alternative coaches in parallel
+            const [suggs, avails] = await Promise.all([
+              fetchWithAuth(`/coaches/${formData.coach_id}/suggestions`).catch(() => []),
+              fetchWithAuth(`/coaches/available-at-time?time=${formData.scheduled_at}`).catch(() => [])
+            ]);
+            setSuggestions(suggs || []);
+            // Filter out current coach from alternative list just in case
+            setAvailableCoaches((avails || []).filter((c: any) => c.id !== formData.coach_id));
           } else {
             setAvailabilityConflict(null);
+            setSuggestions([]);
+            setAvailableCoaches([]);
           }
         } catch (err) {
           console.error('Availability check failed', err);
@@ -89,6 +102,8 @@ const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, edit
       check();
     } else {
       setAvailabilityConflict(null);
+      setSuggestions([]);
+      setAvailableCoaches([]);
     }
   }, [formData.coach_id, formData.scheduled_at]);
 
@@ -159,24 +174,72 @@ const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, edit
             {fieldErrors.submit && <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-xs font-bold">{fieldErrors.submit}</div>}
             
             {(availabilityConflict || checkingAvailability) && (
-              <div className={cn(
-                "p-4 border rounded-[1.5rem] flex items-start gap-4 transition-all",
-                availabilityConflict ? "bg-amber-50 border-amber-100" : "bg-blue-50 border-blue-100"
-              )}>
+              <div className="space-y-3 w-full">
                 <div className={cn(
-                  "p-2 rounded-xl bg-white shadow-sm",
-                  availabilityConflict ? "text-amber-600" : "text-blue-600"
+                  "p-4 border rounded-[1.5rem] flex items-start gap-4 transition-all w-full",
+                  availabilityConflict ? "bg-amber-50 border-amber-100" : "bg-blue-50 border-blue-100"
                 )}>
-                  {checkingAvailability ? <Loader2 size={16} className="animate-spin" /> : <AlertCircle size={16} />}
+                  <div className={cn(
+                    "p-2 rounded-xl bg-white shadow-sm",
+                    availabilityConflict ? "text-amber-600" : "text-blue-600"
+                  )}>
+                    {checkingAvailability ? <Loader2 size={16} className="animate-spin" /> : <AlertCircle size={16} />}
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-900">
+                      {checkingAvailability ? 'Checking Availability...' : 'Coach Busy'}
+                    </p>
+                    <p className="text-[10px] font-bold text-slate-500 mt-1">
+                      {checkingAvailability ? 'Checking if coach is free...' : availabilityConflict}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-900">
-                    {checkingAvailability ? 'Checking Availability...' : 'Coach Busy'}
-                  </p>
-                  <p className="text-[10px] font-bold text-slate-500 mt-1">
-                    {checkingAvailability ? 'Checking if coach is free...' : availabilityConflict}
-                  </p>
-                </div>
+
+                {availabilityConflict && suggestions.length > 0 && (
+                  <div className="p-4 bg-indigo-50 border border-indigo-100 rounded-[1.5rem] w-full text-left">
+                    <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider mb-2 flex items-center gap-1.5 text-left">
+                      <CheckCircle size={12} className="text-indigo-600" /> Smart Suggestions
+                    </p>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {suggestions.map((s, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            const d = new Date(s);
+                            const localVal = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                            setFormData(prev => ({ ...prev, scheduled_at: localVal }));
+                          }}
+                          className="text-[10px] font-bold text-indigo-600 bg-white border border-indigo-200 py-2 px-3 rounded-xl hover:bg-indigo-600 hover:text-white transition-all text-left flex justify-between items-center"
+                        >
+                          {new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                          <span className="text-[8px] uppercase opacity-70">Use this slot →</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {availabilityConflict && availableCoaches.length > 0 && (
+                  <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-[1.5rem] w-full text-left">
+                    <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-2 flex items-center gap-1.5 text-left">
+                      <Users size={12} className="text-emerald-600" /> Alternative Available Coaches
+                    </p>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {availableCoaches.map((c: any) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, coach_id: c.id }))}
+                          className="text-[10px] font-bold text-emerald-600 bg-white border border-emerald-200 py-2 px-3 rounded-xl hover:bg-emerald-600 hover:text-white transition-all text-left flex justify-between items-center"
+                        >
+                          {c.name}
+                          <span className="text-[8px] uppercase opacity-70">Assign Coach →</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -222,10 +285,30 @@ const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, edit
               </div>
             </div>
           </div>
+          {formData.coach_id && formData.lead_id && (() => {
+            const selectedCoach = coachesList.find(c => c.id === formData.coach_id);
+            const selectedLead = leadsList.find(l => l.id === formData.lead_id);
+            if (selectedCoach && selectedCoach.calendly_link) {
+              const prefilledUrl = `${selectedCoach.calendly_link}?name=${encodeURIComponent(selectedLead?.parent_name || 'Parent')}&email=${encodeURIComponent((selectedLead as any)?.email || '')}&a1=${encodeURIComponent((selectedLead as any)?.phone || '')}`;
+              return (
+                <div className="p-8 pt-0 pb-4">
+                  <a
+                    href={prefilledUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-4 bg-amber-500 hover:bg-amber-600 text-white rounded-[1.5rem] text-center text-xs font-bold uppercase tracking-wider block shadow-md flex items-center justify-center gap-2"
+                  >
+                    📅 Schedule via Calendly
+                  </a>
+                </div>
+              );
+            }
+            return null;
+          })()}
 
           <div className="p-8 pt-0">
             <button type="submit" disabled={submitting || checkingAvailability || !!availabilityConflict}
-              className="w-full py-5 bg-blue-600 text-white font-bold text-xs uppercase tracking-[0.25em] rounded-[1.5rem] shadow-2xl shadow-blue-600/20 hover:bg-blue-700 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3">
+              className="w-full py-5 bg-blue-600 text-white font-bold text-xs uppercase tracking-[0.2em] rounded-[1.5rem] shadow-2xl shadow-blue-600/20 hover:bg-blue-700 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-3">
               {submitting ? <Loader2 size={16} className="animate-spin" /> : <Calendar size={16} />}
               {isEdit ? 'Save Changes' : 'Book Demo'}
             </button>

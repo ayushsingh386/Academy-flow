@@ -90,9 +90,8 @@ const CoachAvailabilityModal: React.FC<Props> = ({ coachId, coachName, isOpen, o
         // Filter for this coach and avoid canceled ones
         const isThisCoach = String(d.coach_id) === String(coachId);
         const status = (d.status || 'SCHEDULED').toUpperCase();
-        const isNotCanceled = status !== 'CANCELED';
         
-        if (isThisCoach && isNotCanceled) {
+        if (isThisCoach && status === 'SCHEDULED') {
           const dt = new Date(d.demo_time);
           const day = dt.getDay();
           const hour = dt.getHours();

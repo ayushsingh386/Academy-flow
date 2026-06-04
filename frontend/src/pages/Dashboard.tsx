@@ -400,33 +400,6 @@ const DashboardPage = () => {
         </div>
       )}
 
-      {/* Metrics Grid */}
-      {hasPermission('Dashboard: Stats') && (
-        !dbStats ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {[...Array(4)].map((_, i) => <SkeletonStat key={i} />)}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {stats.map((stat, idx) => (
-              <div key={idx} className="p-6 bg-white rounded-2xl shadow-sm border border-slate-100 hover:shadow-xl hover:shadow-blue-500/10 transition-all duration-300 group">
-                <div className="flex items-start justify-between">
-                  <div className={`p-2.5 rounded-xl ${stat.lightColor} group-hover:bg-blue-600 transition-all`}>
-                    <stat.icon className={`w-5 h-5 ${stat.color.replace('bg-', 'text-')} group-hover:text-white transition-colors`} />
-                  </div>
-                  <div className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-tight ${stat.isPositive ? 'text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-lg' : 'text-rose-500 bg-rose-50 px-2 py-0.5 rounded-lg'}`}>
-                    {stat.change}
-                  </div>
-                </div>
-                <div className="mt-4">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em]">{stat.title}</p>
-                  <h3 className="text-3xl font-bold text-slate-900 mt-1 tracking-tighter">{stat.value}</h3>
-                </div>
-              </div>
-            ))}
-          </div>
-        )
-      )}
 
       {/* Today's Focus (ERP Status) */}
       {hasPermission('Dashboard: Operations') && (

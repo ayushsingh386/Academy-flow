@@ -1,16 +1,6 @@
 import cron from 'node-cron';
 import { supabase } from '../config/supabase';
-
-// Use any placeholder WhatsApp service, assuming a sendMessage exists or mock it
-let sendWhatsApp: (phone: string, msg: string) => Promise<void>;
-try {
-  // Try importing a real one if it exists
-  const ws = require('./whatsappService');
-  sendWhatsApp = ws.sendMessage || ws.sendWhatsApp || ws.send || (async (p: string, m: string) => console.log(`[PostDemo MOCK] -> ${p}: ${m.substring(0, 80)}`));
-} catch (e) {
-  sendWhatsApp = async (phone: string, msg: string) =>
-    console.log(`[PostDemo MOCK] -> ${phone}: ${String(msg).substring(0, 80)}`);
-}
+import { sendWhatsAppMessage } from '../utils/whatsapp';
 
 // -- TASK HANDLERS ----------------------------------------------
 // Each handler receives (task, demo) and returns { sent?: boolean, skipped?: boolean, reason?: string }
@@ -37,7 +27,11 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
       `✅ Complete enrollment in 2 minutes:\n` +
       `👉 https://app.academyflow.com/enroll/${demo.lead_id}\n\n` +
       `Spots in this batch are limited. Secure yours today!`;
-    await sendWhatsApp(demo.parent_phone, msg);
+    const result = await sendWhatsAppMessage(demo.parent_phone, msg);
+    if (!result.success) {
+      console.error(`[PostDemo] WhatsApp failed for ${demo.parent_phone}: ${result.error}`);
+      return { skipped: true, reason: `WhatsApp delivery failed: ${result.error}` };
+    }
     return { sent: true };
   },
 
@@ -60,7 +54,11 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
       `Schedule: ${batch.schedule || 'Contact us for timings'}\n\n` +
       `Coach's note: "${feedback.coach_notes || 'Great potential — this batch is the perfect fit.'}"\n\n` +
       `Enroll: https://app.academyflow.com/enroll/${demo.lead_id}`;
-    await sendWhatsApp(demo.parent_phone, msg);
+    const result = await sendWhatsAppMessage(demo.parent_phone, msg);
+    if (!result.success) {
+      console.error(`[PostDemo] WhatsApp failed for ${demo.parent_phone}: ${result.error}`);
+      return { skipped: true, reason: `WhatsApp delivery failed: ${result.error}` };
+    }
     return { sent: true };
   },
 
@@ -72,7 +70,11 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
       `We'd love to have them join us. Reply to learn about:\n` +
       `📅 Flexible batch timings\n💰 Fee structure\n🎯 Personalised curriculum\n\n` +
       `Our team responds within 2 hours!`;
-    await sendWhatsApp(demo.parent_phone, msg);
+    const result = await sendWhatsAppMessage(demo.parent_phone, msg);
+    if (!result.success) {
+      console.error(`[PostDemo] WhatsApp failed for ${demo.parent_phone}: ${result.error}`);
+      return { skipped: true, reason: `WhatsApp delivery failed: ${result.error}` };
+    }
     return { sent: true };
   },
 
@@ -83,7 +85,11 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
       `Accepted: UPI · Cards · Net Banking · EMI\n\n` +
       `🔗 Pay here: https://app.academyflow.com/pay/${demo.lead_id}\n\n` +
       `⏰ Enroll within 48 hours for 10% off first month!`;
-    await sendWhatsApp(demo.parent_phone, msg);
+    const result = await sendWhatsAppMessage(demo.parent_phone, msg);
+    if (!result.success) {
+      console.error(`[PostDemo] WhatsApp failed for ${demo.parent_phone}: ${result.error}`);
+      return { skipped: true, reason: `WhatsApp delivery failed: ${result.error}` };
+    }
     return { sent: true };
   },
 
@@ -101,7 +107,11 @@ const handlers: Record<string, (task: any, demo: Demo) => Promise<TaskResult>> =
       `Based on the demo assessment, we recommend ${curriculum}.\n\n` +
       `Progress is tracked monthly with AI-powered reports sent directly to you! 📈\n\n` +
       `Start today: https://app.academyflow.com/enroll/${demo.lead_id}`;
-    await sendWhatsApp(demo.parent_phone, msg);
+    const result = await sendWhatsAppMessage(demo.parent_phone, msg);
+    if (!result.success) {
+      console.error(`[PostDemo] WhatsApp failed for ${demo.parent_phone}: ${result.error}`);
+      return { skipped: true, reason: `WhatsApp delivery failed: ${result.error}` };
+    }
     return { sent: true };
   },
 

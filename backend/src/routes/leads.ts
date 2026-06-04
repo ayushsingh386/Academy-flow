@@ -28,6 +28,8 @@ const LeadSchema = z.object({
   assigned_coach_id: z.string().uuid().nullable().optional(),
   student_age: z.number().int().min(3).max(100).optional().nullable(),
   student_level: z.string().optional().nullable(),
+  country: z.string().max(60).optional().default('India'),
+  timezone: z.string().max(60).optional().default('Asia/Kolkata'),
 });
 
 const BulkLeadSchema = z.object({
@@ -62,6 +64,8 @@ const LeadUpdateSchema = z.object({
   lead_status: z.string().optional(),
   student_age: z.number().int().min(3).max(100).optional().nullable(),
   student_level: z.string().optional().nullable(),
+  country: z.string().max(60).optional(),
+  timezone: z.string().max(60).optional(),
 });
 
 
@@ -201,7 +205,8 @@ router.post('/', requireAuth, requireRole('SALES'), requirePlanLimit('leads'), a
     const { 
       parent_name, student_name, phone, 
       email, source, assigned_coach_id,
-      student_age, student_level 
+      student_age, student_level,
+      country, timezone
     } = validation.data;
 
     const academyId = req.academyId;
@@ -252,6 +257,7 @@ router.post('/', requireAuth, requireRole('SALES'), requirePlanLimit('leads'), a
           parent_name, student_name, phone, 
           email, source, assigned_coach_id: finalCoachId, 
           student_age, student_level,
+          country, timezone,
           academy_id: academyId 
       }])
       .select()

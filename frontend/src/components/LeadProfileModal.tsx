@@ -42,6 +42,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
   const [linkedLoading, setLinkedLoading] = useState(false);
   const [conflictReason, setConflictReason] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [availableCoaches, setAvailableCoaches] = useState<any[]>([]);
   const [isValidating, setIsValidating] = useState(false);
   const [isScoring, setIsScoring] = useState(false);
 
@@ -135,15 +136,22 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
       const checkConflict = async () => {
         setIsValidating(true);
         setConflictReason(null);
+        setAvailableCoaches([]);
         try {
           const res = await fetchWithAuth(`/coaches/${demoCoachId}/availability-check?time=${demoTime}`);
           if (!res.available) {
             setConflictReason(res.reason);
-            // Fetch suggestions
-            const suggs = await fetchWithAuth(`/coaches/${demoCoachId}/suggestions`);
+            // Fetch both suggestions and alternative coaches in parallel
+            const [suggs, avails] = await Promise.all([
+              fetchWithAuth(`/coaches/${demoCoachId}/suggestions`).catch(() => []),
+              fetchWithAuth(`/coaches/available-at-time?time=${demoTime}`).catch(() => [])
+            ]);
             setSuggestions(suggs || []);
+            // Filter out current coach from alternative list just in case
+            setAvailableCoaches((avails || []).filter((c: any) => c.id !== demoCoachId));
           } else {
             setSuggestions([]);
+            setAvailableCoaches([]);
           }
         } catch (err) {
           console.error('Conflict check failed:', err);
@@ -155,6 +163,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
     } else {
       setConflictReason(null);
       setSuggestions([]);
+      setAvailableCoaches([]);
     }
   }, [demoCoachId, demoTime, activeAction]);
 
@@ -314,11 +323,35 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
                 {suggestions.map((s, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setDemoTime(s.slice(0, 16))}
+                    onClick={() => {
+                      const d = new Date(s);
+                      const localVal = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                      setDemoTime(localVal);
+                    }}
                     className="text-[10px] font-bold text-indigo-600 bg-white border border-indigo-200 py-1.5 px-3 rounded-lg hover:bg-indigo-600 hover:text-white transition-all text-left flex justify-between items-center"
                   >
                     {format(new Date(s), 'eeee, MMM d @ h:mm a')}
                     <span className="text-[8px] uppercase opacity-70">Use this slot →</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {availableCoaches.length > 0 && (
+            <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-xl">
+              <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-2 flex items-center gap-1">
+                <Users size={12} className="text-emerald-600" /> Alternative Available Coaches
+              </p>
+              <div className="grid grid-cols-1 gap-1.5">
+                {availableCoaches.map((c: any) => (
+                  <button
+                    key={c.id}
+                    onClick={() => setDemoCoachId(c.id)}
+                    className="text-[10px] font-bold text-emerald-600 bg-white border border-emerald-200 py-1.5 px-3 rounded-lg hover:bg-emerald-600 hover:text-white transition-all text-left flex justify-between items-center"
+                  >
+                    {c.name}
+                    <span className="text-[8px] uppercase opacity-70">Assign →</span>
                   </button>
                 ))}
               </div>
@@ -359,6 +392,24 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
         value={demoNotes}
         onChange={e => setDemoNotes(e.target.value)}
       />
+      {demoCoachId && (() => {
+        const selectedCoach = coachesList.find(c => c.id === demoCoachId);
+        if (selectedCoach && selectedCoach.calendly_link) {
+          const prefilledUrl = `${selectedCoach.calendly_link}?name=${encodeURIComponent(lead.parentName)}&email=${encodeURIComponent(lead.email || '')}&a1=${encodeURIComponent(lead.phone)}`;
+          return (
+            <a
+              href={prefilledUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-center text-xs font-bold uppercase tracking-wider block shadow-md flex items-center justify-center gap-2"
+            >
+              📅 Schedule via Calendly
+            </a>
+          );
+        }
+        return null;
+      })()}
+
       <div className="flex gap-2">
         <button onClick={() => setActiveAction(null)} className="flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 bg-white border border-gray-200 rounded-xl transition-colors">Cancel</button>
         <button
