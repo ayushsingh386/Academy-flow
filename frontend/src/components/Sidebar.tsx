@@ -31,6 +31,7 @@ const NAV_ITEMS = [
   
   // Accounts
   { to: '/payments',           icon: IndianRupee,     label: 'Fees & Payments', section: 'finance' },
+  { to: '/admin/fee-reminders', icon: Send,            label: 'Fee Reminders',   section: 'finance' },
   { to: '/settings?tab=billing', icon: Crown,           label: 'Academy Plan',   section: 'finance' },
   
   // Resources & Admin

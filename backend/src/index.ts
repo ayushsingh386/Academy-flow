@@ -48,6 +48,7 @@ import { startAnalyticsCron }  from './services/coachAnalyticsService';
 import { startAutomationProcessor } from './services/postDemoAutomationProcessor';
 import webhookRouter from './routes/webhook';
 import { initFeeRemindersCron } from './jobs/reminders';
+import feeRemindersRouter from './routes/fee-reminders';
 
 import { 
   initOverdueCheckCron, 
@@ -166,6 +167,8 @@ app.use('/api/branches', branchesRouter);
 app.use('/api/queries', queriesRouter);
 app.use('/api/calendly', calendlyRouter);
 app.use('/api/webhook', webhookRouter);
+app.use('/api/cron/fee-reminders', feeRemindersRouter.cronRouter);
+app.use('/api/admin/fee-reminders', feeRemindersRouter.adminRouter);
 
 // Health check
 app.get('/api/health-check', (req, res) => {

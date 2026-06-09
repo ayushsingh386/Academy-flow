@@ -30,6 +30,7 @@ const StudentsPage = lazy(() => import('./pages/StudentsPage'));
 const BatchesPage = lazy(() => import('./pages/BatchesPage'));
 const SyllabusPage = lazy(() => import('./pages/SyllabusPage'));
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'));
+const FeeRemindersPage = lazy(() => import('./pages/FeeRemindersPage'));
 const StudentProfile = lazy(() => import('./pages/StudentProfile'));
 const DashboardPage = lazy(() => import('./pages/Dashboard'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -141,6 +142,10 @@ const App: React.FC = () => {
 
               <Route element={<ProtectedRoute requiredPermission="Fees & Payments" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/payments" element={<PaymentsPage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute requiredPermission="Fees & Payments" allowedRoles={['Owner', 'Admin']} />}>
+                <Route path="/admin/fee-reminders" element={<FeeRemindersPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="Attendance" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
