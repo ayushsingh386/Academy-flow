@@ -395,122 +395,213 @@ const FeeRemindersPage: React.FC = () => {
         </div>
 
         {/* Data List */}
-        <div className="overflow-x-auto min-h-[350px]">
+        <div className="min-h-[350px]">
           {activeTab === 'enrollments' ? (
-            <table className="w-full text-left border-collapse whitespace-nowrap">
-              <thead>
-                <tr className="bg-white border-b border-slate-200">
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Student Name</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Contact Info</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Program</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Amount</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Due Date</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  [...Array(5)].map((_, i) => (
-                    <tr key={i} className="animate-pulse">
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-28" /></td>
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-36" /></td>
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-24" /></td>
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-16" /></td>
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-20" /></td>
-                      <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-full w-16" /></td>
-                      <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded w-8 ml-auto" /></td>
+            <>
+              {/* Desktop View */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse whitespace-nowrap">
+                  <thead>
+                    <tr className="bg-white border-b border-slate-200">
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Student Name</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Contact Info</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Program</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Amount</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Due Date</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Actions</th>
                     </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {loading ? (
+                      [...Array(5)].map((_, i) => (
+                        <tr key={i} className="animate-pulse">
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-28" /></td>
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-36" /></td>
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-24" /></td>
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-16" /></td>
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-20" /></td>
+                          <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-full w-16" /></td>
+                          <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded w-8 ml-auto" /></td>
+                        </tr>
+                      ))
+                    ) : filteredEnrollments.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="px-5 py-16 text-center">
+                          <div className="inline-flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-slate-50 text-slate-400">
+                            <Users size={20} />
+                          </div>
+                          <p className="text-sm font-semibold text-slate-900">No Student Enrollments Found</p>
+                          <p className="text-xs text-slate-500 mt-1">Adjust filters or create a new student enrollment record.</p>
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredEnrollments.map((student, idx) => {
+                        const isLastRow = idx >= filteredEnrollments.length - 2;
+                        const today = new Date().toISOString().split('T')[0];
+                        const isOverdue = !student.fee_paid && student.fee_due_date < today;
+
+                        return (
+                          <tr key={student.id} className="hover:bg-slate-50/50 transition-colors group">
+                            <td className="px-5 py-3.5">
+                              <div className="flex items-center gap-2">
+                                <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 shrink-0 font-bold text-xs">
+                                  {student.student_name.charAt(0).toUpperCase()}
+                                </div>
+                                <span className="text-xs font-semibold text-slate-900">{student.student_name}</span>
+                              </div>
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <div className="flex flex-col gap-0.5">
+                                <span className="text-[11px] font-medium text-slate-700 flex items-center gap-1">
+                                  <Phone size={10} className="text-slate-400" />
+                                  +{student.mobile}
+                                </span>
+                                {student.email && (
+                                  <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                                    <Mail size={10} className="text-slate-300" />
+                                    {student.email}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <span className="text-xs font-semibold text-slate-600 bg-slate-100/75 border border-slate-200/50 px-2 py-0.5 rounded-md">
+                                {student.program}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5 text-xs font-bold text-slate-900">
+                              ₹{Number(student.fee_amount).toLocaleString('en-IN')}
+                            </td>
+                            <td className="px-5 py-3.5 text-xs font-semibold text-slate-600">
+                              {new Date(student.fee_due_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                            </td>
+                            <td className="px-5 py-3.5">
+                              {student.fee_paid ? (
+                                <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-full">
+                                  <CheckCircle size={10} /> Paid
+                                </span>
+                              ) : isOverdue ? (
+                                <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-rose-600 bg-rose-50 border border-rose-100 px-2 py-1 rounded-full">
+                                  <AlertCircle size={10} /> Overdue
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 border border-amber-100 px-2 py-1 rounded-full">
+                                  <Clock size={10} /> Unpaid
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-5 py-3.5 text-right relative">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => openTriggerModal(student)}
+                                  className="px-2 py-1 rounded border border-blue-100 bg-blue-50 text-blue-600 hover:bg-blue-100 text-[10px] font-bold transition-all"
+                                >
+                                  Send Now
+                                </button>
+                                <div className="relative">
+                                  <button
+                                    onClick={() => setActiveMenuId(activeMenuId === student.id ? null : student.id)}
+                                    className="p-1 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+                                  >
+                                    <MoreVertical size={14} />
+                                  </button>
+
+                                  {activeMenuId === student.id && (
+                                    <>
+                                      <div className="fixed inset-0 z-[100]" onClick={() => setActiveMenuId(null)} />
+                                      <div className={cn(
+                                        "absolute right-0 w-32 bg-white rounded-lg border border-slate-200 shadow-lg py-1 z-[110] text-left",
+                                        isLastRow ? "bottom-full mb-1" : "top-full mt-1"
+                                      )}>
+                                        <button
+                                          onClick={() => openEditModal(student)}
+                                          className="w-full px-3 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                        >
+                                          <Edit size={12} /> Edit Details
+                                        </button>
+                                        <button
+                                          onClick={() => handleDeleteEnrollment(student.id, student.student_name)}
+                                          className="w-full px-3 py-1.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50/50 flex items-center gap-2"
+                                        >
+                                          <Trash2 size={12} /> Delete Record
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Card View */}
+              <div className="block md:hidden divide-y divide-slate-100">
+                {loading ? (
+                  [...Array(3)].map((_, i) => (
+                    <div key={i} className="p-4 animate-pulse space-y-3">
+                      <div className="flex justify-between items-center">
+                        <div className="h-4 bg-slate-100 rounded w-24" />
+                        <div className="h-5 bg-slate-100 rounded-full w-16" />
+                      </div>
+                      <div className="h-4 bg-slate-100 rounded w-32" />
+                      <div className="h-4 bg-slate-100 rounded w-20" />
+                    </div>
                   ))
                 ) : filteredEnrollments.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-5 py-16 text-center">
-                      <div className="inline-flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-slate-50 text-slate-400">
-                        <Users size={20} />
-                      </div>
-                      <p className="text-sm font-semibold text-slate-900">No Student Enrollments Found</p>
-                      <p className="text-xs text-slate-500 mt-1">Adjust filters or create a new student enrollment record.</p>
-                    </td>
-                  </tr>
+                  <div className="px-4 py-16 text-center text-slate-500 text-xs">
+                    No Student Enrollments Found
+                  </div>
                 ) : (
-                  filteredEnrollments.map((student, idx) => {
-                    const isLastRow = idx >= filteredEnrollments.length - 2;
+                  filteredEnrollments.map((student) => {
                     const today = new Date().toISOString().split('T')[0];
                     const isOverdue = !student.fee_paid && student.fee_due_date < today;
 
                     return (
-                      <tr key={student.id} className="hover:bg-slate-50/50 transition-colors group">
-                        <td className="px-5 py-3.5">
+                      <div key={student.id} className="p-4 bg-white space-y-3 relative">
+                        <div className="flex justify-between items-start">
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 shrink-0 font-bold text-xs">
+                            <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 font-bold text-xs shrink-0">
                               {student.student_name.charAt(0).toUpperCase()}
                             </div>
-                            <span className="text-xs font-semibold text-slate-900">{student.student_name}</span>
+                            <div className="min-w-0">
+                              <h4 className="text-xs font-bold text-slate-900 truncate">{student.student_name}</h4>
+                              <p className="text-[10px] font-semibold text-slate-500 truncate">{student.program}</p>
+                            </div>
                           </div>
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-[11px] font-medium text-slate-700 flex items-center gap-1">
-                              <Phone size={10} className="text-slate-400" />
-                              +{student.mobile}
-                            </span>
-                            {student.email && (
-                              <span className="text-[10px] text-slate-400 flex items-center gap-1">
-                                <Mail size={10} className="text-slate-300" />
-                                {student.email}
+                          
+                          <div className="flex items-center gap-1 shrink-0">
+                            {student.fee_paid ? (
+                              <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded-full">
+                                Paid
+                              </span>
+                            ) : isOverdue ? (
+                              <span className="text-[9px] font-bold uppercase tracking-wider text-rose-600 bg-rose-50 border border-rose-100 px-1.5 py-0.5 rounded-full">
+                                Overdue
+                              </span>
+                            ) : (
+                              <span className="text-[9px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 border border-amber-100 px-1.5 py-0.5 rounded-full">
+                                Unpaid
                               </span>
                             )}
-                          </div>
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <span className="text-xs font-semibold text-slate-600 bg-slate-100/75 border border-slate-200/50 px-2 py-0.5 rounded-md">
-                            {student.program}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5 text-xs font-bold text-slate-900">
-                          ₹{Number(student.fee_amount).toLocaleString('en-IN')}
-                        </td>
-                        <td className="px-5 py-3.5 text-xs font-semibold text-slate-600">
-                          {new Date(student.fee_due_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          {student.fee_paid ? (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-full">
-                              <CheckCircle size={10} /> Paid
-                            </span>
-                          ) : isOverdue ? (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-rose-600 bg-rose-50 border border-rose-100 px-2 py-1 rounded-full">
-                              <AlertCircle size={10} /> Overdue
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 border border-amber-100 px-2 py-1 rounded-full">
-                              <Clock size={10} /> Unpaid
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3.5 text-right relative">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => openTriggerModal(student)}
-                              className="px-2 py-1 rounded border border-blue-100 bg-blue-50 text-blue-600 hover:bg-blue-100 text-[10px] font-bold transition-all"
-                            >
-                              Send Now
-                            </button>
+                            
                             <div className="relative">
                               <button
                                 onClick={() => setActiveMenuId(activeMenuId === student.id ? null : student.id)}
-                                className="p-1 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+                                className="p-1 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                               >
                                 <MoreVertical size={14} />
                               </button>
-
+                              
                               {activeMenuId === student.id && (
                                 <>
                                   <div className="fixed inset-0 z-[100]" onClick={() => setActiveMenuId(null)} />
-                                  <div className={cn(
-                                    "absolute right-0 w-32 bg-white rounded-lg border border-slate-200 shadow-lg py-1 z-[110] text-left",
-                                    isLastRow ? "bottom-full mb-1" : "top-full mt-1"
-                                  )}>
+                                  <div className="absolute right-0 w-32 bg-white rounded-lg border border-slate-200 shadow-lg py-1 z-[110] text-left bottom-full mb-1">
                                     <button
                                       onClick={() => openEditModal(student)}
                                       className="w-full px-3 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
@@ -519,97 +610,195 @@ const FeeRemindersPage: React.FC = () => {
                                     </button>
                                     <button
                                       onClick={() => handleDeleteEnrollment(student.id, student.student_name)}
-                                      className="w-full px-3 py-1.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50/50 flex items-center gap-2"
+                                      className="w-full px-3 py-1.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2"
                                     >
-                                      <Trash2 size={12} /> Delete Record
+                                      <Trash2 size={12} /> Delete
                                     </button>
                                   </div>
                                 </>
                               )}
                             </div>
                           </div>
-                        </td>
-                      </tr>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-100 text-[11px]">
+                          <div>
+                            <span className="text-slate-400 font-semibold block uppercase text-[8px] tracking-wider mb-0.5">Amount</span>
+                            <span className="font-bold text-slate-900">₹{Number(student.fee_amount).toLocaleString('en-IN')}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 font-semibold block uppercase text-[8px] tracking-wider mb-0.5">Due Date</span>
+                            <span className="font-semibold text-slate-700">
+                              {new Date(student.fee_due_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-1 text-[11px] text-slate-600 pt-1">
+                          <span className="flex items-center gap-1.5 font-semibold text-slate-700">
+                            <Phone size={10} className="text-slate-400" />
+                            +{student.mobile}
+                          </span>
+                          {student.email && (
+                            <span className="flex items-center gap-1.5 text-slate-500">
+                              <Mail size={10} className="text-slate-400" />
+                              {student.email}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex justify-end pt-2">
+                          <button
+                            onClick={() => openTriggerModal(student)}
+                            className="w-full px-3 py-1.5 rounded-lg border border-blue-100 bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-bold transition-all text-center"
+                          >
+                            Send Now
+                          </button>
+                        </div>
+                      </div>
                     );
                   })
                 )}
-              </tbody>
-            </table>
+              </div>
+            </>
           ) : (
-            <table className="w-full text-left border-collapse whitespace-nowrap">
-              <thead>
-                <tr className="bg-white border-b border-slate-200">
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Student Name</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Mobile Number</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Type</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">WhatsApp ID</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Details</th>
-                  <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Sent At</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  [...Array(5)].map((_, i) => (
-                    <tr key={i} className="animate-pulse">
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-28" /></td>
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-24" /></td>
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-24" /></td>
-                      <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-full w-16" /></td>
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-28" /></td>
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-32" /></td>
-                      <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-20 ml-auto" /></td>
+            <>
+              {/* Desktop View */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse whitespace-nowrap">
+                  <thead>
+                    <tr className="bg-white border-b border-slate-200">
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Student Name</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Mobile Number</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Type</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">WhatsApp ID</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Details</th>
+                      <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Sent At</th>
                     </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {loading ? (
+                      [...Array(5)].map((_, i) => (
+                        <tr key={i} className="animate-pulse">
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-28" /></td>
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-24" /></td>
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-24" /></td>
+                          <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-full w-16" /></td>
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-28" /></td>
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-32" /></td>
+                          <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-20 ml-auto" /></td>
+                        </tr>
+                      ))
+                    ) : filteredLogs.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="px-5 py-16 text-center">
+                          <div className="inline-flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-slate-50 text-slate-400">
+                            <List size={20} />
+                          </div>
+                          <p className="text-sm font-semibold text-slate-900">No Notification Logs Found</p>
+                          <p className="text-xs text-slate-500 mt-1">Logs are automatically populated whenever reminders are sent.</p>
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-50/50 transition-colors group">
+                          <td className="px-5 py-3.5 text-xs font-bold text-slate-900">{log.student_name}</td>
+                          <td className="px-5 py-3.5 text-xs font-semibold text-slate-600">+{log.mobile}</td>
+                          <td className="px-5 py-3.5">
+                            <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+                              {getReminderLabel(log.reminder_type)}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3.5">
+                            {log.status === 'sent' ? (
+                              <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-full">
+                                Sent
+                              </span>
+                            ) : (
+                              <span className="text-[9px] font-bold uppercase tracking-wider text-rose-600 bg-rose-50 border border-rose-100 px-2 py-1 rounded-full">
+                                Failed
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-xs font-semibold text-slate-500 font-mono">
+                            {log.whatsapp_message_id ? log.whatsapp_message_id.substring(0, 15) + '...' : 'N/A'}
+                          </td>
+                          <td className="px-5 py-3.5 max-w-[200px] truncate text-[11px] font-medium text-slate-600">
+                            {log.error_message ? (
+                              <span className="text-rose-600 font-semibold" title={log.error_message}>{log.error_message}</span>
+                            ) : (
+                              <span className="text-slate-400">Delivered successfully</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-right text-xs font-semibold text-slate-500">
+                            {new Date(log.sent_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile View */}
+              <div className="block md:hidden divide-y divide-slate-100">
+                {loading ? (
+                  [...Array(3)].map((_, i) => (
+                    <div key={i} className="p-4 animate-pulse space-y-2">
+                      <div className="h-4 bg-slate-100 rounded w-24" />
+                      <div className="h-4 bg-slate-100 rounded w-32" />
+                      <div className="h-4 bg-slate-100 rounded w-16" />
+                    </div>
                   ))
                 ) : filteredLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-5 py-16 text-center">
-                      <div className="inline-flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-slate-50 text-slate-400">
-                        <List size={20} />
-                      </div>
-                      <p className="text-sm font-semibold text-slate-900">No Notification Logs Found</p>
-                      <p className="text-xs text-slate-500 mt-1">Logs are automatically populated whenever reminders are sent.</p>
-                    </td>
-                  </tr>
+                  <div className="px-4 py-16 text-center text-slate-500 text-xs">
+                    No Logs Found
+                  </div>
                 ) : (
                   filteredLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/50 transition-colors group">
-                      <td className="px-5 py-3.5 text-xs font-bold text-slate-900">{log.student_name}</td>
-                      <td className="px-5 py-3.5 text-xs font-semibold text-slate-600">+{log.mobile}</td>
-                      <td className="px-5 py-3.5">
-                        <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+                    <div key={log.id} className="p-4 bg-white space-y-2.5">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <h4 className="text-xs font-bold text-slate-900">{log.student_name}</h4>
+                          <span className="text-[10px] text-slate-400">+{log.mobile}</span>
+                        </div>
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded-md shrink-0">
                           {getReminderLabel(log.reminder_type)}
                         </span>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        {log.status === 'sent' ? (
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-full">
-                            Sent
+                      </div>
+
+                      <div className="flex justify-between items-center text-[11px] pt-1.5 border-t border-slate-50">
+                        <div>
+                          <span className="text-slate-400 font-semibold block uppercase text-[8px] tracking-wider mb-0.5">Status</span>
+                          {log.status === 'sent' ? (
+                            <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded-full">
+                              Sent
+                            </span>
+                          ) : (
+                            <span className="text-[9px] font-bold text-rose-600 bg-rose-50 border border-rose-100 px-1.5 py-0.5 rounded-full">
+                              Failed
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <span className="text-slate-400 font-semibold block uppercase text-[8px] tracking-wider mb-0.5">Sent At</span>
+                          <span className="font-semibold text-slate-600">
+                            {new Date(log.sent_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
                           </span>
-                        ) : (
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-rose-600 bg-rose-50 border border-rose-100 px-2 py-1 rounded-full">
-                            Failed
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-xs font-semibold text-slate-500 font-mono">
-                        {log.whatsapp_message_id ? log.whatsapp_message_id.substring(0, 15) + '...' : 'N/A'}
-                      </td>
-                      <td className="px-5 py-3.5 max-w-[200px] truncate text-[11px] font-medium text-slate-600">
-                        {log.error_message ? (
-                          <span className="text-rose-600 font-semibold" title={log.error_message}>{log.error_message}</span>
-                        ) : (
-                          <span className="text-slate-400">Delivered successfully</span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-right text-xs font-semibold text-slate-500">
-                        {new Date(log.sent_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
-                      </td>
-                    </tr>
+                        </div>
+                      </div>
+
+                      {log.error_message && (
+                        <div className="p-2 bg-rose-50 border border-rose-100 rounded text-[10px] text-rose-600 font-semibold break-words">
+                          Error: {log.error_message}
+                        </div>
+                      )}
+                    </div>
                   ))
                 )}
-              </tbody>
-            </table>
+              </div>
+            </>
           )}
         </div>
       </div>
