@@ -22,6 +22,7 @@ const CoachSchema = z.object({
   available_end_time: z.string().optional().nullable(),
   username: z.string().min(3, 'Username must be at least 3 characters').max(30).regex(/^[a-zA-Z0-9._-]+$/, 'Username can only contain letters, numbers, dots, underscores, and hyphens'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
+  branch_id: z.string().uuid().optional().nullable(),
 });
 
 router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
@@ -30,7 +31,8 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     const { data: coaches, error } = await req.supabase!
       .from('coaches')
       .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, calendly_link, created_at')
-      .eq('academy_id', academyId);
+      .eq('academy_id', academyId)
+      .eq('is_archived', false);
 
     if (error) throw error;
 
@@ -94,6 +96,23 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     });
 
     sendSuccess(res, enrichedCoaches);
+  } catch (err: any) {
+    sendError(res, err.message);
+  }
+});
+
+// GET all archived coaches
+router.get('/archived', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    const { data: coaches, error } = await req.supabase!
+      .from('coaches')
+      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, calendly_link, created_at')
+      .eq('academy_id', academyId)
+      .eq('is_archived', true);
+
+    if (error) throw error;
+    sendSuccess(res, coaches || []);
   } catch (err: any) {
     sendError(res, err.message);
   }
@@ -250,6 +269,72 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
     sendSuccess(res, data);
   } catch (err: any) {
     sendError(res, err.message);
+  }
+});
+
+// ARCHIVE coach (Validated + RLS)
+router.patch('/:id/archive', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    
+    // 1. Mark as archived in coaches table
+    const { data, error } = await req.supabase!
+      .from('coaches')
+      .update({ 
+        is_archived: true, 
+        archived_at: new Date().toISOString(),
+      })
+      .match({ id, academy_id: academyId })
+      .select('username')
+      .single();
+
+    if (error) throw error;
+    if (!data) return sendError(res, 'Coach not found or access denied', 404);
+
+    // 2. Disable in staff table
+    await req.supabase!
+      .from('staff')
+      .update({ is_active: false })
+      .match({ username: data.username, academy_id: academyId });
+
+    sendSuccess(res, data, 'Coach archived successfully');
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
+  }
+});
+
+// RESTORE coach (Validated + RLS)
+router.patch('/:id/restore', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    
+    // 1. Mark as not archived in coaches table
+    const { data, error } = await req.supabase!
+      .from('coaches')
+      .update({ 
+        is_archived: false, 
+        archived_at: null 
+      })
+      .match({ id, academy_id: academyId })
+      .select('username')
+      .single();
+
+    if (error) throw error;
+    if (!data) return sendError(res, 'Coach not found or access denied', 404);
+
+    // 2. Reactivate in staff table
+    await req.supabase!
+      .from('staff')
+      .update({ is_active: true })
+      .match({ username: data.username, academy_id: academyId });
+
+    sendSuccess(res, data, 'Coach restored successfully');
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
   }
 });
 

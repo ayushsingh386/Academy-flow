@@ -20,6 +20,7 @@ const StudentSchema = z.object({
   fide_id: z.string().max(50).optional().nullable(),
   batch_id: z.string().uuid().optional().nullable(),
   coach_id: z.string().uuid().optional().nullable(),
+  branch_id: z.string().uuid().optional().nullable(),
   session_rate: z.number().min(0).optional().default(0),
 });
 
@@ -47,13 +48,92 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     let query = req.supabase!
       .from('students')
       .select('*, batches(name), coaches(name)')
-      .eq('academy_id', academyId);
+      .eq('academy_id', academyId)
+      .eq('is_archived', false);
 
     if (lead_id) query = query.eq('lead_id', lead_id as string);
 
     const { data, error } = await query;
     if (error) throw error;
     sendSuccess(res, data, 'Students retrieved successfully');
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
+  }
+});
+
+// GET all archived students
+router.get('/archived', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    const { data, error } = await req.supabase!
+      .from('students')
+      .select('*, batches(name), coaches(name)')
+      .eq('academy_id', academyId)
+      .eq('is_archived', true);
+
+    if (error) throw error;
+    sendSuccess(res, data, 'Archived students retrieved successfully');
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    sendError(res, message, 500);
+  }
+});
+
+// GET at-risk students based on attendance (Last 30 Days)
+router.get('/at-risk', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    
+    // 1. Get the academy's risk threshold
+    const { data: academyData, error: acdErr } = await req.supabase!
+      .from('academies')
+      .select('attendance_risk_threshold_percent')
+      .eq('id', academyId)
+      .single();
+      
+    if (acdErr) throw acdErr;
+    const threshold = academyData?.attendance_risk_threshold_percent ?? 75;
+
+    // 2. Fetch attendance for last 30 days
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    
+    const { data: attendanceData, error: attErr } = await req.supabase!
+      .from('attendance')
+      .select('student_id, status, date, students(name, parent_name, phone)')
+      .eq('academy_id', academyId)
+      .gte('date', thirtyDaysAgo.toISOString().split('T')[0]);
+
+    if (attErr) throw attErr;
+
+    // 3. Aggregate and compute percentage
+    const stats: Record<string, { total: number; present: number; student_id: string; name: string; phone: string }> = {};
+    
+    (attendanceData || []).forEach((record: any) => {
+      const sid = record.student_id;
+      if (!stats[sid]) {
+        stats[sid] = {
+          student_id: sid,
+          total: 0,
+          present: 0,
+          name: record.students?.name || 'Unknown',
+          phone: record.students?.phone || ''
+        };
+      }
+      stats[sid].total += 1;
+      if (record.status === 'PRESENT') {
+        stats[sid].present += 1;
+      }
+    });
+
+    // 4. Filter by threshold
+    const atRiskStudents = Object.values(stats).map(s => ({
+      ...s,
+      attendancePercentage: s.total > 0 ? Math.round((s.present / s.total) * 100) : 0
+    })).filter(s => s.total > 0 && s.attendancePercentage < threshold);
+
+    sendSuccess(res, { threshold, atRiskStudents }, 'At-risk students retrieved');
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     sendError(res, message, 500);
@@ -279,7 +359,7 @@ router.post('/bulk', requireAuth, async (req: AuthRequest, res: Response) => {
 });
 
 
-// DELETE student
+// DELETE student (Hard Delete)
 router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
@@ -297,6 +377,40 @@ router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest
   }
 });
 
+// ARCHIVE student (Soft Delete)
+router.patch('/:id/archive', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    
+    // First remove from any active batches to stop updates
+    await req.supabase!
+      .from('students')
+      .update({ is_archived: true, batch_id: null })
+      .match({ id, academy_id: academyId });
+
+    sendSuccess(res, null, 'Student archived successfully');
+  } catch (err: unknown) {
+    sendError(res, err instanceof Error ? err.message : 'Unknown error', 500);
+  }
+});
+
+// RESTORE student
+router.patch('/:id/restore', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    
+    await req.supabase!
+      .from('students')
+      .update({ is_archived: false })
+      .match({ id, academy_id: academyId });
+
+    sendSuccess(res, null, 'Student restored successfully');
+  } catch (err: unknown) {
+    sendError(res, err instanceof Error ? err.message : 'Unknown error', 500);
+  }
+});
 
 export default router;
 

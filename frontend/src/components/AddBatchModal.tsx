@@ -13,8 +13,9 @@ interface Props {
 const sanitizeText = (val: string) => val.replace(/<[^>]*>/g, '').trim();
 
 const AddBatchModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
-  const [formData, setFormData] = useState({ name: '', coach_id: '', schedule_description: '', max_students: 15 });
+  const [formData, setFormData] = useState({ name: '', coach_id: '', branch_id: '', schedule_description: '', max_students: 15 });
   const [coaches, setCoaches] = useState<Coach[]>([]);
+  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -23,7 +24,10 @@ const AddBatchModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
       fetchWithAuth('/coaches')
         .then((data: unknown) => setCoaches(Array.isArray(data) ? (data as Coach[]) : []))
         .catch(console.error);
-      setFormData({ name: '', coach_id: '', schedule_description: '', max_students: 15 });
+      fetchWithAuth('/branches')
+        .then((data: unknown) => setBranches(Array.isArray(data) ? (data as { id: string; name: string }[]) : []))
+        .catch(console.error);
+      setFormData({ name: '', coach_id: '', branch_id: '', schedule_description: '', max_students: 15 });
       setErrors({});
     }
   }, [isOpen]);
@@ -50,7 +54,8 @@ const AddBatchModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
         method: 'POST',
         body: JSON.stringify({
           name: sanitizeText(formData.name),
-          coach_id: formData.coach_id,
+          coach_id: formData.coach_id || null,
+          branch_id: formData.branch_id || null,
           schedule_description: sanitizeText(formData.schedule_description),
           max_students: formData.max_students
         })
@@ -111,6 +116,17 @@ const AddBatchModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
                 </select>
                 {errors.coach_id && <p className="text-[10px] text-rose-400 font-semibold uppercase tracking-widest ml-1">{errors.coach_id}</p>}
               </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Select Branch</label>
+                <select className={`w-full px-5 py-4 sm:py-3.5 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-semibold appearance-none text-slate-900 transition-all`}
+                  value={formData.branch_id} onChange={e => handleChange('branch_id', e.target.value)}>
+                  <option value="">No Branch Assigned</option>
+                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Max Students</label>
                 <input type="number" min={1} max={200}

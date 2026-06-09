@@ -15,7 +15,7 @@ const VALID_LEVELS = ['Beginner', 'Adv Beginner', 'Intermediate', 'Semi-Advance'
 const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
   const [formData, setFormData] = useState({
     name: '', age: '', parent_name: '', phone: '', email: '',
-    level: 'Beginner', rating: '800', lichess_username: '', batch_id: '', coach_id: '',
+    level: 'Beginner', rating: '800', lichess_username: '', batch_id: '', coach_id: '', branch_id: '',
     fide_id: '', scholarship_amount: '0', discount_type: 'NONE'
   });
 
@@ -23,6 +23,7 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [batches, setBatches] = useState<{ id: string; name: string }[]>([]);
   const [coaches, setCoaches] = useState<{ id: string; name: string }[]>([]);
+  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
 
   const [render, setRender] = useState(isOpen);
 
@@ -34,6 +35,9 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
         .catch(console.error);
       fetchWithAuth('/coaches')
         .then((data: unknown) => setCoaches(Array.isArray(data) ? (data as { id: string; name: string }[]) : []))
+        .catch(console.error);
+      fetchWithAuth('/branches')
+        .then((data: unknown) => setBranches(Array.isArray(data) ? (data as { id: string; name: string }[]) : []))
         .catch(console.error);
       setErrors({});
     } else {
@@ -99,6 +103,7 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
           fide_id: formData.fide_id.trim() || undefined,
           batch_id: formData.batch_id || null,
           coach_id: formData.coach_id || null,
+          branch_id: formData.branch_id || null,
           scholarship_amount: formData.scholarship_amount ? parseFloat(formData.scholarship_amount) : 0,
           discount_type: formData.discount_type
         })
@@ -219,6 +224,15 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
                   {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Select Branch</label>
+              <select className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 transition-all appearance-none"
+                value={formData.branch_id} onChange={e => handleChange('branch_id', e.target.value)}>
+                <option value="">No Branch</option>
+                {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
             </div>
 
             <div className="p-4 bg-blue-50/50 rounded-2xl border border-blue-100/50 space-y-4">

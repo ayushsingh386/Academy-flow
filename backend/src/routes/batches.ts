@@ -97,7 +97,7 @@ router.get('/:id/members', requireAuth, async (req: AuthRequest, res) => {
 // CREATE batch
 router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
   try {
-    const { name, level, time_slot, capacity, coach_id, days } = req.body;
+    const { name, level, time_slot, capacity, coach_id, days, branch_id, schedule_description, max_students } = req.body;
     const { academyId } = req;
 
     if (!name) return sendError(res, 'Batch name is required', 400);
@@ -110,17 +110,23 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
         .eq('academy_id', academyId);
       
       if (countErr) throw countErr;
-      if ((count || 0) >= 2) {
-        return sendError(res, 'Trial limit reached: Maximum 2 active batches allowed. Upgrade to Pro for unlimited batches.', 403);
+      if (count && count >= 5) {
+        return sendError(res, 'Trial limit reached: Maximum 5 batches allowed. Please upgrade your plan.', 403);
       }
     }
 
     const { data, error } = await req.supabase!
       .from('batches')
       .insert([{ 
-          name, level, time_slot, capacity, coach_id, 
+          name, 
+          level, 
+          time_slot, 
+          capacity: capacity || max_students, 
+          coach_id, 
           academy_id: academyId,
           days: days || [],
+          branch_id,
+          schedule_description,
           is_active: true
       }])
       .select()
@@ -139,7 +145,7 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
     const { id } = req.params;
     const { academyId } = req;
     // Whitelist allowed fields to prevent academy_id/id overwrite
-    const ALLOWED_FIELDS = ['name', 'level', 'time_slot', 'capacity', 'coach_id', 'days', 'is_active'];
+    const ALLOWED_FIELDS = ['name', 'level', 'time_slot', 'capacity', 'coach_id', 'days', 'is_active', 'branch_id', 'schedule_description'];
     const updates: Record<string, any> = {};
     ALLOWED_FIELDS.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
 

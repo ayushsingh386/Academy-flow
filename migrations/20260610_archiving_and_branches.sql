@@ -1,0 +1,39 @@
+-- Migration: Archiving System and Branches
+
+-- 1. Branches System
+CREATE TABLE IF NOT EXISTS branches (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    academy_id UUID NOT NULL REFERENCES academies(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    address TEXT,
+    contact_number VARCHAR(50),
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE coaches
+ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE SET NULL;
+
+ALTER TABLE batches
+ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE SET NULL;
+
+ALTER TABLE students
+ADD COLUMN IF NOT EXISTS branch_id UUID REFERENCES branches(id) ON DELETE SET NULL;
+
+-- 2. Archiving System
+ALTER TABLE students 
+ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE,
+ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+
+ALTER TABLE coaches 
+ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE,
+ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+
+ALTER TABLE staff 
+ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE,
+ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+
+-- 3. Payments Auto-Reminder flag
+ALTER TABLE payments
+ADD COLUMN IF NOT EXISTS last_reminded_at TIMESTAMPTZ;

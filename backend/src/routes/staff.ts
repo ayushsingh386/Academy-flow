@@ -14,12 +14,32 @@ router.get('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res:
             .from('staff')
             .select('id, username, full_name, email, phone, role, academy_id, is_active, created_at')
             .eq('academy_id', academyId)
+            .eq('is_archived', false)
             .order('created_at', { ascending: false });
 
         if (error) throw error;
         sendSuccess(res, data);
     } catch (err: any) {
         console.error('[Staff GET]', err);
+        sendError(res, err.message);
+    }
+});
+
+// Get all archived staff members
+router.get('/archived', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+    try {
+        const { academyId } = req;
+        const { data, error } = await req.supabase!
+            .from('staff')
+            .select('id, username, full_name, email, phone, role, academy_id, is_active, created_at')
+            .eq('academy_id', academyId)
+            .eq('is_archived', true)
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        sendSuccess(res, data);
+    } catch (err: any) {
+        console.error('[Staff Archived GET]', err);
         sendError(res, err.message);
     }
 });
@@ -166,6 +186,68 @@ router.get('/history', requireAuth, requireRole('OWNER'), async (req: AuthReques
         sendSuccess(res, data);
     } catch (err: any) {
         console.error('[Staff History GET]', err);
+        sendError(res, err.message);
+    }
+});
+
+// Archive staff member
+router.patch('/:id/archive', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+    const { id } = req.params;
+    const { academyId } = req;
+
+    try {
+        // 1. Mark as archived in staff
+        const { data, error } = await req.supabase!
+            .from('staff')
+            .update({ is_archived: true, is_active: false, archived_at: new Date().toISOString() })
+            .match({ id, academy_id: academyId })
+            .select('username, role')
+            .single();
+
+        if (error) throw error;
+        if (!data) return sendError(res, 'Staff member not found', 404);
+
+        // 2. Archive coach record if applicable
+        if (data.role === 'Coach') {
+            await req.supabase!
+                .from('coaches')
+                .update({ is_archived: true, archived_at: new Date().toISOString() })
+                .match({ username: data.username, academy_id: academyId });
+        }
+
+        sendSuccess(res, data, 'Staff member archived');
+    } catch (err: any) {
+        console.error('[Staff Archive]', err);
+        sendError(res, err.message);
+    }
+});
+
+// Restore staff member
+router.patch('/:id/restore', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+    const { id } = req.params;
+    const { academyId } = req;
+
+    try {
+        const { data, error } = await req.supabase!
+            .from('staff')
+            .update({ is_archived: false, archived_at: null })
+            .match({ id, academy_id: academyId })
+            .select('username, role')
+            .single();
+
+        if (error) throw error;
+        if (!data) return sendError(res, 'Staff member not found', 404);
+
+        if (data.role === 'Coach') {
+            await req.supabase!
+                .from('coaches')
+                .update({ is_archived: false, archived_at: null })
+                .match({ username: data.username, academy_id: academyId });
+        }
+
+        sendSuccess(res, data, 'Staff member restored');
+    } catch (err: any) {
+        console.error('[Staff Restore]', err);
         sendError(res, err.message);
     }
 });

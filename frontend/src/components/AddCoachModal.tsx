@@ -12,6 +12,7 @@ interface CoachData {
   specialization?: string;
   time_slot?: string;
   experience_years?: number | string;
+  branch_id?: string;
 }
 
 interface Props {
@@ -36,11 +37,19 @@ const AddCoachModal: React.FC<Props> = ({ isOpen, onClose, onSuccess, coach }) =
     time_slot: coach?.time_slot || '',
     experience_years: String(coach?.experience_years || ''),
     available_start_time: '06:00',
-    available_end_time: '21:00'
+    available_end_time: '21:00',
+    branch_id: coach?.branch_id || ''
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      fetchWithAuth('/branches').then(data => setBranches(Array.isArray(data) ? data : [])).catch(console.error);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -103,7 +112,8 @@ const AddCoachModal: React.FC<Props> = ({ isOpen, onClose, onSuccess, coach }) =
           time_slot: formData.time_slot || undefined,
           experience_years: formData.experience_years ? parseInt(formData.experience_years) : 0,
           available_start_time: formData.available_start_time || undefined,
-          available_end_time: formData.available_end_time || undefined
+          available_end_time: formData.available_end_time || undefined,
+          branch_id: formData.branch_id || null
         })
       });
       onSuccess();
@@ -203,11 +213,21 @@ const AddCoachModal: React.FC<Props> = ({ isOpen, onClose, onSuccess, coach }) =
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Working Hours / Batches</label>
-              <input type="text"
-                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none text-sm font-bold text-gray-900 placeholder:text-gray-400 transition-all"
-                placeholder="e.g. 4 PM - 8 PM IST" value={formData.time_slot} onChange={e => handleChange('time_slot', e.target.value)} />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Working Hours / Batches</label>
+                <input type="text"
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none text-sm font-bold text-gray-900 placeholder:text-gray-400 transition-all"
+                  placeholder="e.g. 4 PM - 8 PM IST" value={formData.time_slot} onChange={e => handleChange('time_slot', e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Assign Branch</label>
+                <select className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-bold text-gray-900 transition-all appearance-none"
+                  value={formData.branch_id} onChange={e => handleChange('branch_id', e.target.value)}>
+                  <option value="">No Branch Assigned</option>
+                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 border-t border-gray-100 pt-6 mt-2">

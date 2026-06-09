@@ -3,7 +3,7 @@ import {
   Search, Users, Plus, Edit2, 
   Trash2, X,
   MoreVertical, ExternalLink, Upload, 
-  RefreshCcw as RefreshIcon
+  RefreshCw, Archive
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { fetchWithAuth } from '../lib/api';
@@ -32,6 +32,7 @@ interface Student {
   discount_type?: string | null;
   batch_id?: string | null;
   coach_id?: string | null;
+  branch_id?: string | null;
   createdAt: string;
 }
 
@@ -45,10 +46,11 @@ const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, o
   const [form, setForm] = useState({
     name: '', age: '', rating: '', level: 'Beginner',
     parent_name: '', phone: '', email: '', lichess_username: '', fide_id: '',
-    batch_id: '', coach_id: '', scholarship_amount: '0', discount_type: 'NONE'
+    batch_id: '', coach_id: '', branch_id: '', scholarship_amount: '0', discount_type: 'NONE'
   });
   const [batches, setBatches] = useState<{ id: string; name: string }[]>([]);
   const [coaches, setCoaches] = useState<{ id: string; name: string }[]>([]);
+  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
@@ -66,13 +68,15 @@ const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, o
         fide_id: student.fide_id || '',
         batch_id: student.batch_id || '',
         coach_id: student.coach_id || '',
+        branch_id: student.branch_id || '',
         scholarship_amount: String(student.scholarship_amount || '0'),
         discount_type: student.discount_type || 'NONE',
       });
 
-      // Fetch batches and coaches
+      // Fetch batches and coaches and branches
       fetchWithAuth('/batches').then(data => setBatches(data || [])).catch(console.error);
       fetchWithAuth('/coaches').then(data => setCoaches(data || [])).catch(console.error);
+      fetchWithAuth('/branches').then(data => setBranches(data || [])).catch(console.error);
     }
   }, [student]);
 
@@ -90,6 +94,7 @@ const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, o
           rating: form.rating ? parseInt(form.rating) : 800,
           batch_id: form.batch_id || null,
           coach_id: form.coach_id || null,
+          branch_id: form.branch_id || null,
           scholarship_amount: parseFloat(form.scholarship_amount || '0'),
         }),
       });
@@ -166,6 +171,15 @@ const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, o
             </div>
 
             <div className="pt-4 border-t border-slate-50 space-y-5">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest ml-1">Assign Branch</label>
+                <select value={form.branch_id} onChange={e => setForm(prev => ({ ...prev, branch_id: e.target.value }))}
+                  className="w-full px-5 py-3.5 bg-blue-50/50 border border-blue-100/50 rounded-2xl font-bold text-sm outline-none">
+                  <option value="">No Branch Assigned</option>
+                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </div>
+
               <div className="grid grid-cols-2 gap-5">
                 <div className="space-y-1">
                   <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest ml-1">Assign Batch</label>
@@ -328,6 +342,7 @@ const StudentsPage: React.FC = () => {
   const { academy } = useAuth();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState<'active' | 'archived'>('active');
   const { toast } = useToast();
   
   const [searchTerm, setSearchTerm] = useState('');
@@ -341,7 +356,8 @@ const StudentsPage: React.FC = () => {
   const loadStudents = useCallback(async () => {
     try {
       setLoading(true); 
-      const data = await fetchWithAuth('/students');
+      const endpoint = viewMode === 'active' ? '/students' : '/students/archived';
+      const data = await fetchWithAuth(endpoint);
       setStudents(data || []);
     } catch (err: unknown) {
       toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error');
@@ -350,13 +366,34 @@ const StudentsPage: React.FC = () => {
     }
   }, [toast]);
 
-  useEffect(() => { if (academy) loadStudents(); }, [academy, loadStudents]);
+  useEffect(() => { if (academy) loadStudents(); }, [academy, loadStudents, viewMode]);
 
   const handleDelete = async (student: Student) => {
-    if (!window.confirm(`Delete ${student.name}'s record?`)) return;
+    if (!window.confirm(`Delete ${student.name}'s record permanently?`)) return;
     try {
       await fetchWithAuth(`/students/${student.id}`, { method: 'DELETE' });
       loadStudents(); setActiveMenu(null);
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error');
+    }
+  };
+
+  const handleArchive = async (student: Student) => {
+    if (!window.confirm(`Archive ${student.name}? They will be removed from their batch and stop receiving updates.`)) return;
+    try {
+      await fetchWithAuth(`/students/${student.id}/archive`, { method: 'PATCH' });
+      loadStudents(); setActiveMenu(null);
+      toast(`${student.name} archived successfully`, 'success');
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error');
+    }
+  };
+
+  const handleRestore = async (student: Student) => {
+    try {
+      await fetchWithAuth(`/students/${student.id}/restore`, { method: 'PATCH' });
+      loadStudents(); setActiveMenu(null);
+      toast(`${student.name} restored successfully`, 'success');
     } catch (err: unknown) {
       toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error');
     }
@@ -400,169 +437,225 @@ const StudentsPage: React.FC = () => {
         />
       )}
       
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white p-6 md:p-8 rounded-ag border border-slate-100 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-50/50 rounded-full -mr-32 -mt-32 blur-3xl" />
-        <div className="relative">
-          <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
-             <Users className="text-blue-600" size={24} />
-             Student Directory
+      <header className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 z-10">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-3">
+            <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-lg shadow-md">
+              <Users size={20} strokeWidth={2.5} />
+            </div>
+            Student Directory
           </h1>
           {!loading && (
-            <p className="text-[10px] md:text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1 ml-9">
-              {students.length} Enrolled Student{students.length !== 1 ? 's' : ''}
-            </p>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border border-blue-100 bg-blue-50 text-blue-600">
+              {students.length} Enrolled
+            </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 md:gap-3 relative">
-          <button onClick={() => setIsImportModalOpen(true)} className="flex-1 sm:flex-none flex items-center justify-center px-4 md:px-5 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-[10px] md:text-[11px] uppercase tracking-wider hover:bg-blue-700 transition-all shadow-lg active:scale-95 group">
-            <Upload size={14} className="mr-2" /> 
-            Import
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 text-xs bg-indigo-50 text-indigo-600 rounded-lg font-bold hover:bg-indigo-100 transition-all border border-indigo-100 shadow-sm"
+          >
+            <Upload size={14} /> 
+            Import CSV
           </button>
-          <button onClick={() => setIsAddModalOpen(true)} className="flex-1 sm:flex-none flex items-center justify-center px-4 md:px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[10px] md:text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95 group">
-            <Plus size={14} className="mr-2 group-hover:rotate-90 transition-transform" /> 
-            Add New
+          <button 
+            onClick={() => setIsAddModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 text-xs bg-slate-900 text-white rounded-lg font-bold hover:bg-slate-800 transition-all shadow-md"
+          >
+            <Plus size={14} /> 
+            Add Student
           </button>
           <button 
             onClick={loadStudents}
-            className="p-2.5 bg-slate-50 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all shadow-inner group border border-slate-100"
+            className="p-2 bg-white text-slate-400 hover:text-blue-600 rounded-lg border border-slate-200 shadow-sm transition-all"
             aria-label="Refresh students"
           >
-            <RefreshIcon size={14} className="group-hover:rotate-180 transition-transform" />
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
           </button>
         </div>
-      </div>
-
-      {/* Control Bar: Search & View Filters */}
-      <div className="bg-white px-4 md:px-8 py-4 md:py-5 rounded-ag border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex bg-gray-50 p-1 rounded-2xl w-full md:w-fit border border-gray-100 overflow-x-auto scrollbar-hide">
-           {(['All Students', 'Active', 'Inactive'] as const).map(f => (
-              <button 
-                key={f}
-                className={`flex-1 md:flex-none px-4 md:px-5 py-2 md:py-2.5 text-[10px] font-bold rounded-xl transition-all tracking-widest uppercase whitespace-nowrap ${f === 'All Students' ? 'bg-white text-blue-600 shadow-md border border-gray-100' : 'text-gray-400'}`}
-              >
-                {f}
-              </button>
-           ))}
-        </div>
-
-        <div className="flex-1 max-w-full md:max-w-md relative group">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 group-focus-within:text-blue-500 transition-colors" size={18} />
-          <input 
-            type="text" 
-            placeholder="Search by name, parent, or level..." 
-            className="w-full pl-12 pr-6 py-3 md:py-3.5 bg-gray-50/50 border border-gray-100 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all font-bold text-sm outline-none placeholder:font-medium placeholder:text-gray-300"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-      </div>
+      </header>
 
       <AddStudentModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onSuccess={() => { loadStudents(); setIsAddModalOpen(false); }} />
       {isImportModalOpen && <ImportStudentsModal isOpen onClose={() => setIsImportModalOpen(false)} onSuccess={() => { loadStudents(); setIsImportModalOpen(false); }} />}
 
-      <div className="space-y-3">
-        {loading ? (
-          [...Array(6)].map((_, i) => (
-            <div key={i} className="h-24 bg-white rounded-[1.5rem] border border-slate-100 animate-pulse" />
-          ))
-        ) : filteredStudents.length === 0 ? (
-          <div className="py-20 flex flex-col items-center justify-center bg-white rounded-[2.5rem] border border-slate-100 shadow-sm animate-in fade-in duration-500">
-            <img 
-              src="/illustrations/empty-students.png" 
-              alt="No Students" 
-              className="w-64 h-64 object-contain opacity-80"
-            />
-            <div className="text-center -mt-4">
-              <p className="text-sm font-bold text-slate-900 uppercase tracking-widest">No Students Found</p>
-              <p className="text-[11px] font-medium text-slate-400 mt-1 max-w-[240px]">
-                Start by adding your first student to manage their records.
-              </p>
-            </div>
-          </div>
-        ) : (
-          filteredStudents.map((student) => (
-            <div key={student.id} className="bg-white p-4 sm:p-5 rounded-[1.5rem] border border-slate-100 hover:border-blue-200 transition-all shadow-sm hover:shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 group">
-              <div className="flex items-center gap-4 sm:gap-5 cursor-pointer flex-1 min-w-0" onClick={() => navigate(`/students/${student.id}`)}>
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center font-bold text-slate-400 text-lg uppercase shrink-0">
-                  {student.name.charAt(0)}
-                </div>
-                <div className="flex flex-col gap-1 min-w-0">
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate">{student.name}</h3>
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    <span className={cn("px-2 py-0.5 rounded-lg text-[8px] sm:text-[9px] font-bold uppercase tracking-widest border shadow-sm shrink-0", getLevelBadge(student.level))}>{student.level}</span>
-                    <span className="w-1 h-1 rounded-full bg-slate-200 hidden sm:block" />
-                    <div className="flex items-center gap-2">
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); setAssigningMode({ student, type: 'batch' }); }}
-                        className="group flex items-center gap-1 px-2 py-1 hover:bg-slate-50 rounded-lg transition-all border border-slate-100/50 sm:border-transparent sm:hover:border-slate-100"
-                      >
-                        {student.batches?.name ? (
-                          <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-blue-600 truncate max-w-[80px] sm:max-w-none">{student.batches.name}</span>
-                        ) : (
-                          <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-rose-400 uppercase tracking-widest">
-                            <Plus size={8} /> Batch
-                          </span>
-                        )}
-                      </button>
-                      <button 
-                        onClick={(e) => { e.stopPropagation(); setAssigningMode({ student, type: 'coach' }); }}
-                        className="group flex items-center gap-1 px-2 py-1 hover:bg-slate-50 rounded-lg transition-all border border-slate-100/50 sm:border-transparent sm:hover:border-slate-100"
-                      >
-                        {student.coaches?.name ? (
-                          <span className="text-[9px] sm:text-[10px] font-bold text-slate-500 uppercase tracking-widest group-hover:text-blue-600 truncate max-w-[80px] sm:max-w-none">{student.coaches.name}</span>
-                        ) : (
-                          <span className="flex items-center gap-1 text-[9px] sm:text-[10px] font-bold text-amber-500 uppercase tracking-widest">
-                            <Plus size={8} /> Coach
-                          </span>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-50">
-                <div className="flex flex-col items-start sm:items-end min-w-[80px] sm:min-w-[120px]">
-                  <p className="text-[8px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5 sm:mb-1">Status</p>
-                  <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-green-50 text-green-600 rounded-lg text-[8px] sm:text-[10px] font-bold uppercase tracking-widest border border-green-100 shadow-sm">
-                    Active
-                  </span>
-                </div>
-                <div className="w-px h-8 bg-slate-100 hidden sm:block" />
-                <div className="relative">
-                  <button 
-                    onClick={() => setActiveMenu(activeMenu === student.id ? null : student.id)}
-                    className="p-2 sm:p-3 text-slate-400 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition-all"
-                  >
-                    <MoreVertical size={18} />
-                  </button>
-
-                  {activeMenu === student.id && (
-                    <>
-                      <div className="fixed inset-0 z-10" onClick={() => setActiveMenu(null)} />
-                      <div className="absolute right-0 bottom-full sm:bottom-auto sm:top-12 mb-2 sm:mb-0 w-48 bg-white rounded-2xl shadow-2xl border border-slate-100 py-2 z-20 animate-in fade-in zoom-in-95 duration-200">
-                        <button onClick={() => { navigate(`/students/${student.id}`); setActiveMenu(null); }}
-                          className="w-full px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors">
-                          <ExternalLink size={14} /> Open Profile
-                        </button>
-                        <button onClick={() => { setEditingStudent(student); setActiveMenu(null); }}
-                          className="w-full px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:bg-slate-50 flex items-center gap-3 transition-colors">
-                          <Edit2 size={14} /> Edit
-                        </button>
-                        <div className="my-1 border-t border-slate-50" />
-                        <button onClick={() => handleDelete(student)}
-                          className="w-full px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-widest text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors">
-                          <Trash2 size={14} /> Delete
-                        </button>
-                      </div>
-                    </>
+      {/* Main Container for List Grid */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm relative z-10 overflow-hidden flex flex-col">
+        {/* Compact Control Bar: View Mode and Search */}
+        <div className="p-3 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex gap-1 p-1 bg-slate-200/50 rounded-lg w-full sm:w-auto">
+             {(['active', 'archived'] as const).map(mode => (
+                <button 
+                  key={mode}
+                  onClick={() => setViewMode(mode)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all flex-1 sm:flex-none text-center",
+                    viewMode === mode 
+                      ? "bg-white text-blue-600 shadow-sm" 
+                      : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
                   )}
-                </div>
-              </div>
-            </div>
-          ))
-        )}
+                >
+                  {mode}
+                </button>
+             ))}
+          </div>
+
+          <div className="relative w-full sm:w-64 group">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500" size={14} />
+            <input 
+              type="text" 
+              placeholder="Search student..." 
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium placeholder:text-slate-400"
+            />
+          </div>
+        </div>
+
+        {/* Table Data */}
+        <div className="overflow-x-auto min-h-[300px]" data-lenis-prevent>
+          <table className="w-full text-left border-collapse whitespace-nowrap">
+            <thead>
+              <tr className="bg-white border-b border-slate-200">
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Student Name</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Level</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Batch</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Coach</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                [...Array(5)].map((_, i) => (
+                  <tr key={i} className="animate-pulse">
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-32" /></td>
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-16" /></td>
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-20" /></td>
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-20" /></td>
+                    <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-full w-16" /></td>
+                    <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-md w-8 ml-auto" /></td>
+                  </tr>
+                ))
+              ) : filteredStudents.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-12 text-center">
+                    <div className="inline-flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-slate-50">
+                      <Users size={20} className="text-slate-300" />
+                    </div>
+                    <p className="text-sm font-semibold text-slate-900">No Students Found</p>
+                    <p className="text-xs text-slate-500 mt-1">Adjust filters or create a new student record.</p>
+                  </td>
+                </tr>
+              ) : (
+                filteredStudents.map((student, idx) => {
+                  const isLastRows = idx >= filteredStudents.length - 2 && filteredStudents.length > 3;
+                  return (
+                    <tr key={student.id} className="hover:bg-slate-50/80 transition-colors group">
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(`/students/${student.id}`)}>
+                          <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-xs shrink-0">
+                            {student.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <span className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">{student.name}</span>
+                            <span className="text-[10px] text-slate-400 block font-medium">Age: {student.age || 'N/A'}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3">
+                        <span className={cn("inline-flex items-center px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider border", getLevelBadge(student.level))}>
+                          {student.level}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3">
+                        <button 
+                          onClick={() => setAssigningMode({ student, type: 'batch' })}
+                          className="group flex items-center gap-1 hover:bg-slate-50 px-2 py-1 rounded-lg border border-transparent hover:border-slate-100 transition-all"
+                        >
+                          {student.batches?.name ? (
+                            <span className="text-xs font-semibold text-slate-700">{student.batches.name}</span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-rose-400 uppercase tracking-widest">+ Batch</span>
+                          )}
+                        </button>
+                      </td>
+                      <td className="px-5 py-3">
+                        <button 
+                          onClick={() => setAssigningMode({ student, type: 'coach' })}
+                          className="group flex items-center gap-1 hover:bg-slate-50 px-2 py-1 rounded-lg border border-transparent hover:border-slate-100 transition-all"
+                        >
+                          {student.coaches?.name ? (
+                            <span className="text-xs font-semibold text-slate-700">{student.coaches.name}</span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-amber-500 uppercase tracking-widest">+ Coach</span>
+                          )}
+                        </button>
+                      </td>
+                      <td className="px-5 py-3">
+                        {viewMode === 'active' ? (
+                          <span className="inline-flex items-center px-2 py-0.5 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-md text-[9px] font-bold uppercase tracking-widest">
+                            Active
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 bg-slate-50 text-slate-500 border border-slate-200 rounded-md text-[9px] font-bold uppercase tracking-widest">
+                            Archived
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3 text-right relative">
+                        <button 
+                          onClick={() => setActiveMenu(activeMenu === student.id ? null : student.id)}
+                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-50 border border-slate-100 rounded-md transition-all"
+                        >
+                          <MoreVertical size={16} />
+                        </button>
+
+                        {activeMenu === student.id && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setActiveMenu(null)} />
+                            <div className={cn(
+                              "absolute right-8 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150 text-left",
+                              isLastRows ? "bottom-0 mb-8 origin-bottom-right" : "top-2 mt-0 origin-top-right"
+                            )}>
+                              <button onClick={() => { navigate(`/students/${student.id}`); setActiveMenu(null); }}
+                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                                <ExternalLink size={14} className="text-slate-400" /> Open Profile
+                              </button>
+                              {viewMode === 'active' ? (
+                                <>
+                                  <button onClick={() => { setEditingStudent(student); setActiveMenu(null); }}
+                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                                    <Edit2 size={14} className="text-slate-400" /> Edit
+                                  </button>
+                                  <button onClick={() => handleArchive(student)}
+                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-orange-600 hover:bg-orange-50 flex items-center gap-2">
+                                    <Archive size={14} className="text-orange-400" /> Archive
+                                  </button>
+                                </>
+                              ) : (
+                                <button onClick={() => handleRestore(student)}
+                                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-green-600 hover:bg-green-50 flex items-center gap-2">
+                                  <RefreshCw size={14} className="text-green-500" /> Restore
+                                </button>
+                              )}
+                              <div className="h-px bg-slate-100 my-1 mx-2" />
+                              <button onClick={() => handleDelete(student)}
+                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2">
+                                <Trash2 size={14} /> Delete
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

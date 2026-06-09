@@ -56,7 +56,11 @@ const ReportsPage: React.FC = () => {
         fetchWithAuth(`/reports?month=${selectedMonth}`).catch(() => []),
       ]);
       setLeads(l || []);
-      setStudents(s || []);
+      const mappedStudents = (s || []).map((student: any) => ({
+        ...student,
+        student_name: student.name || student.student_name || ''
+      }));
+      setStudents(mappedStudents);
       setPayments(p || []);
       setAttendance(a || []);
       setDemos(d || []);
@@ -68,7 +72,7 @@ const ReportsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [academy]);
+  }, [academy, selectedMonth, toast]);
 
   useEffect(() => { loadAll(); }, [loadAll, selectedMonth]);
 

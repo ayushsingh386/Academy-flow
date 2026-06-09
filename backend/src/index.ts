@@ -29,6 +29,7 @@ import assignmentsRouter from './routes/assignments';
 import communicationsRouter from './routes/communications';
 import attendanceSessionsRouter from './routes/attendance-sessions';
 import automationRouter from './routes/automation';
+import branchesRouter from './routes/branches';
 // ── Phase 1-3 New Routes ──
 import followUpsRouter from './routes/follow-ups';
 import coachAbsencesRouter from './routes/coach-absences';
@@ -39,13 +40,14 @@ import coachPaymentsRouter from './routes/coach-payments';
 import chessAnalyticsRouter from './routes/chess-analytics';
 import reportsRouter from './routes/reports';
 import curriculumRouter from './routes/curriculum';
-import coachIntelligenceRouter from './routes/coach-intelligence';
 import schedulingRouter        from './routes/scheduling';
 import demoSessionsRouter      from './routes/demoSessions';
 import demoAnalyticsRouter     from './routes/demoAnalytics';
 import { processReminders }    from './services/demoReminderService';
 import { startAnalyticsCron }  from './services/coachAnalyticsService';
 import { startAutomationProcessor } from './services/postDemoAutomationProcessor';
+import webhookRouter from './routes/webhook';
+import { initFeeRemindersCron } from './jobs/reminders';
 
 import { 
   initOverdueCheckCron, 
@@ -160,8 +162,10 @@ app.use('/api/whatsapp', whatsappRouter);
 app.use('/api/assignments', assignmentsRouter);
 app.use('/api/communications', communicationsRouter);
 app.use('/api/attendance-sessions', attendanceSessionsRouter);
+app.use('/api/branches', branchesRouter);
 app.use('/api/queries', queriesRouter);
 app.use('/api/calendly', calendlyRouter);
+app.use('/api/webhook', webhookRouter);
 
 // Health check
 app.get('/api/health-check', (req, res) => {
@@ -194,7 +198,6 @@ app.use('/api/chess-analytics', chessAnalyticsRouter);
 app.use('/api/messages', messagesRouter);
 app.use('/api/reports', reportsRouter);
 app.use('/api/curriculum', curriculumRouter);
-app.use('/api/coach-intelligence', coachIntelligenceRouter);
 app.use('/api/scheduling',         schedulingRouter);
 app.use('/api/demo-sessions',      demoSessionsRouter);
 app.use('/api/demo-analytics',     demoAnalyticsRouter);
@@ -221,6 +224,7 @@ startAnalyticsCron();
 startAutomationProcessor();
 setupAutomationJobs();
 startAutomationJobs();
+initFeeRemindersCron();
 
 app.listen(Number(port), () => {
   console.log(`[server]: Server is running at http://localhost:${port}`);

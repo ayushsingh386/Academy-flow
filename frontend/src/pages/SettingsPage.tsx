@@ -4,7 +4,7 @@ import {
   Shield, CreditCard, Bell, Database, Trash2, Layout, Upload, 
   ExternalLink, AlertTriangle, Clock, Mail, 
   History, Download, RefreshCcw, 
-  Smartphone, Hash, Key, UserPlus, ShieldCheck, MoreVertical, Edit2, UserCheck, UserX, PenTool, Phone, Star
+  Smartphone, Hash, Key, UserPlus, ShieldCheck, MoreVertical, Edit2, PenTool, Phone, Star, Archive, RefreshCw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { fetchWithAuth } from '../lib/api';
@@ -119,7 +119,8 @@ const SettingsPage: React.FC = () => {
     timezone: 'UTC',
     date_format: 'DD/MM/YYYY',
     slug: '',
-    notification_prefs: { email: true, whatsapp: true, sms: false }
+    notification_prefs: { email: true, whatsapp: true, sms: false },
+    attendance_risk_threshold_percent: 75
   });
 
   const [personalData, setPersonalData] = useState({
@@ -167,6 +168,7 @@ const SettingsPage: React.FC = () => {
   const [securityLogs, setSecurityLogs] = useState<SecurityLog[]>([]);
   const [showStaffModal, setShowStaffModal] = useState(false);
   const [editingStaff, setEditingStaff] = useState<Staff | null>(null);
+  const [viewModeStaff, setViewModeStaff] = useState<'active' | 'archived'>('active');
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [staffFormData, setStaffFormData] = useState({
     username: '',
@@ -184,16 +186,17 @@ const SettingsPage: React.FC = () => {
 
   // Fetching Logic
   const fetchStaffData = useCallback(async () => {
-    setFetchingData(true);
     try {
-      const data = await fetchWithAuth('/staff');
-      setStaffList(data || []);
-    } catch {
-      toast('Failed to load staff members', 'error');
+      setFetchingData(true);
+      const endpoint = viewModeStaff === 'active' ? '/staff' : '/staff/archived';
+      const response = await fetchWithAuth(endpoint);
+      setStaffList(response || []);
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'An error occurred fetching staff data', 'error');
     } finally {
       setFetchingData(false);
     }
-  }, [toast]);
+  }, [viewModeStaff, toast]);
 
   const fetchSecurityLogs = useCallback(async () => {
     setFetchingData(true);
@@ -221,7 +224,8 @@ const SettingsPage: React.FC = () => {
         timezone: academy.timezone || 'UTC',
         date_format: academy.date_format || 'DD/MM/YYYY',
         slug: academy.slug || '',
-        notification_prefs: academy.notification_prefs || { email: true, whatsapp: true, sms: false }
+        notification_prefs: academy.notification_prefs || { email: true, whatsapp: true, sms: false },
+        attendance_risk_threshold_percent: academy.attendance_risk_threshold_percent ?? 75
       });
     }
     
@@ -586,6 +590,20 @@ const SettingsPage: React.FC = () => {
                         </div>
                         <Input label="Academy Name" value={academyData.academy_name} onChange={v => setAcademyData({...academyData, academy_name: v})} />
                         <Input label="Website URL" value={academyData.academy_website} onChange={v => setAcademyData({...academyData, academy_website: v})} />
+                        <div className="space-y-2">
+                            <label className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center justify-between">
+                              Attendance Risk Threshold (%)
+                              <span className="text-primary font-black">{academyData.attendance_risk_threshold_percent}%</span>
+                            </label>
+                            <input 
+                              type="range" 
+                              min="0" max="100" 
+                              value={academyData.attendance_risk_threshold_percent} 
+                              onChange={e => setAcademyData({...academyData, attendance_risk_threshold_percent: parseInt(e.target.value)})} 
+                              className="w-full accent-primary" 
+                            />
+                            <p className="text-[10px] text-gray-400 font-medium">Students below this attendance % will be marked as "At Risk".</p>
+                        </div>
                       </div>
 
                       <div className="space-y-8">
@@ -683,6 +701,17 @@ const SettingsPage: React.FC = () => {
               {/* USERS & ROLES TAB */}
               {activeTab === 'users' && (
                 <div className="flex flex-col h-full">
+                  <div className="flex bg-gray-50 p-1 rounded-2xl w-full md:w-fit border border-gray-100 overflow-x-auto scrollbar-hide mb-6 ml-6 md:ml-10">
+                     {(['active', 'archived'] as const).map(mode => (
+                        <button 
+                          key={mode}
+                          onClick={() => setViewModeStaff(mode)}
+                          className={`flex-1 md:flex-none px-4 md:px-5 py-2 md:py-2.5 text-[10px] font-bold rounded-xl transition-all tracking-widest uppercase whitespace-nowrap ${viewModeStaff === mode ? 'bg-white text-blue-600 shadow-md border border-gray-100' : 'text-gray-400 hover:text-gray-600'}`}
+                        >
+                          {mode}
+                        </button>
+                     ))}
+                  </div>
                   {fetchingData ? (
                     <div className="flex flex-col items-center justify-center py-32 gap-4">
                       <Loader2 className="text-primary animate-spin" size={40} />
@@ -694,8 +723,8 @@ const SettingsPage: React.FC = () => {
                         <Users size={40} className="text-gray-200" />
                       </div>
                       <div className="space-y-1">
-                        <p className="text-lg font-bold text-gray-900">Your team is empty</p>
-                        <p className="text-sm text-gray-400">Invite staff members to help manage your academy.</p>
+                        <p className="text-lg font-bold text-gray-900">No team members found</p>
+                        <p className="text-sm text-gray-400">Your {viewModeStaff} staff list is empty.</p>
                       </div>
                     </div>
                   ) : (
@@ -770,18 +799,34 @@ const SettingsPage: React.FC = () => {
                                         <Edit2 size={16} /> Edit Member
                                       </button>
                                       {staff.role !== 'Owner' && (
-                                        <button 
-                                          onClick={async () => {
-                                            await fetchWithAuth(`/staff/${staff.id}`, { method: 'PATCH', body: JSON.stringify({ is_active: !staff.is_active }) });
-                                            toast(`Staff ${staff.is_active ? 'blocked' : 'activated'}`, 'success');
-                                            fetchStaffData();
-                                            setActiveMenu(null);
-                                          }}
-                                          className={`w-full px-5 py-3 text-left text-[11px] font-black uppercase tracking-widest flex items-center gap-3 transition-colors ${staff.is_active ? 'text-red-600 hover:bg-red-50' : 'text-emerald-600 hover:bg-emerald-50'}`}
-                                        >
-                                          {staff.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
-                                          {staff.is_active ? 'Revoke Access' : 'Restore Access'}
-                                        </button>
+                                        viewModeStaff === 'active' ? (
+                                          <button 
+                                            onClick={async () => {
+                                              if(!window.confirm(`Archive ${staff.full_name}?`)) return;
+                                              await fetchWithAuth(`/staff/${staff.id}/archive`, { method: 'PATCH' });
+                                              toast(`Staff archived successfully`, 'success');
+                                              fetchStaffData();
+                                              setActiveMenu(null);
+                                            }}
+                                            className="w-full px-5 py-3 text-left text-[11px] font-black uppercase tracking-widest text-orange-600 hover:bg-orange-50 flex items-center gap-3 transition-colors"
+                                          >
+                                            <Archive size={16} />
+                                            Archive Staff
+                                          </button>
+                                        ) : (
+                                          <button 
+                                            onClick={async () => {
+                                              await fetchWithAuth(`/staff/${staff.id}/restore`, { method: 'PATCH' });
+                                              toast(`Staff restored successfully`, 'success');
+                                              fetchStaffData();
+                                              setActiveMenu(null);
+                                            }}
+                                            className="w-full px-5 py-3 text-left text-[11px] font-black uppercase tracking-widest text-emerald-600 hover:bg-emerald-50 flex items-center gap-3 transition-colors"
+                                          >
+                                            <RefreshCw size={16} />
+                                            Restore Staff
+                                          </button>
+                                        )
                                       )}
                                     </div>
                                   </>

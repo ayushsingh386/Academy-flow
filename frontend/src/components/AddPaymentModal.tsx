@@ -4,13 +4,26 @@ import { fetchWithAuth } from '../lib/api';
 
 interface Student { id: string; name: string; status: string; }
 
+interface Payment {
+  id: string;
+  student_id: string;
+  studentName: string;
+  amount: number;
+  dueDate: string;
+  status: 'PAID' | 'PENDING' | 'OVERDUE' | 'REFUNDED';
+  reference_id: string | null;
+  invoice_url?: string;
+  notes?: string | null;
+}
+
 interface AddPaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  payment?: Payment | null;
 }
 
-const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ isOpen, onClose, onSuccess }) => {
+const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ isOpen, onClose, onSuccess, payment }) => {
   const [loading, setLoading] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -21,17 +34,28 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ isOpen, onClose, onSu
   const defaultDueDate = nextWeek.toISOString().split('T')[0];
 
   const [formData, setFormData] = useState({
-    student_id: '', amount: '', status: 'pending', due_date: defaultDueDate, reference_id: ''
+    student_id: '', amount: '', status: 'pending', due_date: defaultDueDate, reference_id: '', notes: ''
   });
 
   useEffect(() => {
     if (isOpen) {
-      setFormData({ student_id: '', amount: '', status: 'pending', due_date: defaultDueDate, reference_id: '' });
+      if (payment) {
+        setFormData({
+          student_id: payment.student_id,
+          amount: String(payment.amount),
+          status: payment.status === 'PAID' ? 'paid' : payment.status.toLowerCase(),
+          due_date: payment.dueDate,
+          reference_id: payment.reference_id || '',
+          notes: payment.notes || ''
+        });
+      } else {
+        setFormData({ student_id: '', amount: '', status: 'pending', due_date: defaultDueDate, reference_id: '', notes: '' });
+      }
       setErrors({});
       fetchStudents();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen, payment]);
 
   const fetchStudents = async () => {
     setLoadingStudents(true);
@@ -66,19 +90,36 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ isOpen, onClose, onSu
 
     setLoading(true);
     try {
-      await fetchWithAuth('/payments', {
-        method: 'POST',
-        body: JSON.stringify({
-          student_id: formData.student_id,
-          amount: Number(formData.amount),
-          status: formData.status,
-          due_date: formData.due_date,
-          reference_id: formData.reference_id.trim() || undefined
-        })
-      });
+      if (payment) {
+        // Edit record
+        await fetchWithAuth(`/payments/${payment.id}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            student_id: formData.student_id,
+            amount: Number(formData.amount),
+            status: formData.status,
+            due_date: formData.due_date,
+            notes: formData.notes.trim() || null,
+            reference_id: formData.reference_id.trim() || null
+          })
+        });
+      } else {
+        // Create record
+        await fetchWithAuth('/payments', {
+          method: 'POST',
+          body: JSON.stringify({
+            student_id: formData.student_id,
+            amount: Number(formData.amount),
+            status: formData.status,
+            due_date: formData.due_date,
+            notes: formData.notes.trim() || undefined,
+            reference_id: formData.reference_id.trim() || undefined
+          })
+        });
+      }
       onSuccess();
     } catch (err: unknown) {
-      setErrors({ submit: err instanceof Error ? err.message : 'Failed to add payment' });
+      setErrors({ submit: err instanceof Error ? err.message : 'Failed to save payment record' });
     } finally {
       setLoading(false);
     }
@@ -95,8 +136,8 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ isOpen, onClose, onSu
         {/* Header */}
         <div className="flex justify-between items-center px-10 py-8 bg-slate-900 text-white shrink-0">
           <div>
-            <h2 className="text-xl font-bold italic uppercase tracking-tight">Add Fees</h2>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">Payment Record</p>
+            <h2 className="text-xl font-bold italic uppercase tracking-tight">{payment ? 'Edit Fees' : 'Add Fees'}</h2>
+            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">{payment ? 'Update Record' : 'Payment Record'}</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
         </div>
@@ -118,10 +159,11 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ isOpen, onClose, onSu
                 </div>
               ) : (
                 <select
-                  className={`w-full px-4 py-3 bg-gray-50 border ${errors.student_id ? 'border-rose-300' : 'border-gray-200'} rounded-2xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-4 focus:ring-blue-50 focus:border-blue-500 transition-all appearance-none`}
+                  disabled={payment?.status === 'PAID'}
+                  className={`w-full px-4 py-3 bg-gray-50 border ${errors.student_id ? 'border-rose-300' : 'border-gray-200'} rounded-2xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-4 focus:ring-blue-50 focus:border-blue-500 transition-all appearance-none disabled:opacity-75 disabled:cursor-not-allowed`}
                   value={formData.student_id} onChange={e => handleChange('student_id', e.target.value)}>
                   <option value="" disabled>Select a student...</option>
-                  {students.map(s => <option key={s.id} value={s.id}>{s.name} ({s.status})</option>)}
+                  {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               )}
               {errors.student_id && <p className="text-[10px] text-rose-500 font-bold uppercase tracking-widest ml-1 mt-1">{errors.student_id}</p>}
@@ -142,7 +184,8 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ isOpen, onClose, onSu
                 <select className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-4 focus:ring-blue-50 focus:border-blue-500 transition-all appearance-none"
                   value={formData.status} onChange={e => handleChange('status', e.target.value)}>
                   <option value="pending">Pending</option>
-                  <option value="paid">Paid</option>
+                  <option value="overdue">Overdue</option>
+                  <option value="paid" disabled={!!payment}>Paid</option>
                 </select>
               </div>
             </div>
@@ -156,15 +199,22 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({ isOpen, onClose, onSu
               {errors.due_date && <p className="text-[10px] text-rose-500 font-bold uppercase tracking-widest ml-1 mt-1">{errors.due_date}</p>}
             </div>
 
-            {/* Reference ID — only shown for paid */}
-            {formData.status === 'paid' && (
-              <div className="animate-in slide-in-from-top-2 duration-300 space-y-1.5">
-                <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Payment ID (Optional)</label>
-                <input type="text" maxLength={100} placeholder="e.g. UPI-123456"
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-4 focus:ring-blue-50 focus:border-blue-500 transition-all"
-                  value={formData.reference_id} onChange={e => handleChange('reference_id', e.target.value)} />
-              </div>
-            )}
+            {/* Notes */}
+            <div className="space-y-1.5">
+              <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Notes</label>
+              <textarea placeholder="e.g. monthly batch tuition or tournament fee..."
+                rows={2}
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-4 focus:ring-blue-50 focus:border-blue-500 transition-all resize-none"
+                value={formData.notes} onChange={e => handleChange('notes', e.target.value)} />
+            </div>
+
+            {/* Reference ID */}
+            <div className="space-y-1.5">
+              <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Reference ID / Payment ID (Optional)</label>
+              <input type="text" maxLength={100} placeholder="e.g. UPI-123456 or bank confirmation"
+                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm font-bold text-gray-900 focus:outline-none focus:ring-4 focus:ring-blue-50 focus:border-blue-500 transition-all"
+                value={formData.reference_id} onChange={e => handleChange('reference_id', e.target.value)} />
+            </div>
           </div>
 
           <div className="pt-5 px-10 pb-10 flex flex-col sm:flex-row justify-end gap-3 border-t border-slate-100 shrink-0 bg-white">

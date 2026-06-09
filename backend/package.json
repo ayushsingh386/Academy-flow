@@ -24,7 +24,7 @@
     "@types/nodemailer": "^7.0.11",
     "@types/react": "^19.2.14",
     "@upstash/redis": "^1.38.0",
-    "axios": "^1.16.0",
+    "axios": "^1.17.0",
     "bcryptjs": "^3.0.3",
     "chess.js": "^1.4.0",
     "cors": "^2.8.6",

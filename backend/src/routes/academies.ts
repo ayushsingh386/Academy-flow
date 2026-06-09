@@ -26,6 +26,10 @@ const AcademySettingsSchema = z.object({
   date_format: z.string().optional(),
   notification_prefs: z.record(z.string(), z.boolean()).optional(),
   branding_settings: z.record(z.string(), z.any()).optional(),
+  swipe_api_key: z.string().optional().nullable(),
+  razorpay_key_id: z.string().optional().nullable(),
+  razorpay_key_secret: z.string().optional().nullable(),
+  payment_gateway_preference: z.enum(['SWIPE', 'RAZORPAY']).optional(),
 });
 
 const ProvisionAcademySchema = z.object({
@@ -103,7 +107,8 @@ router.put('/settings', requireAuth, requireRole(['Admin']), async (req: AuthReq
     const { 
       academy_name, logo_url, contact_number, academy_address, 
       academy_website, description, primary_color, secondary_color,
-      timezone, date_format, notification_prefs, branding_settings
+      timezone, date_format, notification_prefs, branding_settings,
+      swipe_api_key, razorpay_key_id, razorpay_key_secret, payment_gateway_preference
     } = validation.data;
 
     const updateData: Record<string, any> = {
@@ -117,11 +122,15 @@ router.put('/settings', requireAuth, requireRole(['Admin']), async (req: AuthReq
     if (academy_website !== undefined) updateData.academy_website = academy_website;
     if (description !== undefined) updateData.description = description;
     if (primary_color) updateData.primary_color = primary_color;
-    if (secondary_color) updateData.secondary_color = secondary_color;
-    if (timezone) updateData.timezone = timezone;
-    if (date_format) updateData.date_format = date_format;
-    if (notification_prefs) updateData.notification_prefs = notification_prefs;
-    if (branding_settings) updateData.branding_settings = branding_settings;
+    if (secondary_color !== undefined) updateData.secondary_color = secondary_color;
+    if (timezone !== undefined) updateData.timezone = timezone;
+    if (date_format !== undefined) updateData.date_format = date_format;
+    if (notification_prefs !== undefined) updateData.notification_prefs = notification_prefs;
+    if (branding_settings !== undefined) updateData.branding_settings = branding_settings;
+    if (swipe_api_key !== undefined) updateData.swipe_api_key = swipe_api_key;
+    if (razorpay_key_id !== undefined) updateData.razorpay_key_id = razorpay_key_id;
+    if (razorpay_key_secret !== undefined) updateData.razorpay_key_secret = razorpay_key_secret;
+    if (payment_gateway_preference !== undefined) updateData.payment_gateway_preference = payment_gateway_preference;
 
     const { data, error } = await req.supabase!
       .from('academies')

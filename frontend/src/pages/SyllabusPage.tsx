@@ -78,7 +78,11 @@ const SyllabusPage: React.FC = () => {
   const loadStudents = async () => {
     try {
       const data = await fetchWithAuth('/students');
-      setStudents(data);
+      const mapped = (data || []).map((s: any) => ({
+        ...s,
+        student_name: s.name || s.student_name || ''
+      }));
+      setStudents(mapped);
     } catch (err: unknown) {
       toast('Failed to load students', 'error');
     }

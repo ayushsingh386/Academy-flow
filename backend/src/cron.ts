@@ -4,6 +4,8 @@ import { triggerDemoWhatsApp, triggerCoachDemoReminder, triggerAutoFollowUp, sen
 import { generateMonthlyReport } from './services/reportGenerationService';
 import { generateAllCoachSlots } from './services/slotGenerationService';
 import { processReminders }      from './services/demoReminderService';
+import { logCronRun } from './utils/cronLogger';
+import { triggerPaymentReminderWhatsApp } from './utils/whatsapp';
 
 /**
  * Cron 1: Overdue Lead Follow-up Check (Hourly)
@@ -13,6 +15,7 @@ export const initOverdueCheckCron = () => {
   console.log('[cron]: Overdue lead check scheduled (hourly)');
 
   cron.schedule('0 * * * *', async () => {
+    const start = Date.now();
     try {
       console.log('[cron]: Running hourly overdue lead check...');
       const now = new Date().toISOString();
@@ -26,6 +29,8 @@ export const initOverdueCheckCron = () => {
         .neq('stage', 'CONVERTED');
 
       if (error) throw error;
+
+      const processed = leads ? leads.length : 0;
 
       if (leads && leads.length > 0) {
         console.warn(`[cron ALERT]: Found ${leads.length} overdue follow-ups.`);
@@ -48,8 +53,11 @@ export const initOverdueCheckCron = () => {
         await supabase.from('alerts').insert(alertEntries);
         console.log(`[cron]: Logged ${alertEntries.length} missed follow-up alerts.`);
       }
+
+      await logCronRun('OVERDUE_CHECK', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Overdue check failed:', err.message);
+      await logCronRun('OVERDUE_CHECK', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -63,6 +71,7 @@ export const initLeadResponsivenessCron = () => {
   console.log('[cron]: Lead responsiveness check scheduled (every 4 hours)');
 
   cron.schedule('0 */4 * * *', async () => {
+    const start = Date.now();
     try {
       console.log('[cron]: Running lead responsiveness check...');
 
@@ -89,8 +98,10 @@ export const initLeadResponsivenessCron = () => {
         .or(`last_contacted_at.lt.${twentyFourHoursAgo},and(last_contacted_at.is.null,created_at.lt.${twentyFourHoursAgo})`);
 
       console.log('[cron]: Lead responsiveness check completed.');
+      await logCronRun('LEAD_RESPONSIVENESS', 'success', 0, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Responsiveness check failed:', err.message);
+      await logCronRun('LEAD_RESPONSIVENESS', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -105,19 +116,22 @@ export const initDemoReminderCron = () => {
   console.log('[cron]: Demo WhatsApp reminders scheduled (every 5 mins)');
 
   cron.schedule('*/5 * * * *', async () => {
+    const start = Date.now();
     try {
       // Window: 55min-65min from now (catches ~1 hour before)
       const oneHourStart = new Date(Date.now() + 55 * 60 * 1000).toISOString();
       const oneHourEnd = new Date(Date.now() + 65 * 60 * 1000).toISOString();
 
       // 1-hour reminders (haven't sent reminder yet)
-      const { data: hourDemos } = await supabase
+      const { data: hourDemos, error: hourError } = await supabase
         .from('demos')
         .select('id, status, reminder_1h_sent')
         .eq('status', 'SCHEDULED')
         .eq('reminder_1h_sent', false)
         .gte('demo_time', oneHourStart)
         .lte('demo_time', oneHourEnd);
+
+      if (hourError) throw hourError;
 
       if (hourDemos && hourDemos.length > 0) {
         console.log(`[cron]: Sending 1-hour reminders for ${hourDemos.length} demos...`);
@@ -136,13 +150,15 @@ export const initDemoReminderCron = () => {
       const fifteenMinEnd = new Date(Date.now() + 20 * 60 * 1000).toISOString();
 
       // Final reminders
-      const { data: finalDemos } = await supabase
+      const { data: finalDemos, error: finalError } = await supabase
         .from('demos')
         .select('id, status, reminder_15m_sent')
         .eq('status', 'SCHEDULED')
         .eq('reminder_15m_sent', false)
         .gte('demo_time', fifteenMinStart)
         .lte('demo_time', fifteenMinEnd);
+
+      if (finalError) throw finalError;
 
       if (finalDemos && finalDemos.length > 0) {
         console.log(`[cron]: Sending final reminders for ${finalDemos.length} demos...`);
@@ -157,8 +173,12 @@ export const initDemoReminderCron = () => {
       await processReminders().catch(e =>
         console.error('[cron ERROR]: demoReminderService failed:', e.message)
       );
+
+      const processed = (hourDemos?.length || 0) + (finalDemos?.length || 0);
+      await logCronRun('DEMO_REMINDER', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Demo reminder failed:', err.message);
+      await logCronRun('DEMO_REMINDER', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -171,6 +191,7 @@ export const initNewLeadFollowUpCron = () => {
   console.log('[cron]: New lead 24hr follow-up scheduled (every 2 hours)');
 
   cron.schedule('0 */2 * * *', async () => {
+    const start = Date.now();
     try {
       console.log('[cron]: Checking for uncontacted leads >24hrs...');
 
@@ -185,6 +206,8 @@ export const initNewLeadFollowUpCron = () => {
         .eq('lead_status', 'active'); // Not already marked
 
       if (error) throw error;
+
+      const processed = leads ? leads.length : 0;
 
       if (leads && leads.length > 0) {
         console.log(`[cron]: Found ${leads.length} uncontacted leads >24hrs. Sending auto follow-ups...`);
@@ -208,8 +231,11 @@ export const initNewLeadFollowUpCron = () => {
           }]);
         }
       }
+
+      await logCronRun('NEW_LEAD_FOLLOWUP', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: New lead follow-up failed:', err.message);
+      await logCronRun('NEW_LEAD_FOLLOWUP', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -223,13 +249,18 @@ export const initDailyDigestCron = () => {
 
   // Run at 9:00 AM IST every day
   cron.schedule('30 3 * * *', async () => {  // 3:30 UTC = 9:00 IST
+    const start = Date.now();
     try {
       console.log('[cron]: Sending daily admin digest...');
 
       // Get all academies and send digest for each
-      const { data: academies } = await supabase
+      const { data: academies, error } = await supabase
         .from('academies')
         .select('id');
+
+      if (error) throw error;
+
+      const processed = academies ? academies.length : 0;
 
       if (academies) {
         for (const academy of academies) {
@@ -238,8 +269,10 @@ export const initDailyDigestCron = () => {
       }
 
       console.log('[cron]: Daily digest sent.');
+      await logCronRun('DAILY_DIGEST', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Daily digest failed:', err.message);
+      await logCronRun('DAILY_DIGEST', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -252,12 +285,13 @@ export const initCallbackReminderCron = () => {
   console.log('[cron]: Callback reminders scheduled (every 30 min)');
 
   cron.schedule('*/30 * * * *', async () => {
+    const start = Date.now();
     try {
       const now = new Date();
       const thirtyMinLater = new Date(now.getTime() + 30 * 60 * 1000);
 
       // Find leads with follow-up due in the next 30 minutes
-      const { data: dueCallbacks } = await supabase
+      const { data: dueCallbacks, error } = await supabase
         .from('leads')
         .select('id, student_name, parent_name, phone, academy_id, next_follow_up_at, follow_up_note')
         .neq('stage', 'LOST')
@@ -265,6 +299,10 @@ export const initCallbackReminderCron = () => {
         .eq('follow_up_status', 'on_time')
         .gte('next_follow_up_at', now.toISOString())
         .lte('next_follow_up_at', thirtyMinLater.toISOString());
+
+      if (error) throw error;
+
+      const processed = dueCallbacks ? dueCallbacks.length : 0;
 
       if (dueCallbacks && dueCallbacks.length > 0) {
         console.log(`[cron]: ${dueCallbacks.length} callbacks due in next 30 min`);
@@ -284,11 +322,15 @@ export const initCallbackReminderCron = () => {
           );
         }
       }
+
+      await logCronRun('CALLBACK_REMINDER', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Callback reminder failed:', err.message);
+      await logCronRun('CALLBACK_REMINDER', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
+
 /**
  * Cron 7: Fee Due Alerts (Daily 8 AM IST = 2:30 UTC)
  * Finds payments due in the next 3 days and alerts admin
@@ -297,6 +339,7 @@ export const initFeeAlertCron = () => {
   console.log('[cron]: Fee due alert scheduled (8 AM daily)');
 
   cron.schedule('30 2 * * *', async () => {
+    const start = Date.now();
     try {
       console.log('[cron]: Checking for upcoming fee due dates...');
       const now = new Date();
@@ -311,6 +354,8 @@ export const initFeeAlertCron = () => {
         .lte('due_date', threeDaysLater);
 
       if (error) throw error;
+
+      const processed = payments ? payments.length : 0;
 
       if (payments && payments.length > 0) {
         console.log(`[cron]: ${payments.length} fee(s) due in next 3 days`);
@@ -334,8 +379,11 @@ export const initFeeAlertCron = () => {
         }
         console.log(`[cron]: Fee due alerts created for ${payments.length} payment(s).`);
       }
+
+      await logCronRun('FEE_ALERT', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Fee alert failed:', err.message);
+      await logCronRun('FEE_ALERT', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -348,6 +396,7 @@ export const initHomeworkAlertCron = () => {
   console.log('[cron]: Homework pending alert scheduled (Mon/Wed/Fri 7 AM)');
 
   cron.schedule('30 1 * * 1,3,5', async () => {
+    const start = Date.now();
     try {
       console.log('[cron]: Checking overdue homework assignments...');
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -360,6 +409,8 @@ export const initHomeworkAlertCron = () => {
         .is('completed_at', null);
 
       if (error) throw error;
+
+      const processed = overdueAssignments ? overdueAssignments.length : 0;
 
       if (overdueAssignments && overdueAssignments.length > 0) {
         console.log(`[cron]: ${overdueAssignments.length} overdue assignment(s) found`);
@@ -379,8 +430,11 @@ export const initHomeworkAlertCron = () => {
         });
         console.log(`[cron]: Homework overdue alerts created.`);
       }
+
+      await logCronRun('HOMEWORK_ALERT', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Homework alert failed:', err.message);
+      await logCronRun('HOMEWORK_ALERT', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -393,17 +447,22 @@ export const initExtraSessionReminderCron = () => {
   console.log('[cron]: Extra session reminders scheduled (every 30 min)');
 
   cron.schedule('*/30 * * * *', async () => {
+    const start = Date.now();
     try {
       const oneHourStart = new Date(Date.now() + 50 * 60 * 1000).toISOString();
       const oneHourEnd   = new Date(Date.now() + 70 * 60 * 1000).toISOString();
 
-      const { data: sessions } = await supabase
+      const { data: sessions, error } = await supabase
         .from('extra_sessions')
         .select('id, scheduled_at, duration_minutes, reason, academy_id, students(name), coaches(name)')
         .eq('status', 'SCHEDULED')
         .eq('reminder_sent', false)
         .gte('scheduled_at', oneHourStart)
         .lte('scheduled_at', oneHourEnd);
+
+      if (error) throw error;
+
+      const processed = sessions ? sessions.length : 0;
 
       if (sessions && sessions.length > 0) {
         console.log(`[cron]: ${sessions.length} extra session(s) starting in ~1 hour`);
@@ -425,8 +484,11 @@ export const initExtraSessionReminderCron = () => {
           await supabase.from('extra_sessions').update({ reminder_sent: true }).eq('id', s.id);
         }
       }
+
+      await logCronRun('EXTRA_SESSION_REMINDER', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Extra session reminder failed:', err.message);
+      await logCronRun('EXTRA_SESSION_REMINDER', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -441,6 +503,7 @@ export const initMonthlyReportCron = () => {
   // Run at 1:00 AM IST on the 1st day of every month
   // 1:00 AM IST = 7:30 PM UTC (Previous day)
   cron.schedule('30 19 1 * *', async () => {
+    const start = Date.now();
     try {
       const lastMonth = new Date();
       lastMonth.setMonth(lastMonth.getMonth() - 1);
@@ -448,15 +511,21 @@ export const initMonthlyReportCron = () => {
       
       console.log(`[cron]: Starting automated monthly report generation for ${yearMonth}...`);
 
-      const { data: academies } = await supabase.from('academies').select('id');
+      const { data: academies, error: academyError } = await supabase.from('academies').select('id');
       
+      if (academyError) throw academyError;
+
+      let processed = 0;
+
       if (academies) {
         for (const academy of academies) {
-          const { data: students } = await supabase
+          const { data: students, error: studentError } = await supabase
             .from('students')
             .select('id')
             .eq('academy_id', academy.id)
             .eq('is_active', true);
+
+          if (studentError) throw studentError;
 
           if (students && students.length > 0) {
             console.log(`[cron]: Generating ${students.length} reports for academy ${academy.id}`);
@@ -464,6 +533,7 @@ export const initMonthlyReportCron = () => {
             for (const student of students) {
               try {
                 await generateMonthlyReport(student.id, academy.id, yearMonth);
+                processed++;
                 // Respect rate limits
                 await new Promise(r => setTimeout(r, 3000));
               } catch (err: any) {
@@ -474,8 +544,10 @@ export const initMonthlyReportCron = () => {
         }
       }
       console.log('[cron]: Monthly report generation completed.');
+      await logCronRun('MONTHLY_REPORT', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Monthly report generation failed:', err.message);
+      await logCronRun('MONTHLY_REPORT', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -488,14 +560,17 @@ export const initSlotGenerationCron = () => {
   console.log('[cron]: Coach slot generation scheduled (daily at 18:30 UTC / 00:00 IST)');
 
   cron.schedule('30 18 * * *', async () => {
+    const start = Date.now();
     try {
       console.log('[cron]: Running coach slot generation via slotGenerationService...');
       const result = await generateAllCoachSlots();
       console.log(
         `[cron]: Slot generation complete — ${result.totalGenerated} slots for ${result.coachCount} coaches.`
       );
+      await logCronRun('SLOT_GENERATION', result.totalGenerated > 0 ? 'success' : 'no_work', result.totalGenerated, undefined, Date.now() - start);
     } catch (err: any) {
       console.error('[cron ERROR]: Slot generation failed:', err.message);
+      await logCronRun('SLOT_GENERATION', 'error', 0, err.message, Date.now() - start);
     }
   });
 };
@@ -508,6 +583,7 @@ export const initSpeedToLeadCron = () => {
   console.log('[cron]: Speed-to-lead alert scheduled (every 5 min)');
 
   cron.schedule('*/5 * * * *', async () => {
+    const start = Date.now();
     try {
       console.log('[cron]: Running speed-to-lead check...');
       
@@ -523,6 +599,8 @@ export const initSpeedToLeadCron = () => {
         .lte('created_at', oneMinuteAgo);
 
       if (error) throw error;
+
+      const processed = leads ? leads.length : 0;
 
       if (leads && leads.length > 0) {
         console.log(`[cron]: Found ${leads.length} new uncontacted lead(s) for speed-to-lead alerts.`);
@@ -554,10 +632,12 @@ export const initSpeedToLeadCron = () => {
           }
         }
       }
+
+      await logCronRun('SPEED_TO_LEAD', processed > 0 ? 'success' : 'no_work', processed, undefined, Date.now() - start);
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       console.error('[cron ERROR]: Speed-to-lead check failed:', errMsg);
+      await logCronRun('SPEED_TO_LEAD', 'error', 0, errMsg, Date.now() - start);
     }
   });
 };
-

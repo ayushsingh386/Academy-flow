@@ -26,6 +26,7 @@ export interface AcademyInfo {
   notification_prefs?: { email: boolean; whatsapp: boolean; sms: boolean };
   subscription_plan?: string;
   slug?: string;
+  attendance_risk_threshold_percent?: number;
 }
 
 interface AuthContextType {

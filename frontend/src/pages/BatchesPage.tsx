@@ -574,27 +574,50 @@ const BatchesPage: React.FC = () => {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-700 pb-12">
       {/* Premium Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-50/50 rounded-full -mr-32 -mt-32 blur-3xl" />
-        <div className="relative">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
-            <BookOpen className="text-blue-600" size={24} />
-            Batches
+      <header className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 z-10">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-3">
+            <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-lg shadow-md">
+              <BookOpen size={20} strokeWidth={2.5} />
+            </div>
+            Batches Directory
           </h1>
-          <p className="text-[11px] font-medium text-slate-400 mt-1 ml-9">
-            Manage your student batches
-          </p>
+          {!loading && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border border-blue-100 bg-blue-50 text-blue-600">
+              {batches.length} Total
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-3 relative">
-          <div className="flex bg-slate-50 p-1 rounded-xl border border-slate-100 overflow-x-auto scrollbar-hide max-w-[400px]">
+        <div className="flex items-center gap-2">
+          {(role === 'Coach' || role === 'Admin' || role === 'Owner') && (
+            <div className="flex bg-slate-100 p-0.5 rounded-lg mr-1">
+              <button onClick={() => setFilterMode('my')} className={cn("px-3 py-1 rounded-md text-[9px] font-bold uppercase tracking-widest transition-all", filterMode === 'my' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700')}>My</button>
+              <button onClick={() => setFilterMode('all')} className={cn("px-3 py-1 rounded-md text-[9px] font-bold uppercase tracking-widest transition-all", filterMode === 'all' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700')}>All</button>
+            </div>
+          )}
+          {(role === 'Owner' || role === 'Admin' || role === 'Coach') && (
+            <button onClick={() => setIsCreateOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 text-xs bg-slate-900 text-white rounded-lg font-bold hover:bg-slate-800 transition-all shadow-md">
+              <Plus size={14} /> 
+              New Batch
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Container for List Grid */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm relative z-10 overflow-hidden flex flex-col">
+        {/* Compact Control Bar: Search and Filters */}
+        <div className="p-3 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex bg-slate-200/50 p-1 rounded-lg w-full sm:w-auto overflow-x-auto scrollbar-hide">
             {['All', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(f => (
               <button 
                 key={f}
                 onClick={() => setDayFilter(f)}
                 className={cn(
-                  "px-3 py-1.5 text-[9px] font-bold rounded-lg transition-all tracking-widest uppercase shrink-0",
-                  dayFilter === f ? "bg-white text-blue-600 shadow-sm border border-slate-50" : "text-slate-400 hover:text-slate-600"
+                  "px-3 py-1 rounded-md text-[9px] font-bold uppercase tracking-wider transition-all flex-1 sm:flex-none text-center whitespace-nowrap",
+                  dayFilter === f ? "bg-white text-blue-600 shadow-sm border border-slate-100" : "text-slate-500 hover:text-slate-700"
                 )}
               >
                 {f.slice(0, 3)}
@@ -602,171 +625,153 @@ const BatchesPage: React.FC = () => {
             ))}
           </div>
 
-          {(role === 'Coach' || role === 'Admin' || role === 'Owner') && (
-            <div className="hidden sm:flex items-center gap-1 p-1 bg-slate-100 rounded-xl mr-2">
-              <button onClick={() => setFilterMode('my')} className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${filterMode === 'my' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>My Batches</button>
-              <button onClick={() => setFilterMode('all')} className={`px-4 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-all ${filterMode === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>All Batches</button>
-            </div>
-          )}
-
-          {(role === 'Owner' || role === 'Admin' || role === 'Coach') && (
-            <button onClick={() => setIsCreateOpen(true)}
-              className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95 group">
-              <Plus size={14} className="group-hover:rotate-90 transition-transform" /> 
-              New Batch
-            </button>
-          )}
+          <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-2 hidden lg:block">
+            {filteredBatches.length} batch{filteredBatches.length !== 1 ? 'es' : ''} filtered
+          </div>
         </div>
-      </div>
 
-      {/* List View Container */}
-      <div className="bg-white rounded-ag border border-slate-100 shadow-2xl shadow-slate-200/40 overflow-hidden relative">
-        <div className="overflow-x-auto table-scroll" data-lenis-prevent>
-          <table className="w-full text-left">
+        {/* Table Data */}
+        <div className="overflow-x-auto min-h-[300px]" data-lenis-prevent>
+          <table className="w-full text-left border-collapse whitespace-nowrap">
             <thead>
-              <tr className="bg-slate-50/50 border-b border-slate-100">
-                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">S.No</th>
-                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Name</th>
-                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic hidden sm:table-cell">Coach</th>
-                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Size</th>
-                <th className="px-4 md:px-10 py-5 md:py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic text-right">Actions</th>
+              <tr className="bg-white border-b border-slate-200">
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">S.No</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Batch Name</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Assigned Coach</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Students Size</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-50">
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
                 [...Array(5)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    <td colSpan={6} className="px-10 py-10">
-                      <div className="h-10 bg-slate-50 rounded-2xl w-full" />
-                    </td>
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-8" /></td>
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-48" /></td>
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-32" /></td>
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-16" /></td>
+                    <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-md w-8 ml-auto" /></td>
                   </tr>
                 ))
               ) : filteredBatches.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-10 py-0">
-                    <div className="py-20 flex flex-col items-center justify-center bg-white rounded-[2.5rem] border border-slate-100 shadow-sm animate-in fade-in duration-500">
-                      <img 
-                        src="/illustrations/empty-batches.png" 
-                        alt="No Batches" 
-                        className="w-64 h-64 object-contain opacity-80"
-                      />
-                      <div className="text-center -mt-4">
-                        <p className="text-sm font-bold text-slate-900 uppercase tracking-widest">No Batches Found</p>
-                        <p className="text-[11px] font-medium text-slate-400 mt-1 max-w-[240px]">
-                          Create your first batch to start scheduling sessions.
-                        </p>
-                      </div>
+                  <td colSpan={5} className="px-5 py-12 text-center">
+                    <div className="inline-flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-slate-50">
+                      <BookOpen size={20} className="text-slate-300" />
                     </div>
+                    <p className="text-sm font-semibold text-slate-900">No Batches Found</p>
+                    <p className="text-xs text-slate-500 mt-1">Add a new batch to start scheduling classes.</p>
                   </td>
                 </tr>
               ) : (
-                filteredBatches.map((batch, idx) => (
-                  <tr key={batch.id} className={cn(
-                    "hover:bg-slate-50/80 transition-all group",
-                    !batch.is_active && "opacity-60 bg-slate-50/30"
-                  )}>
-                    <td className="px-4 md:px-10 py-5 md:py-7">
-                      <span className="text-xs font-bold text-slate-400 italic">{(idx + 1).toString().padStart(2, '0')}</span>
-                    </td>
-                    <td className="px-4 md:px-10 py-5 md:py-7">
-                      <div className="flex items-center gap-5">
-                        <div className="flex flex-col gap-1.5">
-                          <span className="text-sm md:text-base font-bold text-slate-900 tracking-tight leading-none truncate max-w-[120px] md:max-w-none">{batch.name}</span>
-                          <div className="flex items-center gap-2 mt-1">
-                            <Clock size={12} className="text-blue-500" />
-                            <span className="text-[9px] md:text-[10px] font-semibold text-slate-500">
+                filteredBatches.map((batch, idx) => {
+                  const isLastRows = idx >= filteredBatches.length - 2 && filteredBatches.length > 3;
+                  return (
+                    <tr key={batch.id} className={cn(
+                      "hover:bg-slate-50/80 transition-colors group",
+                      !batch.is_active && "opacity-60 bg-slate-50/30"
+                    )}>
+                      <td className="px-5 py-3">
+                        <span className="text-xs font-bold text-slate-400 italic">{(idx + 1).toString().padStart(2, '0')}</span>
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-sm font-bold text-slate-900">{batch.name}</span>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <Clock size={11} className="text-blue-500" />
+                            <span className="text-[10px] font-semibold text-slate-500">
                               {batch.time_slot || 'ASYNC'} • {(batch.days || []).join(', ')}
                             </span>
                           </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-4 md:px-10 py-5 md:py-7 hidden sm:table-cell">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 italic uppercase">
-                          {(batch.coaches?.name || 'TBD').charAt(0)}
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center text-[9px] font-bold text-slate-500 uppercase">
+                            {(batch.coaches?.name || 'TBD').charAt(0)}
+                          </div>
+                          <span className="text-xs font-bold text-slate-700">
+                            {batch.coaches?.name || 'Not Assigned'}
+                          </span>
                         </div>
-                        <span className="text-xs font-bold text-slate-700 tracking-tight">
-                          {batch.coaches?.name || 'Not Assigned'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 md:px-10 py-5 md:py-7">
-                      <div className="flex items-center gap-2">
-                        <Users size={16} className="text-slate-300 hidden sm:block" />
-                        <span className="text-xs font-bold text-slate-700">
-                          {batch.student_count || 0}/{batch.capacity}
+                      </td>
+                      <td className="px-5 py-3">
+                        <span className="text-xs font-semibold text-slate-700">
+                          {batch.student_count || 0} / {batch.capacity}
                         </span>
                         {!batch.is_active && (
-                          <span className="ml-2 px-2 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[8px] font-bold uppercase tracking-widest border border-rose-100">
+                          <span className="ml-2 inline-flex items-center px-1.5 py-0.5 bg-rose-50 text-rose-500 rounded-md text-[8px] font-bold uppercase tracking-widest border border-rose-100">
                             Closed
                           </span>
                         )}
-                      </div>
-                    </td>
-                    <td className="px-10 py-7 text-right relative">
-                      <button 
-                        onClick={() => setActiveMenu(activeMenu === batch.id ? null : batch.id)}
-                        className="p-3 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-2xl transition-all"
-                      >
-                        <MoreVertical size={20} />
-                      </button>
+                      </td>
+                      <td className="px-5 py-3 text-right relative">
+                        <button 
+                          onClick={() => setActiveMenu(activeMenu === batch.id ? null : batch.id)}
+                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-50 border border-slate-100 rounded-md transition-all"
+                        >
+                          <MoreVertical size={16} />
+                        </button>
 
-                      {activeMenu === batch.id && (
-                        <>
-                          <div className="fixed inset-0 z-10" onClick={() => setActiveMenu(null)} />
-                          <div className="absolute right-10 top-16 w-56 bg-white rounded-[2rem] shadow-2xl border border-slate-100 py-3 z-20 animate-in fade-in zoom-in-95 duration-200">
-                            <button 
-                              onClick={() => { setSelectedBatch(batch); handleViewMembers(batch, false).then(() => { setIsDetailOpen(true); setActiveMenu(null); }); }}
-                              className="w-full px-5 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors"
-                            >
-                              <ChevronRight size={16} />
-                              View Students
-                            </button>
-                            <button 
-                              onClick={() => { setEditingBatch(batch); setIsEditOpen(true); setActiveMenu(null); }}
-                              className="w-full px-5 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors"
-                            >
-                              <Edit size={16} />
-                              Edit
-                            </button>
-                            <button 
-                              onClick={() => { setSelectedBatch(batch); setIsAttendanceOpen(true); setActiveMenu(null); }}
-                              className="w-full px-5 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 flex items-center gap-3 transition-colors"
-                            >
-                              <Calendar size={16} />
-                              Attendance
-                            </button>
-                             <button 
-                              onClick={() => { setExportBatch({id: batch.id, name: batch.name}); setIsExportModalOpen(true); setActiveMenu(null); }}
-                              className="w-full px-5 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors"
-                            >
-                              <Download size={16} />
-                              Download Attendance
-                            </button>
-                            <div className="my-2 border-t border-slate-50" />
-                            <button 
-                              onClick={() => handleToggleBatch(batch)}
-                              className="w-full px-5 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-amber-600 hover:bg-amber-50 flex items-center gap-3 transition-colors"
-                            >
-                              {batch.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
-                              {batch.is_active ? 'Stop Batch' : 'Start Batch'}
-                            </button>
-                            {(role === 'Admin' || role === 'Owner') && (
+                        {activeMenu === batch.id && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setActiveMenu(null)} />
+                            <div className={cn(
+                              "absolute right-8 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150 text-left",
+                              isLastRows ? "bottom-0 mb-8 origin-bottom-right" : "top-2 mt-0 origin-top-right"
+                            )}>
                               <button 
-                                onClick={() => handleDeleteBatch(batch)}
-                                className="w-full px-5 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors"
+                                onClick={() => { setSelectedBatch(batch); handleViewMembers(batch, false).then(() => { setIsDetailOpen(true); setActiveMenu(null); }); }}
+                                className="w-full px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors"
                               >
-                                <Trash2 size={16} />
-                                Delete
+                                <ChevronRight size={14} className="text-slate-400" />
+                                View Students
                               </button>
-                            )}
-                          </div>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                              <button 
+                                onClick={() => { setEditingBatch(batch); setIsEditOpen(true); setActiveMenu(null); }}
+                                className="w-full px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors"
+                              >
+                                <Edit size={14} className="text-slate-400" />
+                                Edit Batch
+                              </button>
+                              <button 
+                                onClick={() => { setSelectedBatch(batch); setIsAttendanceOpen(true); setActiveMenu(null); }}
+                                className="w-full px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors"
+                              >
+                                <Calendar size={14} className="text-emerald-500" />
+                                Attendance
+                              </button>
+                              <button 
+                                onClick={() => { setExportBatch({id: batch.id, name: batch.name}); setIsExportModalOpen(true); setActiveMenu(null); }}
+                                className="w-full px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 transition-colors"
+                              >
+                                <Download size={14} className="text-slate-400" />
+                                Download Report
+                              </button>
+                              <div className="h-px bg-slate-100 my-1 mx-2" />
+                              <button 
+                                onClick={() => handleToggleBatch(batch)}
+                                className="w-full px-3 py-2 rounded-lg text-xs font-semibold text-amber-600 hover:bg-amber-50 flex items-center gap-2 transition-colors"
+                              >
+                                {batch.is_active ? <ToggleRight size={14} /> : <ToggleLeft size={14} />}
+                                {batch.is_active ? 'Close Batch' : 'Open Batch'}
+                              </button>
+                              {(role === 'Admin' || role === 'Owner') && (
+                                <button 
+                                  onClick={() => handleDeleteBatch(batch)}
+                                  className="w-full px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors"
+                                >
+                                  <Trash2 size={14} />
+                                  Delete
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

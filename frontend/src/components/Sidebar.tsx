@@ -4,8 +4,8 @@ import {
   LayoutDashboard, BookOpen, X,
   PlusSquare, ChevronLeft, ChevronRight,
   Layers, IndianRupee, Crown, Send, PieChart, CheckCircle2, AlertTriangle,
-  UserCheck, Magnet, ShieldCheck, LogOut, PlayCircle, Users, PenTool, Zap, Brain,
-  Calendar
+  UserCheck, Magnet, ShieldCheck, LogOut, PlayCircle, Users, PenTool,
+  Calendar, Building2
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
@@ -15,7 +15,7 @@ const NAV_ITEMS = [
   // CRM & Growth
   { to: '/leads',              icon: Magnet,          label: 'Leads',           section: 'crm' },
   { to: '/demos',              icon: PlayCircle,      label: 'Demo Management', section: 'crm' },
-  { to: '/automation',         icon: Zap,             label: 'Automation',     section: 'crm' },
+
   { to: '/communications',     icon: Send,            label: 'Messages',       section: 'crm' },
   
   // School Operations
@@ -26,7 +26,6 @@ const NAV_ITEMS = [
   
   // Team & Management
   { to: '/coaches',            icon: UserCheck,       label: 'Coaches',              section: 'team' },
-  { to: '/coach-intelligence', icon: Brain,           label: 'Coach Intelligence',   section: 'team' },
   { to: '/availability',       icon: Calendar,        label: 'Availability',         section: 'team' },
   { to: '/settings?tab=users', icon: ShieldCheck,     label: 'Staff Members',        section: 'team' },
   
@@ -35,6 +34,7 @@ const NAV_ITEMS = [
   { to: '/settings?tab=billing', icon: Crown,           label: 'Academy Plan',   section: 'finance' },
   
   // Resources & Admin
+  { to: '/branches',           icon: Building2,       label: 'Branches',       section: 'admin' },
   { to: '/syllabus',           icon: BookOpen,        label: 'Syllabus',       section: 'admin' },
   { to: '/reports',            icon: PieChart,        label: 'Reports',        section: 'admin' },
   { to: '/emergency-log',      icon: AlertTriangle,   label: 'Emergency Logs', section: 'admin' },
@@ -67,11 +67,11 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
   const handleSignOut = useCallback(() => { signOut(); navigate('/login'); }, [signOut, navigate]);
 
   const getNavLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center rounded-xl transition-all group relative ${
-      collapsed ? 'justify-center p-3' : 'px-3 py-2.5 gap-3'
+    `flex items-center rounded-lg transition-all group relative ${
+      collapsed ? 'justify-center p-2' : 'px-2.5 py-1.5 gap-2.5'
     } ${
       isActive
-        ? 'bg-primary text-white shadow-md shadow-primary/20'
+        ? 'bg-primary text-white shadow-sm shadow-primary/20'
         : 'text-gray-500 hover:bg-primary/10 hover:text-primary'
     }`;
 
@@ -79,9 +79,9 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
   const academyInitial = academyName.charAt(0).toUpperCase();
 
   const renderSection = (label: string, items: readonly typeof NAV_ITEMS[number][]) => (
-    <div className="pt-3 mt-2 border-t border-gray-100 first:pt-0 first:mt-0 first:border-0">
+    <div className="pt-2 mt-1.5 border-t border-gray-100 first:pt-0 first:mt-0 first:border-0">
       {!collapsed && (
-        <p className="px-3 text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">{label}</p>
+        <p className="px-2.5 text-[8px] font-bold text-gray-400 uppercase tracking-widest mb-1">{label}</p>
       )}
       <div className="space-y-0.5">
         {items.map((item) => (
@@ -92,17 +92,17 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
             title={collapsed ? item.label : undefined}
             aria-current={location.pathname === item.to ? "page" : undefined}
           >
-            <item.icon className="shrink-0" size={collapsed ? 19 : 17} />
+            <item.icon className="shrink-0" size={collapsed ? 16 : 14} strokeWidth={2.5} />
             {!collapsed && (
-              <span className="text-sm font-semibold truncate">{item.label}</span>
+              <span className="text-xs font-semibold truncate">{item.label}</span>
             )}
             {/* Tooltip on collapsed */}
             {collapsed && (
               <span className="
-                absolute left-full ml-3 px-2.5 py-1.5 bg-slate-900 text-white text-xs font-bold
-                rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100
+                absolute left-full ml-2 px-2 py-1 bg-slate-900 text-white text-[10px] font-bold
+                rounded-md whitespace-nowrap opacity-0 group-hover:opacity-100
                 pointer-events-none transition-opacity duration-150 z-[200]
-                shadow-xl
+                shadow-lg
               ">
                 {item.label}
               </span>
@@ -159,14 +159,14 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           transform transition-all duration-300 ease-out
           md:sticky md:top-0 md:h-screen md:translate-x-0 md:flex md:shadow-none
           ${open ? 'translate-x-0' : '-translate-x-full'}
-          ${collapsed ? 'w-[72px]' : 'w-64 md:w-56'}
+          ${collapsed ? 'w-[64px]' : 'w-56 md:w-52'}
         `}
       >
         {/* Header */}
-        <div className={`flex items-center border-b border-gray-100 shrink-0 ${collapsed ? 'flex-col gap-2 py-4 px-0' : 'justify-between p-4'}`}>
+        <div className={`flex items-center border-b border-gray-100 shrink-0 ${collapsed ? 'flex-col gap-1.5 py-3 px-0' : 'justify-between p-3'}`}>
           {/* Logo */}
-          <div className={`flex items-center gap-2.5 ${collapsed ? 'flex-col' : ''}`}>
-            <div className="w-9 h-9 rounded-xl overflow-hidden shadow-md shadow-primary/20 shrink-0 bg-gradient-to-br from-primary to-primary/90 flex items-center justify-center">
+          <div className={`flex items-center gap-2 ${collapsed ? 'flex-col' : ''}`}>
+            <div className="w-7 h-7 rounded-lg overflow-hidden shadow-sm shadow-primary/20 shrink-0 bg-gradient-to-br from-primary to-primary/90 flex items-center justify-center">
               {academy?.logo_url ? (
                 <img
                   src={academy.logo_url}
@@ -177,13 +177,13 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
                   }}
                 />
               ) : (
-                <span className="text-white font-bold text-base">{academyInitial}</span>
+                <span className="text-white font-bold text-xs">{academyInitial}</span>
               )}
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <h1 className="text-sm font-bold text-gray-900 tracking-tight leading-tight truncate max-w-[130px]">{academyName}</h1>
-                <p className="text-[9px] uppercase font-bold text-secondary tracking-widest mt-0.5">Management Portal</p>
+                <h1 className="text-xs font-bold text-gray-900 tracking-tight leading-tight truncate max-w-[120px]">{academyName}</h1>
+                <p className="text-[8px] uppercase font-bold text-secondary tracking-widest mt-0.5">Management</p>
               </div>
             )}
           </div>
@@ -191,10 +191,10 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           {/* Mobile close / Desktop collapse toggle */}
           <button
             onClick={collapsed ? onToggleCollapse : onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors md:hidden"
+            className="p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md transition-colors md:hidden"
             aria-label="Close sidebar"
           >
-            <X size={16} />
+            <X size={14} />
           </button>
         </div>
 
@@ -203,19 +203,19 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           onClick={onToggleCollapse}
           className={`
             hidden md:flex items-center justify-center
-            w-6 h-6 rounded-full bg-white border border-gray-200 shadow-sm
+            w-5 h-5 rounded-full bg-white border border-gray-200 shadow-sm
             text-gray-400 hover:text-primary hover:border-primary/30
-            transition-all absolute -right-3 top-[72px] z-10
+            transition-all absolute -right-2.5 top-[60px] z-10
           `}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
-          {collapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
+          {collapsed ? <ChevronRight size={10} /> : <ChevronLeft size={10} />}
         </button>
 
         {/* Navigation */}
         <nav 
           data-lenis-prevent
-          className={`flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar pb-4 ${collapsed ? 'px-2 pt-2' : 'px-3 pt-1'}`}
+          className={`flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar pb-3 ${collapsed ? 'px-1.5 pt-1.5' : 'px-2.5 pt-1'}`}
         >
           {overview.length > 0 && renderSection('Overview', overview)}
           {crm.length > 0 && renderSection('Growth', crm)}
@@ -226,40 +226,40 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
         </nav>
 
         {/* User card */}
-        <div className={`shrink-0 border-t border-gray-100 ${collapsed ? 'p-2' : 'p-3'}`}>
+        <div className={`shrink-0 border-t border-gray-100 ${collapsed ? 'p-1.5' : 'p-2.5'}`}>
           {collapsed ? (
             /* Icon-only user footer */
-            <div className="flex flex-col items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-primary/90 flex items-center justify-center text-white font-bold text-sm uppercase shadow-sm">
+            <div className="flex flex-col items-center gap-1.5">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-primary/90 flex items-center justify-center text-white font-bold text-xs uppercase shadow-sm">
                 {user?.email?.charAt(0) || 'A'}
               </div>
               <button
                 onClick={handleSignOut}
-                className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all w-full flex items-center justify-center"
+                className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all w-full flex items-center justify-center"
                 title="Sign Out"
               >
-                <LogOut size={15} />
+                <LogOut size={13} />
               </button>
             </div>
           ) : (
             /* Full user card */
-            <div className="p-3 bg-gray-50 rounded-2xl border border-gray-100 relative overflow-hidden group">
-              <div className="absolute -top-8 -right-8 w-20 h-20 bg-primary/10 rounded-full blur-xl opacity-0 group-hover:opacity-40 transition-opacity pointer-events-none" />
-              <div className="flex items-center gap-2.5 relative">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-primary/90 flex items-center justify-center text-white font-bold text-sm overflow-hidden shadow-sm uppercase shrink-0">
+            <div className="p-2.5 bg-gray-50 rounded-xl border border-gray-100 relative overflow-hidden group">
+              <div className="absolute -top-6 -right-6 w-16 h-16 bg-primary/10 rounded-full blur-xl opacity-0 group-hover:opacity-40 transition-opacity pointer-events-none" />
+              <div className="flex items-center gap-2 relative">
+                <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-primary/90 flex items-center justify-center text-white font-bold text-xs overflow-hidden shadow-sm uppercase shrink-0">
                   {user?.email?.charAt(0) || 'A'}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-gray-900 truncate">{user?.email?.split('@')[0] || 'User'}</p>
-                  <p className="text-[9px] font-bold text-secondary uppercase tracking-wider">{role || 'Staff'}</p>
+                  <p className="text-xs font-bold text-gray-900 truncate">{user?.email?.split('@')[0] || 'User'}</p>
+                  <p className="text-[8px] font-bold text-secondary uppercase tracking-wider">{role || 'Staff'}</p>
                 </div>
               </div>
-              <div className="mt-2.5 pt-2.5 border-t border-gray-100 flex gap-1.5">
+              <div className="mt-2 pt-2 border-t border-gray-100 flex gap-1">
                 <button
                   onClick={handleSignOut}
-                  className="flex-1 flex items-center justify-center px-2 py-1.5 text-xs font-bold text-red-500 hover:bg-red-50 rounded-xl transition-all"
+                  className="flex-1 flex items-center justify-center px-2 py-1 text-[10px] font-bold text-red-500 hover:bg-red-50 rounded-lg transition-all"
                 >
-                  <LogOut size={13} className="mr-1.5" /> Sign Out
+                  <LogOut size={11} className="mr-1" /> Sign Out
                 </button>
               </div>
             </div>

@@ -66,6 +66,7 @@ export const STAGES: { id: LeadStage; title: string; color: string }[] = [
 
 export interface Student {
   id: string;
+  name?: string;
   student_name: string;
   parent_name: string;
   phone: string;

@@ -4,7 +4,7 @@ import {
   CreditCard, ArrowUpRight, Clock, Search, 
   MoreVertical, Download, IndianRupee, 
   AlertCircle, CheckCircle, Bell, Plus, Zap,
-  Trash2
+  Trash2, Calendar, Loader2, Edit
 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import AddPaymentModal from '../components/AddPaymentModal';
@@ -23,6 +23,7 @@ interface Payment {
   status: 'PAID' | 'PENDING' | 'OVERDUE' | 'REFUNDED';
   reference_id: string | null;
   invoice_url?: string;
+  notes?: string | null;
 }
 
 const PaymentsPage: React.FC = () => {
@@ -37,69 +38,102 @@ const PaymentsPage: React.FC = () => {
   const [isAutoModalOpen, setIsAutoModalOpen] = useState(false);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
+  const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sendingAll, setSendingAll] = useState(false);
   const sortOrder = 'desc';
+
+  const handleOpenAddModal = () => {
+    setEditingPayment(null);
+    setIsAddModalOpen(true);
+  };
+
+  const handleOpenEditModal = (payment: Payment) => {
+    setEditingPayment(payment);
+    setIsAddModalOpen(true);
+  };
 
   const loadPayments = useCallback(async () => {
     if (!academy) return;
     try {
       setLoading(true);
       const data = await fetchWithAuth('/payments');
-      const mapped = (data || []).map((p: {
-        id: string;
-        student_id: string;
-        students?: { name: string };
-        amount: number | string;
-        due_date: string;
-        payment_date: string | null;
-        status: string;
-        reference_id: string | null;
-        invoice_url?: string;
-      }) => ({
+      const mapped = (data || []).map((p: any) => ({
         id: p.id,
         student_id: p.student_id,
         studentName: p.students?.name || 'Unknown Student',
         amount: Number(p.amount),
         dueDate: p.due_date,
-        payment_date: p.payment_date,
+        paymentDate: p.payment_date,
         status: p.status === 'COMPLETED' ? 'PAID' : p.status,
         reference_id: p.reference_id,
-        invoice_url: p.invoice_url
+        invoice_url: p.invoice_url,
+        notes: p.notes
       }));
       setPayments(mapped);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'An unknown error occurred';
-      setError(message); toast(message, 'error');
-    } finally { setLoading(false); }
+      setError(message);
+      toast(message, 'error');
+    } finally {
+      setLoading(false);
+    }
   }, [academy, toast]);
 
-  useEffect(() => { if (academy) loadPayments(); }, [academy, loadPayments]);
+  useEffect(() => {
+    if (academy) loadPayments();
+  }, [academy, loadPayments]);
 
   const handleSendReminder = async (payment: Payment) => {
     try {
       await fetchWithAuth(`/payments/${payment.id}/remind`, { method: 'POST' });
       toast(`Reminder sent to ${payment.studentName}.`, 'success');
       setActiveMenuId(null);
-    } catch (err: unknown) { toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error'); }
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'Failed to send reminder', 'error');
+    }
+  };
+
+  const handleSendAllReminders = async () => {
+    if (!window.confirm("Are you sure you want to send WhatsApp reminders to all parents of pending/overdue payments?")) return;
+    try {
+      setSendingAll(true);
+      await fetchWithAuth('/payments/remind-all', { method: 'POST' });
+      toast("All pending payment reminders triggered successfully.", "success");
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : "Failed to trigger reminders", "error");
+    } finally {
+      setSendingAll(false);
+    }
   };
 
   const updatePaymentStatus = async (id: string, newStatus: string) => {
     try {
-      await fetchWithAuth(`/payments/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: newStatus }) });
-      loadPayments(); setActiveMenuId(null);
-    } catch (err: unknown) { toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error'); }
+      await fetchWithAuth(`/payments/${id}/status`, { 
+        method: 'PATCH', 
+        body: JSON.stringify({ status: newStatus }) 
+      });
+      loadPayments();
+      setActiveMenuId(null);
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'Failed to update status', 'error');
+    }
   };
 
   const handleDeletePayment = async (id: string) => {
-    if (!window.confirm("Delete this payment record?")) return;
+    if (!window.confirm("Are you sure you want to delete this payment record?")) return;
     try {
       await fetchWithAuth(`/payments/${id}`, { method: 'DELETE' });
-      loadPayments(); setActiveMenuId(null);
-    } catch (err: unknown) { toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error'); }
+      loadPayments();
+      setActiveMenuId(null);
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'Failed to delete payment', 'error');
+    }
   };
 
-  const filteredPayments = (activeFilter === 'ALL' ? payments : payments.filter(p => p.status === activeFilter))
+  const filteredPayments = payments
+    .filter(p => activeFilter === 'ALL' || p.status === activeFilter)
     .filter(p => p.studentName.toLowerCase().includes(searchTerm.toLowerCase()))
     .sort((a, b) => {
       const dateA = new Date(a.dueDate).getTime();
@@ -107,204 +141,262 @@ const PaymentsPage: React.FC = () => {
       return sortOrder === 'desc' ? dateB - dateA : dateA - dateB;
     });
 
-  const getStatusConfig = (status: string) => {
+  const getStatusStyle = (status: string) => {
     switch(status) {
-      case 'PAID': return { color: 'text-emerald-600', bg: 'bg-emerald-50', dot: 'bg-emerald-500' };
-      case 'PENDING': return { color: 'text-amber-600', bg: 'bg-amber-50', dot: 'bg-amber-500' };
-      case 'OVERDUE': return { color: 'text-rose-600', bg: 'bg-rose-50', dot: 'bg-rose-500' };
-      default: return { color: 'text-slate-500', bg: 'bg-slate-50', dot: 'bg-slate-400' };
+      case 'PAID': return 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20';
+      case 'PENDING': return 'bg-amber-500/10 text-amber-600 border-amber-500/20';
+      case 'OVERDUE': return 'bg-rose-500/10 text-rose-600 border-rose-500/20';
+      default: return 'bg-slate-500/10 text-slate-600 border-slate-500/20';
     }
   };
 
-  const stats = [
-    { label: 'Money Collected', value: `₹${payments.filter(p => p.status === 'PAID').reduce((sum, p) => sum + p.amount, 0).toLocaleString()}`, icon: ArrowUpRight, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-    { label: 'Money Pending', value: `₹${payments.filter(p => p.status === 'PENDING' || p.status === 'OVERDUE').reduce((sum, p) => sum + p.amount, 0).toLocaleString()}`, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
-    { label: 'Late Payments', value: `₹${payments.filter(p => p.status === 'OVERDUE').reduce((sum, p) => sum + p.amount, 0).toLocaleString()}`, icon: AlertCircle, color: 'text-rose-600', bg: 'bg-rose-50' },
-    { label: 'Total Records', value: payments.length, icon: CreditCard, color: 'text-blue-600', bg: 'bg-blue-50' }
-  ];
+  const totalCollected = payments.filter(p => p.status === 'PAID').reduce((sum, p) => sum + p.amount, 0);
+  const totalPending = payments.filter(p => p.status === 'PENDING' || p.status === 'OVERDUE').reduce((sum, p) => sum + p.amount, 0);
+  const totalOverdue = payments.filter(p => p.status === 'OVERDUE').reduce((sum, p) => sum + p.amount, 0);
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-700 pb-12">
+    <div className="relative min-h-screen pb-16 w-full animate-in fade-in duration-500">
+      {/* Background ambient glows - made smaller and less intense */}
+      <div className="fixed top-0 left-1/4 w-[300px] h-[300px] bg-blue-500/5 rounded-full blur-[100px] pointer-events-none" />
+      
+      {/* Header Section */}
+      <header className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 z-10">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-3">
+            <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-lg shadow-md">
+              <CreditCard size={20} strokeWidth={2.5} />
+            </div>
+            Payments
+          </h1>
+          <div className={cn(
+            "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border self-start sm:self-auto",
+            academy?.notification_prefs?.whatsapp
+              ? "bg-green-50 text-green-600 border-green-100"
+              : "bg-amber-50 text-amber-600 border-amber-100"
+          )}>
+            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", academy?.notification_prefs?.whatsapp ? "bg-green-500 animate-pulse" : "bg-amber-500")} />
+            Auto-Reminders: {academy?.notification_prefs?.whatsapp ? "Active" : "Inactive"}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={handleSendAllReminders}
+            disabled={sendingAll || !payments.some(p => p.status === 'PENDING' || p.status === 'OVERDUE')}
+            className="flex items-center gap-2 px-4 py-2 text-xs bg-indigo-50 text-indigo-600 rounded-lg font-bold hover:bg-indigo-100 transition-all border border-indigo-100 shadow-sm disabled:opacity-50 disabled:bg-slate-50 disabled:text-slate-400 disabled:border-slate-200"
+          >
+            {sendingAll ? <Loader2 size={14} className="animate-spin" /> : <Bell size={14} />}
+            Remind All Pending
+          </button>
+          <button 
+            onClick={() => setIsAutoModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 text-xs bg-white text-amber-600 rounded-lg font-bold hover:bg-amber-50 transition-all border border-slate-200 shadow-sm"
+          >
+            <Zap size={14} className="fill-amber-500" /> Auto Billing
+          </button>
+          <button 
+            onClick={handleOpenAddModal}
+            className="flex items-center gap-2 px-4 py-2 text-xs bg-slate-900 text-white rounded-lg font-bold hover:bg-slate-800 transition-all shadow-md"
+          >
+            <Plus size={14} strokeWidth={3} /> Record Payment
+          </button>
+        </div>
+      </header>
+
       {error && (
-        <div className="bg-rose-50 border border-rose-100 p-4 rounded-2xl flex items-center gap-3 text-rose-600 text-sm font-bold">
-          <AlertCircle size={18} />
-          {error}
+        <div className="mb-6 p-3 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2 text-rose-600 text-sm font-semibold relative z-10">
+          <AlertCircle size={16} /> {error}
         </div>
       )}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-50/50 rounded-full -mr-32 -mt-32 blur-3xl" />
-        <div className="relative">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
-            <IndianRupee className="text-emerald-600" size={24} />
-            Finance & Billing
-          </h1>
-          {!loading && (
-            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1 ml-9">
-              {payments.length} Payment Records
-            </p>
-          )}
-        </div>
 
-        <div className="flex flex-wrap gap-3 relative">
-          <button onClick={() => setIsAutoModalOpen(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-amber-50 text-amber-700 rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-amber-100 transition-all active:scale-95 border border-amber-100">
-            <Zap size={14} className="fill-amber-500" /> Automate Fees
-          </button>
-          <button onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95">
-            <Plus size={14} /> Add Record
-          </button>
-        </div>
-      </div>
-
-      {/* Control Bar: Search & Status Filters */}
-      <div className="bg-white px-8 py-5 rounded-3xl border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex bg-gray-50 p-1.5 rounded-2xl w-fit border border-gray-100">
-           {(['ALL', 'PAID', 'PENDING', 'OVERDUE'] as const).map(f => (
-              <button 
-                key={f}
-                onClick={() => setActiveFilter(f)}
-                className={`px-5 py-2.5 text-[10px] font-bold rounded-xl transition-all tracking-widest uppercase ${activeFilter === f ? 'bg-white text-blue-600 shadow-md border border-gray-100' : 'text-gray-400'}`}
-              >
-                {f}
-              </button>
-           ))}
-        </div>
-
-        <div className="flex-1 max-w-md relative group">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 group-focus-within:text-blue-500 transition-colors" size={18} />
-          <input 
-            type="text" 
-            placeholder="Search payments by student name..." 
-            className="w-full pl-12 pr-6 py-3.5 bg-gray-50/50 border border-gray-100 rounded-2xl focus:bg-white focus:ring-4 focus:ring-blue-500/5 focus:border-blue-500 transition-all font-bold text-sm outline-none placeholder:font-medium placeholder:text-gray-300"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-      </div>
-
-      {/* Stats Dashboard */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat, i) => (
-          <div key={i} className="bg-white p-8 rounded-[2.5rem] border border-slate-50 shadow-xl shadow-slate-200/20 flex flex-col gap-4">
-            <div className={cn("w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-inner", stat.bg, stat.color)}>
-              <stat.icon size={22} />
+      {/* Stats Cards - Compact Mode */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 relative z-10">
+        {[
+          { label: 'Collected', value: totalCollected, icon: ArrowUpRight, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-100' },
+          { label: 'Pending', value: totalPending, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-100' },
+          { label: 'Overdue', value: totalOverdue, icon: AlertCircle, color: 'text-rose-600', bg: 'bg-rose-50', border: 'border-rose-100' }
+        ].map((stat, i) => (
+          <div key={i} className={cn("p-4 rounded-xl bg-white border shadow-sm flex items-center gap-4", stat.border)}>
+            <div className={cn("p-2.5 rounded-lg shrink-0", stat.bg, stat.color)}>
+              <stat.icon size={20} strokeWidth={2.5} />
             </div>
             <div>
-              <p className="text-[9px] font-bold uppercase text-slate-400 tracking-[0.2em] mb-1">{stat.label}</p>
-              <p className="text-2xl font-bold text-slate-900">{stat.value}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">{stat.label}</p>
+              <h3 className="text-xl font-bold tracking-tight text-slate-900 flex items-center">
+                <IndianRupee size={16} className="mr-0.5 text-slate-400" />
+                {stat.value.toLocaleString()}
+              </h3>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Table Container */}
-      <div className="bg-white rounded-[3rem] border border-slate-100 shadow-2xl shadow-slate-200/40 overflow-hidden relative">
-        <div className="overflow-x-auto min-h-[400px]">
-          <table className="w-full text-left">
+      {/* Main Container for List Grid */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm relative z-10 overflow-hidden flex flex-col">
+        {/* Compact Control Bar */}
+        <div className="p-3 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex gap-1 p-1 bg-slate-200/50 rounded-lg w-full sm:w-auto">
+            {(['ALL', 'PAID', 'PENDING', 'OVERDUE'] as const).map(filter => (
+              <button
+                key={filter}
+                onClick={() => setActiveFilter(filter)}
+                className={cn(
+                  "px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all flex-1 sm:flex-none text-center",
+                  activeFilter === filter 
+                    ? "bg-white text-blue-600 shadow-sm" 
+                    : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
+                )}
+              >
+                {filter}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-64 group">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500" size={14} />
+            <input
+              type="text"
+              placeholder="Search student..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium placeholder:text-slate-400"
+            />
+          </div>
+        </div>
+
+        {/* List Grid Data */}
+        <div className="overflow-x-auto min-h-[300px]">
+          <table className="w-full text-left border-collapse whitespace-nowrap">
             <thead>
-              <tr className="bg-slate-50/50 border-b border-slate-100">
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">S.No</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Student</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Fees</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Date</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Is Paid?</th>
-                <th className="px-10 py-7 text-[10px] font-bold text-slate-400 uppercase tracking-widest italic text-right">Actions</th>
+              <tr className="bg-white border-b border-slate-200">
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Student</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Amount</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Due Date</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</th>
+                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-50">
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
-                [...Array(5)].map((_, i) => <tr key={i} className="animate-pulse"><td colSpan={6} className="px-10 py-8"><div className="h-10 bg-slate-50 rounded-2xl w-full" /></td></tr>)
+                [...Array(5)].map((_, i) => (
+                  <tr key={i} className="animate-pulse">
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-32" /></td>
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-20" /></td>
+                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-24" /></td>
+                    <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-full w-20" /></td>
+                    <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-md w-8 ml-auto" /></td>
+                  </tr>
+                ))
               ) : filteredPayments.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-10 py-0">
-                    <div className="py-20 flex flex-col items-center justify-center bg-white rounded-[2.5rem] border border-slate-100 shadow-sm animate-in fade-in duration-500">
-                      <img 
-                        src="/illustrations/empty-payments.png" 
-                        alt="No Payments" 
-                        className="w-64 h-64 object-contain opacity-80"
-                      />
-                      <div className="text-center -mt-4">
-                        <p className="text-sm font-bold text-slate-900 uppercase tracking-widest">No Payments Found</p>
-                        <p className="text-[11px] font-medium text-slate-400 mt-1 max-w-[240px]">
-                          Automate fees or add your first payment record to start tracking revenue.
-                        </p>
-                      </div>
+                  <td colSpan={5} className="px-5 py-12 text-center">
+                    <div className="inline-flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-slate-50">
+                      <CreditCard size={20} className="text-slate-300" />
                     </div>
+                    <p className="text-sm font-semibold text-slate-900">No Payments Found</p>
+                    <p className="text-xs text-slate-500 mt-1">Adjust filters or create a new record.</p>
                   </td>
                 </tr>
               ) : (
                 filteredPayments.map((p, idx) => {
-                  const status = getStatusConfig(p.status);
-                  const openUpward = idx >= filteredPayments.length - 2 && filteredPayments.length >= 3;
+                  const isLastRows = idx >= filteredPayments.length - 2 && filteredPayments.length > 3;
                   return (
-                    <tr key={`${p.id}-${idx}`} className="hover:bg-blue-50/30 transition-all group">
-                      <td className="px-10 py-7">
-                        <span className="text-xs font-bold text-slate-400 italic">{(idx + 1).toString().padStart(2, '0')}</span>
+                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors group">
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-xs shrink-0">
+                            {p.studentName.charAt(0).toUpperCase()}
+                          </div>
+                          <span className="text-sm font-bold text-slate-900">{p.studentName}</span>
+                        </div>
                       </td>
-                      <td className="px-10 py-7">
-                        <span className="text-sm font-bold text-slate-900 tracking-tight">{p.studentName}</span>
-                      </td>
-                      <td className="px-10 py-7">
+                      <td className="px-5 py-3">
                         <div className="flex items-center text-sm font-bold text-slate-900">
-                          <IndianRupee size={14} className="mr-0.5 text-emerald-600" />
+                          <IndianRupee size={14} className="mr-0.5 text-slate-400" />
                           {p.amount.toLocaleString()}
                         </div>
                       </td>
-                      <td className="px-10 py-7 text-xs font-bold text-slate-500">
-                        {p.dueDate}
-                      </td>
-                      <td className="px-10 py-7">
-                        <div className={cn("px-3 py-1.5 rounded-full text-[9px] font-bold uppercase tracking-widest border w-fit flex items-center gap-2", status.bg, status.color, "border-current/10")}>
-                          <div className={cn("w-1.5 h-1.5 rounded-full", status.dot)} />
-                          {p.status}
+                      <td className="px-5 py-3">
+                        <div className="flex items-center text-xs font-semibold text-slate-600 gap-1.5">
+                          <Calendar size={12} className="text-slate-400" />
+                          {p.dueDate}
                         </div>
                       </td>
-                      <td className="px-10 py-7 text-right relative">
-                        <button onClick={() => setActiveMenuId(activeMenuId === p.id ? null : p.id)}
-                          className="p-3 text-slate-400 hover:text-slate-900 hover:bg-slate-100 rounded-2xl transition-all">
-                          <MoreVertical size={20} />
+                      <td className="px-5 py-3">
+                        <span className={cn("inline-flex items-center px-2 py-1 rounded-md text-[9px] font-bold uppercase tracking-wider border gap-1.5", getStatusStyle(p.status))}>
+                          <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80" />
+                          {p.status}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 text-right relative">
+                        <button 
+                          onClick={() => setActiveMenuId(activeMenuId === p.id ? null : p.id)}
+                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-50 border border-slate-100 rounded-md transition-all"
+                        >
+                          <MoreVertical size={16} />
                         </button>
 
                         {activeMenuId === p.id && (
                           <>
-                            <div className="fixed inset-0 z-10" onClick={() => setActiveMenuId(null)} />
+                            <div className="fixed inset-0 z-40" onClick={() => setActiveMenuId(null)} />
                             <div className={cn(
-                              "absolute right-10 w-56 bg-white rounded-[2rem] shadow-2xl border border-slate-100 py-3 z-20 animate-in fade-in zoom-in-95 duration-200 text-left",
-                              openUpward ? "bottom-full mb-1" : "top-16"
+                              "absolute right-8 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150",
+                              isLastRows ? "bottom-0 mb-8 origin-bottom-right" : "top-2 mt-0 origin-top-right"
                             )}>
-                              <button onClick={() => { setSelectedPayment(p); setIsInvoiceModalOpen(true); setActiveMenuId(null); }}
-                                className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors">
-                                <Download size={16} /> Get Invoice
+                              <button 
+                                onClick={() => { setSelectedPayment(p); setIsInvoiceModalOpen(true); setActiveMenuId(null); }}
+                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                              >
+                                <Download size={14} className="text-slate-400" /> Get Invoice
                               </button>
+                              
                               {p.invoice_url && (
-                                <a href={p.invoice_url} target="_blank" rel="noreferrer"
-                                  className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-amber-600 hover:bg-amber-50 flex items-center gap-3 transition-colors">
-                                  <Zap size={16} fill="currentColor" /> Swipe Secure
+                                <a 
+                                  href={p.invoice_url} target="_blank" rel="noreferrer"
+                                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                >
+                                  <Zap size={14} className="text-amber-500 fill-amber-500" /> Swipe Link
                                 </a>
                               )}
+
                               {p.status !== 'PAID' && (
                                 <>
-                                  <button onClick={() => handleSendReminder(p)}
-                                    className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-indigo-600 hover:bg-indigo-50 flex items-center gap-3 transition-colors">
-                                    <Bell size={16} /> Send Reminder
+                                  <button 
+                                    onClick={() => { handleOpenEditModal(p); setActiveMenuId(null); }}
+                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                  >
+                                    <Edit size={14} className="text-slate-400" /> Edit Details
                                   </button>
-                                  <button onClick={() => updatePaymentStatus(p.id, 'PAID')}
-                                    className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-emerald-600 hover:bg-emerald-50 flex items-center gap-3 transition-colors">
-                                    <CheckCircle size={16} /> Mark as Paid
+                                  <button 
+                                    onClick={() => handleSendReminder(p)}
+                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                  >
+                                    <Bell size={14} className="text-indigo-500" /> Send Reminder
+                                  </button>
+                                  <button 
+                                    onClick={() => updatePaymentStatus(p.id, 'PAID')}
+                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2"
+                                  >
+                                    <CheckCircle size={14} /> Mark as Paid
                                   </button>
                                 </>
                               )}
+                              
                               {p.status === 'PAID' && (
-                                <button onClick={() => updatePaymentStatus(p.id, 'PENDING')}
-                                  className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-amber-600 hover:bg-amber-50 flex items-center gap-3 transition-colors">
-                                  <Clock size={16} /> Mark as Pending
+                                <button 
+                                  onClick={() => updatePaymentStatus(p.id, 'PENDING')}
+                                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-amber-700 hover:bg-amber-50 flex items-center gap-2"
+                                >
+                                  <Clock size={14} /> Revert to Pending
                                 </button>
                               )}
-                              <div className="my-2 border-t border-slate-50" />
-                              <button onClick={() => handleDeletePayment(p.id)}
-                                className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-rose-600 hover:bg-rose-50 flex items-center gap-3 transition-colors">
-                                <Trash2 size={16} /> Delete
+                              
+                              <div className="h-px bg-slate-100 my-1 mx-2" />
+                              <button 
+                                onClick={() => handleDeletePayment(p.id)}
+                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2"
+                              >
+                                <Trash2 size={14} /> Delete
                               </button>
                             </div>
                           </>
@@ -319,7 +411,7 @@ const PaymentsPage: React.FC = () => {
         </div>
       </div>
 
-      <AddPaymentModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onSuccess={() => { setIsAddModalOpen(false); loadPayments(); }} />
+      <AddPaymentModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onSuccess={() => { setIsAddModalOpen(false); loadPayments(); }} payment={editingPayment} />
       <AutomatedBillingModal isOpen={isAutoModalOpen} onClose={() => setIsAutoModalOpen(false)} onSuccess={() => { setIsAutoModalOpen(false); loadPayments(); }} />
       <InvoiceModal isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} payment={selectedPayment} academyName={academy?.academy_name} />
     </div>
