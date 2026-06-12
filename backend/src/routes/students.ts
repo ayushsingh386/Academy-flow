@@ -53,6 +53,40 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
 
     if (lead_id) query = query.eq('lead_id', lead_id as string);
 
+    if (req.role === 'Coach' && req.user) {
+      const { data: staffData } = await req.supabase!
+        .from('staff')
+        .select('username')
+        .eq('id', req.user.id)
+        .maybeSingle();
+
+      const username = staffData?.username || req.user.username || (req.user as any).email?.split('@')[0];
+      if (username) {
+        const { data: coach } = await req.supabase!
+          .from('coaches')
+          .select('id')
+          .match({ username, academy_id: academyId })
+          .maybeSingle();
+        if (coach) {
+          const { data: coachBatches } = await req.supabase!
+            .from('batches')
+            .select('id')
+            .eq('coach_id', coach.id);
+          const batchIds = (coachBatches || []).map(b => b.id);
+          
+          if (batchIds.length > 0) {
+            query = query.or(`coach_id.eq.${coach.id},batch_id.in.(${batchIds.join(',')})`);
+          } else {
+            query = query.eq('coach_id', coach.id);
+          }
+        } else {
+          return sendSuccess(res, [], 'No students found for this coach');
+        }
+      } else {
+        return sendSuccess(res, [], 'No students found for this coach');
+      }
+    }
+
     const { data, error } = await query;
     if (error) throw error;
     sendSuccess(res, data, 'Students retrieved successfully');
@@ -66,11 +100,48 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
 router.get('/archived', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
-    const { data, error } = await req.supabase!
+    
+    let query = req.supabase!
       .from('students')
       .select('*, batches(name), coaches(name)')
       .eq('academy_id', academyId)
       .eq('is_archived', true);
+
+    if (req.role === 'Coach' && req.user) {
+      const { data: staffData } = await req.supabase!
+        .from('staff')
+        .select('username')
+        .eq('id', req.user.id)
+        .maybeSingle();
+
+      const username = staffData?.username || req.user.username || (req.user as any).email?.split('@')[0];
+      if (username) {
+        const { data: coach } = await req.supabase!
+          .from('coaches')
+          .select('id')
+          .match({ username, academy_id: academyId })
+          .maybeSingle();
+        if (coach) {
+          const { data: coachBatches } = await req.supabase!
+            .from('batches')
+            .select('id')
+            .eq('coach_id', coach.id);
+          const batchIds = (coachBatches || []).map(b => b.id);
+          
+          if (batchIds.length > 0) {
+            query = query.or(`coach_id.eq.${coach.id},batch_id.in.(${batchIds.join(',')})`);
+          } else {
+            query = query.eq('coach_id', coach.id);
+          }
+        } else {
+          return sendSuccess(res, [], 'No students found for this coach');
+        }
+      } else {
+        return sendSuccess(res, [], 'No students found for this coach');
+      }
+    }
+
+    const { data, error } = await query;
 
     if (error) throw error;
     sendSuccess(res, data, 'Archived students retrieved successfully');

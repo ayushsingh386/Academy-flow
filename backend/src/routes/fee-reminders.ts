@@ -32,7 +32,12 @@ adminRouter.get('/enrollments', requireAuth, requireRole('ADMIN'), async (req: A
   try {
     const { data, error } = await req.supabase!
       .from('student_enrollments')
-      .select('*')
+      .select(`
+        *,
+        student:student_id (id, name),
+        branch:branch_id (id, name),
+        coach:coach_id (id, name)
+      `)
       .eq('academy_id', req.academyId)
       .order('fee_due_date', { ascending: true });
 
@@ -46,7 +51,11 @@ adminRouter.get('/enrollments', requireAuth, requireRole('ADMIN'), async (req: A
 // POST Enrollment
 adminRouter.post('/enrollments', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
-    const { student_name, mobile, email, program, fee_amount, fee_due_date, fee_paid } = req.body;
+    const { 
+      student_name, mobile, email, program, fee_amount, fee_due_date, fee_paid,
+      student_id, level, branch_id, coach_id, enrolling_person
+    } = req.body;
+    
     if (!student_name || !mobile || !program || !fee_amount || !fee_due_date) {
       return sendError(res, 'Missing required fields', 400);
     }
@@ -62,7 +71,12 @@ adminRouter.post('/enrollments', requireAuth, requireRole('ADMIN'), async (req: 
         fee_amount,
         fee_due_date,
         fee_paid: fee_paid || false,
-        fee_paid_at: fee_paid ? new Date().toISOString() : null
+        fee_paid_at: fee_paid ? new Date().toISOString() : null,
+        student_id: student_id || null,
+        level: level || null,
+        branch_id: branch_id || null,
+        coach_id: coach_id || null,
+        enrolling_person: enrolling_person || null
       }])
       .select()
       .single();
@@ -78,7 +92,10 @@ adminRouter.post('/enrollments', requireAuth, requireRole('ADMIN'), async (req: 
 adminRouter.put('/enrollments/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { student_name, mobile, email, program, fee_amount, fee_due_date, fee_paid } = req.body;
+    const { 
+      student_name, mobile, email, program, fee_amount, fee_due_date, fee_paid,
+      student_id, level, branch_id, coach_id, enrolling_person
+    } = req.body;
 
     const updateData: any = {
       student_name,
@@ -88,6 +105,11 @@ adminRouter.put('/enrollments/:id', requireAuth, requireRole('ADMIN'), async (re
       fee_amount,
       fee_due_date,
       fee_paid,
+      student_id: student_id || null,
+      level: level || null,
+      branch_id: branch_id || null,
+      coach_id: coach_id || null,
+      enrolling_person: enrolling_person || null,
       updated_at: new Date().toISOString()
     };
 

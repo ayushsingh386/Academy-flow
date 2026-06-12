@@ -45,6 +45,7 @@ const SyllabusPage: React.FC = () => {
   const [students, setStudents] = useState<Student[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [studentProgress, setStudentProgress] = useState<StudentProgress[]>([]);
+  const [studentSearchTerm, setStudentSearchTerm] = useState('');
   
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -379,23 +380,38 @@ const SyllabusPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Student List */}
             <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm p-6 overflow-hidden flex flex-col h-[600px]">
-              <h3 className="text-[10px] font-bold text-slate-900 uppercase tracking-widest mb-6 px-2">Students</h3>
+              <h3 className="text-[10px] font-bold text-slate-900 uppercase tracking-widest mb-4 px-2">Students</h3>
+              
+              {/* Student Search */}
+              <div className="relative group mb-4 px-2">
+                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-300 group-focus-within:text-primary transition-colors" size={14} />
+                <input
+                  type="text"
+                  placeholder="Search students..."
+                  value={studentSearchTerm}
+                  onChange={(e) => setStudentSearchTerm(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 bg-slate-50/50 border border-transparent focus:border-primary focus:bg-white rounded-xl text-xs font-bold outline-none transition-all placeholder:font-medium placeholder:text-slate-300 text-slate-900"
+                />
+              </div>
+
               <div className="overflow-y-auto custom-scrollbar flex-1 space-y-2">
-                {students.map(s => (
-                  <button
-                    key={s.id}
-                    onClick={() => { setSelectedStudent(s); loadStudentProgress(s.id); }}
-                    className={cn(
-                      "w-full text-left p-4 rounded-2xl transition-all",
-                      selectedStudent?.id === s.id ? "bg-slate-900 text-white shadow-lg" : "hover:bg-slate-50 text-slate-600"
-                    )}
-                  >
-                    <div className="font-bold text-sm">{s.student_name}</div>
-                    <div className={cn("text-[10px] font-bold uppercase opacity-60", selectedStudent?.id === s.id ? "text-slate-300" : "text-slate-400")}>
-                      {s.level}
-                    </div>
-                  </button>
-                ))}
+                {students
+                  .filter(s => s.student_name.toLowerCase().includes(studentSearchTerm.toLowerCase()))
+                  .map(s => (
+                    <button
+                      key={s.id}
+                      onClick={() => { setSelectedStudent(s); loadStudentProgress(s.id); }}
+                      className={cn(
+                        "w-full text-left p-4 rounded-2xl transition-all",
+                        selectedStudent?.id === s.id ? "bg-slate-900 text-white shadow-lg" : "hover:bg-slate-50 text-slate-600"
+                      )}
+                    >
+                      <div className="font-bold text-sm">{s.student_name}</div>
+                      <div className={cn("text-[10px] font-bold uppercase opacity-60", selectedStudent?.id === s.id ? "text-slate-300" : "text-slate-400")}>
+                        {s.level}
+                      </div>
+                    </button>
+                  ))}
               </div>
             </div>
 

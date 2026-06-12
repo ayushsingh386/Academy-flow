@@ -10,12 +10,37 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
   try {
     const { academyId } = req;
     
-    // Get batches and their coach names
-    const { data: batches, error } = await req.supabase!
+    let query = req.supabase!
       .from('batches')
       .select('*, coaches(name, email)')
-      .eq('academy_id', academyId)
-      .order('created_at', { ascending: false });
+      .eq('academy_id', academyId);
+
+    if (req.role === 'Coach' && req.user) {
+      const { data: staffData } = await req.supabase!
+        .from('staff')
+        .select('username')
+        .eq('id', req.user.id)
+        .maybeSingle();
+
+      const username = staffData?.username || req.user.username || (req.user as any).email?.split('@')[0];
+      if (username) {
+        const { data: coach } = await req.supabase!
+          .from('coaches')
+          .select('id')
+          .match({ username, academy_id: academyId })
+          .maybeSingle();
+        if (coach) {
+          query = query.eq('coach_id', coach.id);
+        } else {
+          return sendSuccess(res, [], 'No batches found for this coach');
+        }
+      } else {
+        return sendSuccess(res, [], 'No batches found for this coach');
+      }
+    }
+
+    // Get batches and their coach names
+    const { data: batches, error } = await query.order('created_at', { ascending: false });
 
     if (error) throw error;
 

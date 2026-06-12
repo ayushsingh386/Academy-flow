@@ -1,165 +1,267 @@
-import React, { useState, useEffect } from 'react';
-import { X, AlertCircle } from 'lucide-react';
-import { fetchWithAuth } from '../lib/api';
+import React from 'react';
+import { XCircle, Monitor, MapPin } from 'lucide-react';
+import { cn } from '../lib/utils';
 
-interface Coach { id: string; name: string; }
-
-interface Props {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess: () => void;
+interface Coach { id: string; name: string; email?: string; }
+interface Batch {
+  id: string; name: string; level: string; time_slot: string;
+  capacity: number; coach_id: string; is_active: boolean; coaches?: Coach;
+  mode: 'ONLINE' | 'OFFLINE'; is_trial: boolean;
+  days: string[];
+  student_count?: number;
 }
 
-const sanitizeText = (val: string) => val.replace(/<[^>]*>/g, '').trim();
+interface CreateBatchModalProps {
+  isOpen: boolean; onClose: () => void;
+  newBatch: { name: string; level: string; time_slot: string; capacity: number; coach_id: string; mode: string; is_trial: boolean; days: string[] };
+  setNewBatch: React.Dispatch<React.SetStateAction<{ name: string; level: string; time_slot: string; capacity: number; coach_id: string; mode: string; is_trial: boolean; days: string[] }>>;
+  coaches: { id: string; name: string }[];
+  onSubmit: () => void;
+  isPage?: boolean;
+}
 
-const AddBatchModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
-  const [formData, setFormData] = useState({ name: '', coach_id: '', branch_id: '', schedule_description: '', max_students: 15 });
-  const [coaches, setCoaches] = useState<Coach[]>([]);
-  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
+export const CreateBatchModal: React.FC<CreateBatchModalProps> = ({
+  isOpen, onClose, newBatch, setNewBatch, coaches, onSubmit, isPage
+}) => {
+  if (!isOpen && !isPage) return null;
 
-  useEffect(() => {
-    if (isOpen) {
-      fetchWithAuth('/coaches')
-        .then((data: unknown) => setCoaches(Array.isArray(data) ? (data as Coach[]) : []))
-        .catch(console.error);
-      fetchWithAuth('/branches')
-        .then((data: unknown) => setBranches(Array.isArray(data) ? (data as { id: string; name: string }[]) : []))
-        .catch(console.error);
-      setFormData({ name: '', coach_id: '', branch_id: '', schedule_description: '', max_students: 15 });
-      setErrors({});
-    }
-  }, [isOpen]);
+  const containerClass = isPage
+    ? "relative w-full max-w-2xl bg-white rounded-[2.5rem] shadow-sm flex flex-col border border-slate-200 overflow-hidden mx-auto my-4 animate-in fade-in duration-300"
+    : "bg-white rounded-[2.5rem] shadow-2xl max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-200";
 
-  if (!isOpen) return null;
-
-  const validateForm = () => {
-    const newErrors: Record<string, string> = {};
-    if (!sanitizeText(formData.name)) newErrors.name = 'Class name is required';
-    else if (formData.name.length > 100) newErrors.name = 'Must be under 100 characters';
-    if (!formData.coach_id) newErrors.coach_id = 'Please select a coach';
-    if (formData.max_students < 1 || formData.max_students > 200) newErrors.max_students = 'Capacity must be 1–200';
-    if (formData.schedule_description.length > 300) newErrors.schedule_description = 'Max 300 characters';
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateForm()) return;
-    try {
-      setIsSubmitting(true);
-      await fetchWithAuth('/batches', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: sanitizeText(formData.name),
-          coach_id: formData.coach_id || null,
-          branch_id: formData.branch_id || null,
-          schedule_description: sanitizeText(formData.schedule_description),
-          max_students: formData.max_students
-        })
-      });
-      onSuccess();
-      onClose();
-    } catch (err: unknown) {
-      setErrors({ submit: err instanceof Error ? err.message : 'Failed to create class' });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleChange = (field: string, value: string | number) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-    if (errors[field]) setErrors(prev => { const n = { ...prev }; delete n[field]; return n; });
-  };
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 animate-in fade-in duration-300">
-      {/* Backdrop */}
-      <div 
-        className="absolute inset-0 bg-slate-900/60 backdrop-blur-md"
-        onClick={onClose}
-      />
-
-      <div className="relative w-full max-w-lg bg-white rounded-t-[2.5rem] sm:rounded-[2.5rem] shadow-2xl flex flex-col h-[80vh] sm:h-auto sm:max-h-[90vh] animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 overflow-hidden border border-slate-100 mt-auto sm:mt-0">
-        <div className="flex justify-between items-center px-8 sm:px-10 py-6 sm:py-8 bg-slate-900 text-white shrink-0">
+  const contentMarkup = (
+    <div className={containerClass}>
+      <div className="px-8 py-6 bg-slate-900 flex justify-between items-center text-white">
+        <div>
+          <h3 className="text-lg font-bold tracking-tight uppercase italic">Create New Batch</h3>
+          <p className="text-[10px] text-slate-400 font-bold tracking-[0.3em] uppercase mt-0.5">Batch Details</p>
+        </div>
+        <button type="button" onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><XCircle size={22} /></button>
+      </div>
+      <div className={cn("p-8 space-y-6", !isPage && "overflow-y-auto max-h-[75vh]")} {...(!isPage ? { 'data-lenis-prevent': true } : {})}>
+        <div>
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Batch Name *</label>
+          <input type="text" value={newBatch.name}
+            onChange={e => setNewBatch(prev => ({ ...prev, name: e.target.value }))}
+            className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white focus:ring-4 focus:ring-blue-50 focus:border-blue-500 transition-all text-slate-900"
+            placeholder="e.g. MON-WED ELITE BEGINNERS" />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
           <div>
-            <h2 className="text-xl font-bold italic uppercase tracking-tight">Create Batch</h2>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">Class Management</p>
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Student Level</label>
+            <select value={newBatch.level} onChange={e => setNewBatch(prev => ({ ...prev, level: e.target.value }))}
+              className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white transition-all appearance-none text-slate-900">
+              <option>Beginner</option>
+              <option>Adv Beginner</option>
+              <option>Intermediate</option>
+              <option>Semi-Advance</option>
+              <option>Advance-A</option>
+              <option>Advance-B</option>
+              <option>Expert</option>
+              <option>Master</option>
+            </select>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
+          <div>
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Maximum Students</label>
+            <input type="number" value={newBatch.capacity}
+              onChange={e => setNewBatch(prev => ({ ...prev, capacity: parseInt(e.target.value) || 10 }))}
+              className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white transition-all text-slate-900" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4">
+          <div>
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Online or Offline</label>
+            <div className="grid grid-cols-2 gap-3">
+              <button 
+                type="button"
+                onClick={() => setNewBatch(prev => ({ ...prev, mode: 'ONLINE' }))}
+                className={cn(
+                  "py-4 rounded-2xl border-2 font-bold text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all",
+                  newBatch.mode === 'ONLINE' ? "bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-600/20" : "bg-white border-slate-100 text-slate-400 hover:border-slate-200"
+                )}
+              >
+                <Monitor size={16} /> Online
+              </button>
+              <button 
+                type="button"
+                onClick={() => setNewBatch(prev => ({ ...prev, mode: 'OFFLINE' }))}
+                className={cn(
+                  "py-4 rounded-2xl border-2 font-bold text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all",
+                  newBatch.mode === 'OFFLINE' ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-600/20" : "bg-white border-slate-100 text-slate-400 hover:border-slate-200"
+                )}
+              >
+                <MapPin size={16} /> Offline
+              </button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Batch Timing</label>
+          <input type="text" value={newBatch.time_slot}
+            onChange={e => setNewBatch(prev => ({ ...prev, time_slot: e.target.value }))}
+            className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white transition-all text-slate-900"
+            placeholder="e.g. 17:00 - 18:00 IST" />
+        </div>
+        <div>
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-3 block">Days of Week</label>
+          <div className="flex flex-wrap gap-2">
+            {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => {
+              const isActive = newBatch.days.includes(day);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => {
+                    setNewBatch(prev => ({
+                      ...prev,
+                      days: isActive ? prev.days.filter(d => d !== day) : [...prev.days, day]
+                    }));
+                  }}
+                  className={cn(
+                    "px-4 py-2 rounded-xl text-[10px] font-bold border transition-all uppercase tracking-tight",
+                    isActive ? "bg-slate-900 border-slate-900 text-white shadow-lg" : "bg-white border-slate-100 text-slate-400 hover:border-blue-400"
+                  )}
+                >
+                  {day.slice(0, 3)}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 overflow-hidden min-h-0">
-          <div className="p-6 sm:p-8 space-y-6 overflow-y-auto flex-1 custom-scrollbar bg-white relative" data-lenis-prevent>
-            {errors.submit && (
-              <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold uppercase tracking-widest flex items-center">
-                <AlertCircle size={18} className="mr-3 shrink-0" /> {errors.submit}
-              </div>
-            )}
-            <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Batch Name <span className="text-rose-400">*</span></label>
-              <input type="text" maxLength={100}
-                className={`w-full px-5 py-4 sm:py-3.5 bg-slate-50 border ${errors.name ? 'border-rose-500/60' : 'border-slate-100'} rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all`}
-                placeholder="Mon-Wed-Fri (5 PM)" value={formData.name}
-                onChange={e => handleChange('name', e.target.value)} />
-              {errors.name && <p className="text-[10px] text-rose-400 font-semibold uppercase tracking-widest ml-1">{errors.name}</p>}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Select Coach <span className="text-rose-400">*</span></label>
-                <select className={`w-full px-5 py-4 sm:py-3.5 bg-slate-50 border ${errors.coach_id ? 'border-rose-500/60' : 'border-slate-100'} rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-semibold appearance-none text-slate-900 transition-all`}
-                  value={formData.coach_id} onChange={e => handleChange('coach_id', e.target.value)}>
-                  <option value="">Select Coach</option>
-                  {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-                {errors.coach_id && <p className="text-[10px] text-rose-400 font-semibold uppercase tracking-widest ml-1">{errors.coach_id}</p>}
-              </div>
-              <div className="space-y-1">
-                <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Select Branch</label>
-                <select className={`w-full px-5 py-4 sm:py-3.5 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-semibold appearance-none text-slate-900 transition-all`}
-                  value={formData.branch_id} onChange={e => handleChange('branch_id', e.target.value)}>
-                  <option value="">No Branch Assigned</option>
-                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-              </div>
-            </div>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Max Students</label>
-                <input type="number" min={1} max={200}
-                  className={`w-full px-5 py-4 sm:py-3.5 bg-slate-50 border ${errors.max_students ? 'border-rose-500/60' : 'border-slate-100'} rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-semibold text-slate-900 transition-all`}
-                  value={formData.max_students} onChange={e => handleChange('max_students', parseInt(e.target.value) || 1)} />
-                {errors.max_students && <p className="text-[10px] text-rose-400 font-semibold uppercase tracking-widest ml-1">{errors.max_students}</p>}
-              </div>
-            </div>
-            <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Time & Days</label>
-              <textarea rows={2} maxLength={300}
-                className="w-full px-5 py-4 sm:py-3.5 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-semibold resize-none text-slate-900 placeholder:text-slate-400 transition-all"
-                placeholder="E.g. Monday, Wednesday, Friday at 5:00 PM"
-                value={formData.schedule_description} onChange={e => handleChange('schedule_description', e.target.value)} />
-            </div>
-          </div>
-
-          <div className="p-6 sm:p-8 flex flex-col sm:flex-row justify-end gap-3 border-t border-slate-100 shrink-0 bg-white">
-            <button type="button" onClick={onClose} className="w-full sm:w-auto px-6 py-4 text-[11px] font-semibold text-slate-400 uppercase tracking-widest hover:text-slate-600 hover:bg-slate-50 rounded-2xl transition-all focus:ring-4 focus:ring-slate-50 outline-none">Cancel</button>
-            <button type="submit" disabled={isSubmitting} className="w-full sm:w-auto px-10 py-4 bg-blue-600 text-white text-[11px] font-semibold uppercase tracking-widest rounded-2xl hover:bg-blue-500 active:scale-95 transition-all shadow-xl shadow-blue-900/10 disabled:opacity-50 focus:ring-4 focus:ring-blue-600/10 outline-none flex items-center justify-center min-w-[140px]">
-              {isSubmitting ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Save Batch'}
-            </button>
-          </div>
-        </form>
+        <div>
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Select Coach</label>
+          <select value={newBatch.coach_id} onChange={e => setNewBatch(prev => ({ ...prev, coach_id: e.target.value }))}
+            className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white transition-all text-slate-900">
+            <option value="">No Coach Assigned</option>
+            {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <button type="button" onClick={onSubmit}
+          className="w-full py-5 bg-blue-600 text-white font-bold text-xs uppercase tracking-[0.25em] rounded-[1.5rem] shadow-2xl shadow-blue-600/20 hover:bg-blue-700 transition-all active:scale-95 mt-4">
+          Create Batch
+        </button>
       </div>
-      <style>{`
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.05); border-radius: 10px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.1); }
-      `}</style>
+    </div>
+  );
+
+  if (isPage) return contentMarkup;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
+      {contentMarkup}
     </div>
   );
 };
 
-export default AddBatchModal;
+interface EditBatchModalProps {
+  isOpen: boolean; onClose: () => void;
+  batch: Batch; setBatch: React.Dispatch<React.SetStateAction<Batch | null>>;
+  coaches: Coach[]; onSubmit: () => void;
+  isPage?: boolean;
+}
+
+export const EditBatchModal: React.FC<EditBatchModalProps> = ({
+  isOpen, onClose, batch, setBatch, coaches, onSubmit, isPage
+}) => {
+  if ((!isOpen || !batch) && !isPage) return null;
+  if (!batch) return null;
+
+  const containerClass = isPage
+    ? "relative w-full max-w-2xl bg-white rounded-[2.5rem] shadow-sm flex flex-col border border-slate-200 overflow-hidden mx-auto my-4 animate-in fade-in duration-300"
+    : "bg-white rounded-[2.5rem] shadow-2xl max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-200";
+
+  const contentMarkup = (
+    <div className={containerClass}>
+      <div className="px-10 py-7 bg-slate-900 flex justify-between items-center text-white">
+        <div>
+          <h3 className="text-lg font-bold tracking-tight uppercase italic">Edit Batch Details</h3>
+          <p className="text-[10px] text-slate-400 font-bold tracking-[0.3em] uppercase mt-1">{batch.name}</p>
+        </div>
+        <button type="button" onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><XCircle size={22} /></button>
+      </div>
+      <div className={cn("p-8 space-y-6", !isPage && "overflow-y-auto max-h-[75vh]")} {...(!isPage ? { 'data-lenis-prevent': true } : {})}>
+        <div>
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Batch Name</label>
+          <input type="text" value={batch.name}
+            onChange={e => setBatch((prev) => (prev ? { ...prev, name: e.target.value } : null))}
+            className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white focus:ring-4 focus:ring-blue-50 focus:border-blue-500 transition-all text-slate-900" />
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Student Level</label>
+            <select value={batch.level} onChange={e => setBatch((prev) => (prev ? { ...prev, level: e.target.value } : null))}
+              className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white transition-all appearance-none text-slate-900">
+              <option>Beginner</option>
+              <option>Adv Beginner</option>
+              <option>Intermediate</option>
+              <option>Semi-Advance</option>
+              <option>Advance-A</option>
+              <option>Advance-B</option>
+              <option>Expert</option>
+              <option>Master</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Maximum Students</label>
+            <input type="number" value={batch.capacity}
+              onChange={e => setBatch((prev) => (prev ? { ...prev, capacity: parseInt(e.target.value) || 10 } : null))}
+              className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white transition-all text-slate-900" />
+          </div>
+        </div>
+        <div>
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Batch Timing</label>
+          <input type="text" value={batch.time_slot}
+            onChange={e => setBatch((prev) => (prev ? { ...prev, time_slot: e.target.value } : null))}
+            className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white transition-all text-slate-900" />
+        </div>
+        <div>
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-3 block">Days of Week</label>
+          <div className="flex flex-wrap gap-2">
+            {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => {
+              const isActive = (batch.days || []).includes(day);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => {
+                    setBatch((prev) => (prev ? {
+                      ...prev,
+                      days: isActive ? (prev.days || []).filter((d: string) => d !== day) : [...(prev.days || []), day]
+                    } : null));
+                  }}
+                  className={cn(
+                    "px-4 py-2 rounded-xl text-[10px] font-bold border transition-all uppercase",
+                    isActive ? "bg-slate-900 border-slate-900 text-white shadow-lg" : "bg-white border-slate-100 text-slate-400 hover:border-blue-400"
+                  )}
+                >
+                  {day.slice(0, 3)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">Assigned Coach</label>
+          <select value={batch.coach_id} onChange={e => setBatch((prev) => (prev ? { ...prev, coach_id: e.target.value } : null))}
+            className="w-full px-5 py-4 rounded-2xl border border-slate-100 bg-slate-50 text-sm font-bold outline-none focus:bg-white transition-all text-slate-900">
+            <option value="">Not Assigned</option>
+            {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <button type="button" onClick={onSubmit}
+          className="w-full py-5 bg-slate-900 text-white font-bold text-xs uppercase tracking-[0.25em] rounded-[1.5rem] shadow-2xl shadow-slate-900/10 hover:bg-black transition-all active:scale-95 mt-4">
+          Save Changes
+        </button>
+      </div>
+    </div>
+  );
+
+  if (isPage) return contentMarkup;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-300">
+      {contentMarkup}
+    </div>
+  );
+};

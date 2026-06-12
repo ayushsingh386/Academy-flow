@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { 
   Users, UserPlus, DollarSign, Target, Zap,
   Sparkles, BookOpen, TrendingUp, MessageSquare, CreditCard, ChevronRight, Loader2,
-  Calendar, Clock, Shield, Plus, CheckCircle, Magnet, AlertCircle
+  Calendar, Clock, Shield, Plus, CheckCircle, Magnet
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -158,11 +158,6 @@ const DashboardPage = () => {
     coachesCount: number; batchesCount: number;
   } | null>(null);
 
-  const [atRiskData, setAtRiskData] = useState<{
-    threshold: number;
-    atRiskStudents: { student_id: string; name: string; phone: string; present: number; total: number; attendancePercentage: number }[];
-  } | null>(null);
-
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
 
@@ -193,14 +188,12 @@ const DashboardPage = () => {
     const load = async () => {
       if (!academy) return;
       try {
-        const [statsData, trends, atRisk] = await Promise.all([
+        const [statsData, trends] = await Promise.all([
           fetchWithAuth('/academies/stats'),
           fetchWithAuth('/academies/lead-trends'),
-          fetchWithAuth('/students/at-risk').catch(() => null)
         ]);
         setDbStats(statsData);
         setLeadTrendData(trends);
-        if (atRisk) setAtRiskData(atRisk);
       } catch (err: unknown) {
         console.error('Dashboard load error', err instanceof Error ? err.message : 'Unknown error');
       }
@@ -436,39 +429,6 @@ const DashboardPage = () => {
                   <p className="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate">{w.label}</p>
                 </div>
               </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* At-Risk Students Widget */}
-      {hasPermission('Dashboard: Operations') && atRiskData && atRiskData.atRiskStudents.length > 0 && (
-        <div className="bg-rose-50 p-6 rounded-2xl border border-rose-100 mt-6">
-          <div className="flex items-center justify-between mb-4 px-2">
-            <div>
-              <h3 className="text-xs font-bold text-rose-900 uppercase tracking-widest flex items-center gap-2">
-                <AlertCircle size={14} className="text-rose-600" />
-                Students at Risk
-              </h3>
-              <p className="text-[10px] font-medium text-rose-500 mt-1">Attendance below {atRiskData.threshold}% in last 30 days</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {atRiskData.atRiskStudents.map(student => (
-              <div key={student.student_id} className="bg-white rounded-xl border border-rose-100 p-4 flex flex-col gap-2 hover:border-rose-200 transition-all text-left shadow-sm">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="text-sm font-bold text-slate-900 leading-tight">{student.name}</p>
-                    <p className="text-[10px] font-bold text-slate-400 mt-0.5">{student.phone}</p>
-                  </div>
-                  <div className="px-2 py-1 bg-rose-100 text-rose-700 rounded-md text-[10px] font-bold">
-                    {student.attendancePercentage}%
-                  </div>
-                </div>
-                <div className="mt-2 text-[10px] font-medium text-slate-500">
-                  Attended {student.present} of {student.total} sessions
-                </div>
-              </div>
             ))}
           </div>
         </div>

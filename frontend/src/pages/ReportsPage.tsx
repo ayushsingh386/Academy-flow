@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ComposedChart, Area
@@ -7,7 +7,7 @@ import { SkeletonStat, SkeletonChart } from '../components/Skeleton';
 import {
   BarChart2, TrendingUp, Users, CreditCard, Calendar, Award,
   RefreshCw, ArrowUpRight, ArrowDownRight,
-  IndianRupee, Trophy
+  IndianRupee, Trophy, Search, Clock, Filter, XCircle, CheckCircle
 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
@@ -15,16 +15,30 @@ import { cn } from '../lib/utils';
 import { useToast } from '../context/ToastContext';
 import type { Lead, Student, Payment, Attendance, Demo, MonthlyReport } from '../types';
 import MonthlyReportModal from '../components/MonthlyReportModal';
-import { Brain, FileText, CheckCircle2, AlertCircle, Loader2, Play } from 'lucide-react';
+import { Brain, FileText, CheckCircle2, AlertCircle, Loader2, Play, Download } from 'lucide-react';
 
 interface Tournament { id: string; name: string; status: string; date: string; type: 'INTERNAL' | 'EXTERNAL'; }
 interface CoachPayment { id: string; amount: number; payment_date: string; }
+interface Batch { id: string; name: string; level: string; }
 
 const PALETTE = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899'];
 
+const STATUS_CONFIG = {
+  PRESENT: { color: 'emerald', label: 'Present', bg: 'bg-emerald-50 text-emerald-700 border-emerald-100', icon: CheckCircle },
+  ABSENT:  { color: 'red', label: 'Absent', bg: 'bg-red-50 text-red-700 border-red-100', icon: XCircle },
+  LATE:    { color: 'amber', label: 'Late', bg: 'bg-amber-50 text-amber-700 border-amber-100', icon: Clock },
+};
+
 const ReportsPage: React.FC = () => {
   const { academy } = useAuth();
-  const [activeTab, setActiveTab] = useState<'revenue' | 'students' | 'leads' | 'attendance' | 'tournaments' | 'coaches' | 'sources' | 'ai_reports'>('revenue');
+  
+  // Tab selector initialized from URL search param if present
+  const [activeTab, setActiveTab] = useState<'revenue' | 'students' | 'leads' | 'attendance' | 'tournaments' | 'coaches' | 'sources' | 'ai_reports'>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    return (tab as any) || 'revenue';
+  });
+
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
 
@@ -41,11 +55,19 @@ const ReportsPage: React.FC = () => {
   const [selectedReport, setSelectedReport] = useState<{ report: MonthlyReport; student: Student } | null>(null);
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
 
+  // Daily report states inside Reports Page
+  const [batches, setBatches] = useState<Batch[]>([]);
+  const [reportDate, setReportDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [reportBatch, setReportBatch] = useState<string>('all');
+  const [reportSearch, setReportSearch] = useState('');
+  const [exportingReport, setExportingReport] = useState(false);
+  const [riskThreshold, setRiskThreshold] = useState<number>(75);
+
   const loadAll = useCallback(async () => {
     if (!academy) return;
     setLoading(true); 
     try {
-      const [l, s, p, a, d, t, cp, mr] = await Promise.all([
+      const [l, s, p, a, d, t, cp, mr, b, settingsRes] = await Promise.all([
         fetchWithAuth('/leads').catch(() => []),
         fetchWithAuth('/students').catch(() => []),
         fetchWithAuth('/payments').catch(() => []),
@@ -54,6 +76,8 @@ const ReportsPage: React.FC = () => {
         fetchWithAuth('/tournaments').catch(() => []),
         fetchWithAuth('/coach-payments').catch(() => []),
         fetchWithAuth(`/reports?month=${selectedMonth}`).catch(() => []),
+        fetchWithAuth('/batches').catch(() => []),
+        fetchWithAuth('/academies/settings').catch(() => null),
       ]);
       setLeads(l || []);
       const mappedStudents = (s || []).map((student: any) => ({
@@ -67,6 +91,10 @@ const ReportsPage: React.FC = () => {
       setTournaments(t || []);
       setCoachPayments(cp || []);
       setMonthlyReports(mr || []);
+      setBatches(b || []);
+      if (settingsRes && typeof settingsRes.attendance_risk_threshold_percent === 'number') {
+        setRiskThreshold(settingsRes.attendance_risk_threshold_percent);
+      }
     } catch (e: unknown) {
       toast(e instanceof Error ? e.message : 'Failed to load data', 'error');
     } finally {
@@ -155,6 +183,9 @@ const ReportsPage: React.FC = () => {
 
   // ── Attendance Calculations ────────────────────────────────────────
   const attendanceRate = Math.round((attendance.filter(a => a.status === 'PRESENT').length / Math.max(attendance.length, 1)) * 100);
+  const totalDaysTracked = React.useMemo(() => {
+    return new Set(attendance.map(a => a.date?.split('T')[0])).size;
+  }, [attendance]);
 
   const attendanceByMonth = React.useMemo(() => {
     const map: Record<string, { month: string; present: number; absent: number }> = {};
@@ -168,6 +199,64 @@ const ReportsPage: React.FC = () => {
     });
     return Object.values(map).slice(-6);
   }, [attendance]);
+
+  // Daily report filters & calculations
+  const filteredStudents = useMemo(() => {
+    let result = reportBatch === 'all'
+      ? students
+      : students.filter(s => s.batch_id === reportBatch);
+
+    if (reportSearch.trim()) {
+      const q = reportSearch.toLowerCase();
+      result = result.filter(s => s.student_name.toLowerCase().includes(q) || s.name?.toLowerCase().includes(q));
+    }
+    return result;
+  }, [students, reportBatch, reportSearch]);
+
+  const getAttendanceForDate = (studentId: string, dateStr: string) => {
+    return attendance.find(a => a.student_id === studentId && a.date?.startsWith(dateStr));
+  };
+
+  const getStudentStats = useCallback((studentId: string) => {
+    const recs = attendance.filter(a => a.student_id === studentId);
+    const present = recs.filter(r => r.status === 'PRESENT').length;
+    const absent  = recs.filter(r => r.status === 'ABSENT').length;
+    const total   = present + absent;
+    return { present, absent, rate: total > 0 ? Math.round((present / total) * 100) : 0 };
+  }, [attendance]);
+
+  const atRiskStudents = useMemo(() => {
+    return students.filter(s => {
+      const stats = getStudentStats(s.id);
+      return stats.rate < riskThreshold && stats.present > 0;
+    });
+  }, [students, getStudentStats, riskThreshold]);
+
+  const handleDailyExport = async () => {
+    try {
+      setExportingReport(true);
+      const params = new URLSearchParams();
+      if (reportBatch !== 'all') params.append('batch_id', reportBatch);
+      params.append('start_date', reportDate);
+      params.append('end_date', reportDate);
+
+      const response = await fetchWithAuth(`/attendance/export?${params.toString()}`, { isBlob: true });
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `attendance_report_${reportDate}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      toast('Attendance report downloaded successfully', 'success');
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'Failed to export report', 'error');
+    } finally {
+      setExportingReport(false);
+    }
+  };
 
   // ── Tournament Calculations ───────────────────────────────────────────
   const tournamentsByStatus = React.useMemo(() => {
@@ -380,12 +469,175 @@ const ReportsPage: React.FC = () => {
           {/* ── Attendance Tab ── */}
           {activeTab === 'attendance' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatCard label="Total Records" value={attendance.length} icon={Calendar} />
-                <StatCard label="Present" value={attendance.filter(a => a.status === 'PRESENT').length} icon={Users} up={true} />
-                <StatCard label="Absent" value={attendance.filter(a => a.status === 'ABSENT').length} icon={Users} up={false} />
-                <StatCard label="Attendance %" value={`${attendanceRate}%`} icon={BarChart2} up={attendanceRate >= 75} sub={attendanceRate >= 75 ? 'Good' : 'Improve'} />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <StatCard label="Total Students" value={students.length} icon={Users} />
+                <StatCard label="Attendance %" value={`${attendanceRate}%`} icon={CheckCircle} up={attendanceRate >= 75} sub={attendanceRate >= 75 ? 'Good' : 'Improve'} />
+                <StatCard label="Total Days Tracked" value={totalDaysTracked} icon={Clock} />
               </div>
+
+              {/* Consolidated Daily Attendance Report View */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Daily Report Table */}
+                <div className="lg:col-span-2 space-y-4">
+                  <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-50/50">
+                      <div>
+                        <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wider">Daily Attendance Summary</h3>
+                        <p className="text-[10px] text-slate-400 font-semibold mt-0.5">Showing statuses for {reportDate}</p>
+                      </div>
+                      
+                      <button
+                        onClick={handleDailyExport}
+                        disabled={exportingReport}
+                        className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider hover:bg-emerald-700 transition-all shadow-md disabled:opacity-50"
+                      >
+                        {exportingReport ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+                        <span>Export Report</span>
+                      </button>
+                    </div>
+
+                    {/* Report filter bar */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 bg-white border-b border-slate-100">
+                      {/* Search Student */}
+                      <div className="flex flex-col space-y-1">
+                        <label className="text-[10px] font-bold text-slate-400 uppercase">Search Student</label>
+                        <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
+                          <Search size={14} className="text-slate-400" />
+                          <input
+                            type="text"
+                            placeholder="Search name..."
+                            value={reportSearch}
+                            onChange={e => setReportSearch(e.target.value)}
+                            className="text-xs font-medium text-slate-700 outline-none bg-transparent w-full"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Filter by Batch */}
+                      <div className="flex flex-col space-y-1">
+                        <label className="text-[10px] font-bold text-slate-400 uppercase">Filter Batch</label>
+                        <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
+                          <Filter size={14} className="text-slate-400" />
+                          <select
+                            value={reportBatch}
+                            onChange={e => setReportBatch(e.target.value)}
+                            className="text-xs font-medium text-slate-700 outline-none bg-transparent w-full cursor-pointer"
+                          >
+                            <option value="all">All Batches</option>
+                            {batches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Date Selector */}
+                      <div className="flex flex-col space-y-1">
+                        <label className="text-[10px] font-bold text-slate-400 uppercase">Date</label>
+                        <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
+                          <Calendar size={14} className="text-slate-400" />
+                          <input
+                            type="date"
+                            value={reportDate}
+                            onChange={e => setReportDate(e.target.value)}
+                            max={new Date().toISOString().split('T')[0]}
+                            className="text-xs font-bold text-slate-900 outline-none bg-transparent w-full cursor-pointer"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-slate-50 border-b border-slate-100">
+                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Student Name</th>
+                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Batch</th>
+                            <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredStudents.map(student => {
+                            const record = getAttendanceForDate(student.id, reportDate);
+                            const statusCfg = record?.status ? STATUS_CONFIG[record.status] : null;
+                            const Icon = statusCfg?.icon;
+
+                            return (
+                              <tr key={student.id} className="hover:bg-slate-50/50 transition-colors">
+                                <td className="px-6 py-4 font-bold text-slate-900 text-sm">
+                                  {student.student_name}
+                                </td>
+                                <td className="px-6 py-4 font-semibold text-slate-500">
+                                  {batches.find(b => b.id === student.batch_id)?.name || 'Unassigned'}
+                                </td>
+                                <td className="px-6 py-4 text-center">
+                                  {record?.status && statusCfg ? (
+                                    <span className={cn("inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold border", statusCfg.bg)}>
+                                      {Icon && <Icon size={12} />}
+                                      {statusCfg.label}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold bg-slate-100 border border-slate-200 text-slate-400">
+                                      Not Marked
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          {filteredStudents.length === 0 && (
+                            <tr>
+                              <td colSpan={3} className="text-center py-12 text-slate-400 font-bold">
+                                No student records match filters
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                {/* At-Risk Panel */}
+                <div className="space-y-4">
+                  <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 bg-red-50 text-red-600 rounded-2xl">
+                        <AlertCircle size={22} />
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wider">At-Risk Students</h3>
+                        <p className="text-[10px] font-medium text-slate-400">Attendance rate below {riskThreshold}%</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+                      {atRiskStudents.length === 0 ? (
+                        <p className="text-xs text-slate-500 font-bold italic py-4">No students are currently at risk.</p>
+                      ) : (
+                        atRiskStudents.map(student => {
+                          const stats = getStudentStats(student.id);
+                          return (
+                            <div key={student.id} className="flex items-center justify-between p-3.5 bg-red-50/30 border border-red-100/50 rounded-2xl">
+                              <div>
+                                <p className="font-bold text-slate-800 text-sm">{student.student_name}</p>
+                                <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">
+                                  {batches.find(b => b.id === student.batch_id)?.name || 'Unassigned'}
+                                </p>
+                              </div>
+                              <div className="text-right">
+                                <span className="bg-red-100 text-red-700 px-3 py-1 rounded-xl text-xs font-extrabold">
+                                  {stats.rate}%
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Existing Monthly Attendance Chart */}
               <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6">
                 <h3 className="font-bold text-slate-900 mb-4 text-sm uppercase tracking-widest">Attendance by Month</h3>
                 {attendanceByMonth.length > 0 ? (
@@ -473,7 +725,6 @@ const ReportsPage: React.FC = () => {
                           dataKey="value" nameKey="name" paddingAngle={3}>
                           {leadsBySource.map((_: unknown, i: number) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
                         </Pie>
-                        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                         <Tooltip formatter={(v: any) => [v, 'Leads']} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 24px rgba(0,0,0,0.1)' }} />
                         <Legend />
                       </PieChart>

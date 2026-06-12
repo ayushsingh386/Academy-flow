@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { 
   CreditCard, ArrowUpRight, Clock, Search, 
@@ -7,7 +8,6 @@ import {
   Trash2, Calendar, Loader2, Edit
 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
-import AddPaymentModal from '../components/AddPaymentModal';
 import AutomatedBillingModal from '../components/AutomatedBillingModal';
 import InvoiceModal from '../components/InvoiceModal';
 import { useToast } from '../context/ToastContext';
@@ -27,6 +27,7 @@ interface Payment {
 }
 
 const PaymentsPage: React.FC = () => {
+  const navigate = useNavigate();
   const { academy } = useAuth();
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(false);
@@ -34,24 +35,20 @@ const PaymentsPage: React.FC = () => {
   
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'PAID' | 'PENDING' | 'OVERDUE'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isAutoModalOpen, setIsAutoModalOpen] = useState(false);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
-  const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sendingAll, setSendingAll] = useState(false);
   const sortOrder = 'desc';
 
   const handleOpenAddModal = () => {
-    setEditingPayment(null);
-    setIsAddModalOpen(true);
+    navigate('/payments/add');
   };
 
   const handleOpenEditModal = (payment: Payment) => {
-    setEditingPayment(payment);
-    setIsAddModalOpen(true);
+    navigate(`/payments/${payment.id}/edit`);
   };
 
   const loadPayments = useCallback(async () => {
@@ -411,7 +408,6 @@ const PaymentsPage: React.FC = () => {
         </div>
       </div>
 
-      <AddPaymentModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onSuccess={() => { setIsAddModalOpen(false); loadPayments(); }} payment={editingPayment} />
       <AutomatedBillingModal isOpen={isAutoModalOpen} onClose={() => setIsAutoModalOpen(false)} onSuccess={() => { setIsAutoModalOpen(false); loadPayments(); }} />
       <InvoiceModal isOpen={isInvoiceModalOpen} onClose={() => setIsInvoiceModalOpen(false)} payment={selectedPayment} academyName={academy?.academy_name} />
     </div>

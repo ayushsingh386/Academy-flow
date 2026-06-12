@@ -47,7 +47,7 @@ export interface AcademyInfo {
 }
 
 export interface AuthRequest extends Request {
-  user?: User | { id: string; username: string };
+  user?: any;
   role?: UserRole;
   academyId?: string;
   supabase?: ReturnType<typeof getSupabase>;

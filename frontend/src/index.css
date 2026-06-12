@@ -1,6 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
+@variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
@@ -217,4 +219,113 @@ html {
 
 .lenis.lenis-scrolling iframe {
   pointer-events: none;
+}
+
+/* ── Dark Mode Style Overrides (Seamless Transition) ── */
+.dark {
+  --background: 222.2 84% 4.9%;
+  --foreground: 210 40% 98%;
+  --card: 222.2 84% 7%;
+  --card-foreground: 210 40% 98%;
+  --popover: 222.2 84% 7%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 217.2 91.2% 59.8%;
+  --primary-foreground: 222.2 47.4% 11.2%;
+  --secondary: 217.2 32.6% 12%;
+  --secondary-foreground: 210 40% 98%;
+  --muted: 217.2 32.6% 12%;
+  --muted-foreground: 215 20.2% 65.1%;
+  --accent: 217.2 32.6% 12%;
+  --accent-foreground: 210 40% 98%;
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 217.2 32.6% 17.5%;
+  --input: 217.2 32.6% 17.5%;
+  --ring: 224.3 76.3% 48%;
+}
+
+.dark body {
+  background-color: #020617 !important; /* Premium deep midnight-black */
+  color: #f8fafc !important;
+}
+
+.dark .bg-white {
+  background-color: #0c0f1d !important; /* Elegant blackish cards */
+}
+
+.dark .bg-gray-50, .dark .bg-gray-50\/30 {
+  background-color: #020617 !important; /* Matching midnight black background */
+}
+
+.dark .bg-slate-50\/30, .dark .bg-gray-50\/30 {
+  background-color: transparent !important;
+}
+
+.dark .bg-slate-50\/50, .dark .bg-slate-50 {
+  background-color: #060814 !important; /* Solid dark blue-black */
+}
+
+.dark .bg-slate-100, .dark .bg-gray-100 {
+  background-color: #0c0f1d !important;
+}
+
+.dark .bg-slate-200, .dark .bg-slate-200\/50, .dark .bg-gray-200 {
+  background-color: #161b2c !important;
+}
+
+.dark .bg-slate-900, .dark .bg-slate-950, .dark .bg-slate-900\/90 {
+  background-color: #060814 !important;
+}
+
+.dark .text-slate-900, .dark .text-gray-900, .dark .text-slate-800, .dark .text-gray-800 {
+  color: #f8fafc !important;
+}
+
+.dark .text-slate-500, .dark .text-gray-500, .dark .text-slate-400, .dark .text-gray-400 {
+  color: #94a3b8 !important;
+}
+
+.dark .text-slate-600, .dark .text-gray-600, .dark .text-slate-700, .dark .text-gray-700 {
+  color: #cbd5e1 !important;
+}
+
+.dark .border-gray-100, .dark .border-slate-100, .dark .border-slate-200, .dark .border-gray-200 {
+  border-color: #1e293b !important;
+}
+
+.dark input, .dark select, .dark textarea {
+  background-color: #060814 !important; /* Super blackish input backgrounds */
+  color: #f8fafc !important;
+  border-color: #1e293b !important;
+}
+
+.dark input::placeholder, .dark textarea::placeholder {
+  color: #475569 !important;
+}
+
+.dark header {
+  background-color: transparent !important;
+  border-bottom-color: #1e293b !important;
+}
+
+.dark sidebar, .dark aside, .dark .sidebar-bg {
+  background-color: #060814 !important; /* Deep blackish sidebar */
+}
+
+.dark .shadow-sm {
+  box-shadow: none !important;
+}
+
+.dark table thead tr {
+  background-color: #161b2c !important;
+  border-bottom-color: #1e293b !important;
+}
+
+.dark table tbody tr:hover {
+  background-color: #161b2c !important;
+}
+
+.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1e293b !important;
 }

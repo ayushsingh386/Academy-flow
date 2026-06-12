@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import { Menu, LayoutDashboard, Users, Calendar, CreditCard } from 'lucide-react';
 import AlertsBell from './AlertsBell';
 import Sidebar from './Sidebar';
+import { ThemeToggle } from './ThemeToggle';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -86,7 +87,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       <div className="flex-1 flex flex-col min-w-0">
 
         {/* ── Top header ── */}
-        <header className="sticky top-0 h-14 sm:h-16 bg-white/80 backdrop-blur-md border-b border-gray-100 flex items-center justify-between px-4 sm:px-6 z-30 shadow-sm shadow-gray-100/80 shrink-0">
+        <header className="sticky top-0 h-14 sm:h-16 bg-transparent border-b border-gray-100 flex items-center justify-between px-4 sm:px-6 z-30 shadow-sm shadow-gray-100/80 shrink-0">
           <div className="flex items-center gap-3">
             {/* Hamburger — mobile only */}
             <button
@@ -128,6 +129,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               </p>
             </div>
             <AlertsBell />
+            <ThemeToggle />
             <button
               onClick={() => navigate('/settings')}
               className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-xl bg-slate-50 border border-slate-100 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-all"
@@ -142,7 +144,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
         {/* ── Content area ── */}
         <main className="flex-1 relative bg-gray-50/30">
-          <div className="max-w-7xl mx-auto px-ag py-4 sm:py-6 md:py-8 pb-24 md:pb-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
+          <div className="max-w-7xl mx-auto px-ag pt-4 pb-24 md:pb-8 animate-in fade-in slide-in-from-bottom-2 duration-500">
             {children}
           </div>
         </main>

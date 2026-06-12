@@ -28,19 +28,19 @@ const StatusPicker: React.FC<{ lead: Lead; onUpdate: (id: string, status: string
     <div className="relative" onClick={e => e.stopPropagation()}>
       <button
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-50 rounded-xl border border-slate-100 hover:border-slate-300 transition-all active:scale-95"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-100 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 transition-all active:scale-95"
         title="Change status"
       >
         <div className={`w-2 h-2 rounded-full ${STATUS_COLORS[current]}`} />
-        <span className="text-[11px] font-bold uppercase text-slate-500 tracking-[0.05em]">{STATUS_LABELS[current]}</span>
+        <span className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 tracking-[0.05em]">{STATUS_LABELS[current]}</span>
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-xl z-20 overflow-hidden min-w-[120px]">
+        <div className="absolute right-0 top-full mt-1 bg-white dark:bg-[#0c0f1d] border border-gray-200 dark:border-slate-800/80 rounded-xl shadow-xl z-20 overflow-hidden min-w-[120px]">
           {Object.entries(STATUS_LABELS).map(([val, label]) => (
             <button
               key={val}
               onClick={() => { onUpdate(lead.id, val); setOpen(false); }}
-              className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-bold hover:bg-gray-50 transition-colors ${current === val ? 'bg-blue-50 text-blue-600' : 'text-gray-600'}`}
+              className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-bold hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors ${current === val ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-gray-400'}`}
             >
               <div className={`w-2 h-2 rounded-full ${STATUS_COLORS[val]}`} />
               {label}
@@ -64,9 +64,9 @@ const LeadCard: React.FC<{ lead: Lead; index: number; onClick: () => void; onSta
           {...provided.draggableProps}
           {...provided.dragHandleProps}
           onClick={onClick}
-          className={`bg-white p-4 rounded-xl shadow-sm border transition-all cursor-grab active:cursor-grabbing group mb-3 ${
-            snapshot.isDragging ? 'shadow-lg border-blue-400 rotate-2' :
-            isMissed ? 'border-red-500 bg-red-50/10' : 'border-gray-200 hover:border-blue-300'
+          className={`bg-white dark:bg-[#0c0f1d] p-4 rounded-xl shadow-sm border transition-all cursor-grab active:cursor-grabbing group mb-3 ${
+            snapshot.isDragging ? 'shadow-lg border-blue-400 dark:border-blue-500 rotate-2' :
+            isMissed ? 'border-red-500 dark:border-red-500 bg-red-50/10 dark:bg-red-950/10' : 'border-gray-200 dark:border-slate-800/80 hover:border-blue-300 dark:hover:border-blue-500/50'
           }`}
         >
           {isMissed && (
@@ -76,18 +76,18 @@ const LeadCard: React.FC<{ lead: Lead; index: number; onClick: () => void; onSta
           )}
           <div className="flex justify-between items-start mb-2">
             <div className="min-w-0">
-              <h4 className="text-[14px] font-bold text-slate-900 group-hover:text-blue-600 transition-colors truncate tracking-tight">
+              <h4 className="text-[14px] font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate tracking-tight">
                 {lead.studentName}
               </h4>
-              <div className="flex items-center text-[12px] text-slate-500 mt-1 font-medium">
+              <div className="flex items-center text-[12px] text-slate-500 dark:text-slate-400 mt-1 font-medium">
                 <User size={12} className="mr-1.5 shrink-0 opacity-60" /> <span className="truncate">{lead.parentName}</span>
               </div>
               <div className="flex items-center gap-2 mt-3">
                 {lead.student_age && (
-                  <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Age: {lead.student_age}</span>
+                  <span className="text-[10px] bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Age: {lead.student_age}</span>
                 )}
                 {lead.student_level && (
-                  <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded font-bold border border-indigo-100/30 uppercase tracking-wider">{lead.student_level}</span>
+                  <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 rounded font-bold border border-indigo-100/30 dark:border-indigo-900/50 uppercase tracking-wider">{lead.student_level}</span>
                 )}
               </div>
             </div>
@@ -98,9 +98,9 @@ const LeadCard: React.FC<{ lead: Lead; index: number; onClick: () => void; onSta
                 <div 
                   className={cn(
                     "flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-black uppercase tracking-tighter shadow-sm cursor-help",
-                    lead.ai_score >= 80 ? "bg-orange-500 text-white border-orange-400" :
-                    lead.ai_score >= 50 ? "bg-amber-100 text-amber-700 border-amber-200" :
-                    "bg-slate-100 text-slate-500 border-slate-200"
+                    lead.ai_score >= 80 ? "bg-orange-500 text-white border-orange-400 dark:border-orange-500" :
+                    lead.ai_score >= 50 ? "bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/50" :
+                    "bg-slate-100 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700/60"
                   )}
                   title={lead.ai_score_reason || 'AI Lead Hotness Score'}
                 >
@@ -111,26 +111,26 @@ const LeadCard: React.FC<{ lead: Lead; index: number; onClick: () => void; onSta
               <StatusPicker lead={lead} onUpdate={onStatusUpdate} />
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-gray-100 flex justify-between items-center text-gray-500">
+          <div className="mt-4 pt-3 border-t border-gray-100 dark:border-slate-800/80 flex justify-between items-center text-gray-500 dark:text-slate-400">
             <div className="flex items-center space-x-3">
-              <div className="flex items-center text-[11px] font-bold text-slate-400" title="Notes">
+              <div className="flex items-center text-[11px] font-bold text-slate-400 dark:text-slate-500" title="Notes">
                 <MessageSquare size={12} className="mr-1.5 opacity-50" />{lead.notes?.length || 0}
               </div>
-              <div className="flex items-center text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-lg uppercase tracking-wider" title="Source">
+              <div className="flex items-center text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2 py-1 rounded-lg uppercase tracking-wider" title="Source">
                 <MapPin size={10} className="mr-1" />{lead.source?.substring(0, 10)}
               </div>
               <a 
                 href={getWhatsAppLink(lead.phone, `Hello ${lead.parentName}! 👋 This is Imperial Chess World. How can we help you today?`)} 
                 target="_blank" 
                 rel="noreferrer"
-                className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-100 transition-all border border-emerald-100/50"
+                className="p-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all border border-emerald-100/50 dark:border-emerald-900/50"
                 onClick={e => e.stopPropagation()}
                 title="Chat on WhatsApp"
               >
                 <MessageCircle size={12} />
               </a>
             </div>
-            <button className="text-gray-400 group-hover:text-blue-600 transition-colors"><ChevronRight size={14} /></button>
+            <button className="text-gray-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors"><ChevronRight size={14} /></button>
           </div>
         </div>
       )}
@@ -230,13 +230,13 @@ export const KanbanBoard: React.FC<{ statusFilter?: string; searchTerm?: string 
           {STAGES.map((stage) => {
             const stageLeads = getLeadsByStage(stage.id);
             return (
-              <div key={stage.id} className="min-w-[85vw] sm:min-w-[320px] w-[85vw] sm:w-[320px] flex flex-col bg-gray-50/50 rounded-2xl p-3 md:p-4 border border-gray-100 h-fit">
+              <div key={stage.id} className="min-w-[85vw] sm:min-w-[320px] w-[85vw] sm:w-[320px] flex flex-col bg-gray-50/50 dark:bg-slate-950/40 rounded-2xl p-3 md:p-4 border border-gray-100 dark:border-slate-800/80 h-fit">
                 <div className="flex items-center justify-between mb-5 px-1">
-                  <h3 className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em] flex items-center">
+                  <h3 className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] flex items-center">
                     <div className={`w-2 h-2 rounded-full mr-2.5 ${stage.color.split(' ')[0]}`} />
                     {stage.title}
                   </h3>
-                  <span className="text-[11px] font-bold text-slate-900 bg-white px-2 py-1 rounded-lg shadow-sm border border-slate-100">
+                  <span className="text-[11px] font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-[#0c0f1d] px-2 py-1 rounded-lg shadow-sm border border-slate-100 dark:border-slate-800/80">
                     {stageLeads.length}
                   </span>
                 </div>
@@ -245,7 +245,7 @@ export const KanbanBoard: React.FC<{ statusFilter?: string; searchTerm?: string 
                     <div
                       ref={provided.innerRef}
                       {...provided.droppableProps}
-                      className={`flex-1 min-h-[300px] p-1 rounded-xl transition-colors ${snapshot.isDraggingOver ? 'bg-blue-50/50' : ''}`}
+                      className={`flex-1 min-h-[300px] p-1 rounded-xl transition-colors ${snapshot.isDraggingOver ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''}`}
                     >
                       {stageLeads.map((lead, index) => (
                         <LeadCard

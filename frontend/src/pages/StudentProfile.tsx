@@ -2,22 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   User, ChevronLeft, Clock, Mail, Phone, Award,
-  LineChart as ChartIcon, Swords, Sparkles, BookOpen, CheckCircle, Circle, Activity,
+  Swords, Sparkles, BookOpen, CheckCircle, Activity,
   RefreshCw, Shield, X, ChevronRight, Zap, Calendar, FileText, MessageSquare
 } from 'lucide-react';
 import StudentLichessPanel from '../components/StudentLichessPanel';
 import AiInsightsPanel from '../components/AiInsightsPanel';
 import ChessIntelligencePanel from '../components/ChessIntelligencePanel';
 import ParentAccessModal from '../components/ParentAccessModal';
-import { 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer,
-  AreaChart,
-  Area
-} from 'recharts';
 import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
@@ -55,21 +46,6 @@ interface MonthlyReport {
   ai_summary: string;
 }
 
-interface CurriculumModule {
-  id: string;
-  level: number;
-  title: string;
-  category: string;
-  description?: string;
-}
-
-interface StudentProgress {
-  module_id: string;
-  status: 'not_started' | 'in_progress' | 'completed';
-  updated_at: string;
-  completed_at?: string;
-}
-
 interface AttendanceRecord { id: string; date: string; status: 'PRESENT' | 'ABSENT' | 'EXCUSED'; }
 interface SyllabusTopic { id: string; level: string; title: string; description?: string; }
 
@@ -81,19 +57,15 @@ const StudentProfile: React.FC = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const initialTab = (searchParams.get('tab') as 'overview' | 'rating' | 'syllabus' | 'lichess' | 'ai' | 'attendance' | 'intelligence' | 'curriculum' | 'reports') || 'overview';
-  const [activeTab, setActiveTab] = useState<'overview' | 'rating' | 'syllabus' | 'lichess' | 'ai' | 'attendance' | 'intelligence' | 'curriculum' | 'reports'>(initialTab);
-  const [fideHistory, setFideHistory] = useState<{ rating: number; period: string; _date: Date }[]>([]);
+  const initialTab = (searchParams.get('tab') as 'overview' | 'syllabus' | 'lichess' | 'ai' | 'attendance' | 'intelligence' | 'reports') || 'overview';
+  const [activeTab, setActiveTab] = useState<'overview' | 'syllabus' | 'lichess' | 'ai' | 'attendance' | 'intelligence' | 'reports'>(initialTab);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [showPortalModal, setShowPortalModal] = useState(false);
   
   const [showAssignModal, setShowAssignModal] = useState<'batch' | 'coach' | null>(null);
   const [options, setOptions] = useState<{ id: string; name: string }[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
-  const [curriculumModules, setCurriculumModules] = useState<CurriculumModule[]>([]);
-  const [studentProgress, setStudentProgress] = useState<StudentProgress[]>([]);
   const [reports, setReports] = useState<MonthlyReport[]>([]);
-  const [updatingModule, setUpdatingModule] = useState<string | null>(null);
   const [generatingReport, setGeneratingReport] = useState(false);
 
   const loadData = async () => {
@@ -115,21 +87,9 @@ const StudentProfile: React.FC = () => {
   useEffect(() => { 
     if (id) {
       loadData(); 
-      loadCurriculum();
       loadReports();
     }
   }, [id]);
-
-  const loadCurriculum = async () => {
-    try {
-      const [mods, progress] = await Promise.all([
-        fetchWithAuth('/curriculum/modules'),
-        fetchWithAuth(`/curriculum/progress/${id}`)
-      ]);
-      setCurriculumModules(mods);
-      setStudentProgress(progress);
-    } catch (err) {}
-  };
 
   const loadReports = async () => {
     try {
@@ -137,25 +97,6 @@ const StudentProfile: React.FC = () => {
       setReports(res);
     } catch (err) {}
   };
-
-  useEffect(() => {
-    if (activeTab === 'rating' && student?.fide_id) {
-      fetchWithAuth(`/fide/history/${student.fide_id}`).then(history => {
-        if (Array.isArray(history)) {
-          const parsed = history.map(h => {
-            if (!h.period) return null;
-            return {
-              ...h,
-              _date: new Date(h.period.includes('-') ? h.period : `${h.period} 01`),
-              rating: h.rating || h.classical_rating || 0
-            };
-          }).filter((h): h is { rating: number; period: string; _date: Date } => h !== null)
-          .sort((a, b) => a._date.getTime() - b._date.getTime());
-          setFideHistory(parsed);
-        }
-      });
-    }
-  }, [activeTab, student?.fide_id]);
 
   const generateReport = async () => {
     if (!id) return;
@@ -193,24 +134,6 @@ const StudentProfile: React.FC = () => {
     fetchWithAuth(type === 'batch' ? '/batches' : '/coaches')
       .then(setOptions)
       .finally(() => setLoadingOptions(false));
-  };
-
-
-  const updateProgress = async (moduleId: string, status: string) => {
-    if (!id) return;
-    try {
-      setUpdatingModule(moduleId);
-      await fetchWithAuth('/curriculum/progress', {
-        method: 'POST',
-        body: JSON.stringify({ student_id: id, module_id: moduleId, status })
-      });
-      loadCurriculum();
-      toast('Progress updated', 'success');
-    } catch (err: unknown) {
-      toast('Failed to update progress', 'error');
-    } finally {
-      setUpdatingModule(null);
-    }
   };
 
 
@@ -303,8 +226,6 @@ const StudentProfile: React.FC = () => {
         {[
           { id: 'overview', icon: Activity, label: 'Overview' },
           { id: 'attendance', icon: Calendar, label: 'Attendance' },
-          { id: 'rating', icon: ChartIcon, label: 'Performance' },
-          { id: 'curriculum', icon: BookOpen, label: 'Curriculum' },
           { id: 'reports', icon: FileText, label: 'Reports' },
           { id: 'lichess', icon: Swords, label: 'Lichess' },
           { id: 'intelligence', icon: Zap, label: 'Analytics' },
@@ -401,17 +322,17 @@ const StudentProfile: React.FC = () => {
                     <div className="flex items-center gap-2 text-[10px] font-bold text-white/40"><RefreshCw size={10} className="animate-spin-slow"/> Live Sync Active</div>
                   </div>
                   <div className="p-8 bg-slate-50 border border-slate-100 rounded-[32px] flex flex-col justify-center">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2">Curriculum Mastery</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2">Attendance Rate</p>
                     <div className="flex items-end gap-2 mb-4">
                       <h4 className="text-5xl font-bold text-slate-900 tracking-tighter leading-none">
-                        {studentProgress.filter(p => p.status === 'completed').length}
+                        {attendance.length > 0 ? Math.round((attendance.filter(a => a.status === 'PRESENT').length / attendance.length) * 100) : 0}%
                       </h4>
-                      <span className="text-slate-400 font-bold mb-1">/ {curriculumModules.length} Modules</span>
+                      <span className="text-slate-400 font-bold mb-1">({attendance.filter(a => a.status === 'PRESENT').length}/{attendance.length} sessions)</span>
                     </div>
                     <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                       <div 
-                        className="h-full bg-blue-600 rounded-full transition-all duration-1000" 
-                        style={{ width: `${curriculumModules.length > 0 ? (studentProgress.filter(p => p.status === 'completed').length / curriculumModules.length) * 100 : 0}%` }}
+                        className="h-full bg-emerald-500 rounded-full transition-all duration-1000" 
+                        style={{ width: `${attendance.length > 0 ? (attendance.filter(a => a.status === 'PRESENT').length / attendance.length) * 100 : 0}%` }}
                       ></div>
                     </div>
                   </div>
@@ -497,92 +418,7 @@ const StudentProfile: React.FC = () => {
               </div>
             )}
 
-            {activeTab === 'rating' && (
-              <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-700">
-                <div className="flex justify-between items-center">
-                   <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Rating Analytics</h3>
-                   <button className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-xl text-xs font-bold uppercase tracking-widest border border-blue-100 hover:bg-blue-600 hover:text-white transition-all">
-                     <RefreshCw size={12}/> Sync Profile
-                   </button>
-                </div>
-                <div className="h-[350px] w-full p-6 bg-slate-50 rounded-[32px] border border-slate-100">
-                  {fideHistory.length > 0 ? (
-                    <ResponsiveContainer width="100%" height={350}>
-                      <AreaChart data={fideHistory}>
-                        <defs>
-                          <linearGradient id="colorRating" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#2563eb" stopOpacity={0.1}/>
-                            <stop offset="95%" stopColor="#2563eb" stopOpacity={0}/>
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                        <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} dy={10} />
-                        <YAxis axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }} domain={['dataMin - 100', 'dataMax + 100']} />
-                        <Tooltip contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }} />
-                        <Area type="monotone" dataKey="rating" stroke="#2563eb" fillOpacity={1} fill="url(#colorRating)" strokeWidth={3} />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  ) : <div className="h-full flex items-center justify-center text-slate-400 text-xs font-bold uppercase tracking-widest">Awaiting historical data synchronization...</div>}
-                </div>
-              </div>
-            )}
 
-            {activeTab === 'curriculum' && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-700">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Curriculum Mastery</h3>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Syllabus tracking for {student.level}</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3">
-                  {curriculumModules.map((mod) => {
-                    const progress = studentProgress.find(p => p.module_id === mod.id);
-                    const status = progress?.status || 'not_started';
-                    return (
-                      <div 
-                        key={mod.id} 
-                        className={cn(
-                          "flex items-center gap-5 p-6 rounded-2xl border-2 transition-all",
-                          status === 'completed' ? "bg-emerald-50/50 border-emerald-100" : "bg-white border-slate-50"
-                        )}
-                      >
-                        <div className={cn(
-                          "w-12 h-12 rounded-xl flex items-center justify-center shrink-0",
-                          status === 'completed' ? "bg-emerald-500 text-white" : 
-                          status === 'in_progress' ? "bg-amber-500 text-white" :
-                          "bg-slate-50 text-slate-300"
-                        )}>
-                          {updatingModule === mod.id ? <RefreshCw size={20} className="animate-spin" /> : (status === 'completed' ? <CheckCircle size={24} /> : <Circle size={24} />)}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <h4 className="font-bold text-base text-slate-900">{mod.title}</h4>
-                          <p className="text-xs text-slate-400 mt-0.5">{mod.category} • Level {mod.level}</p>
-                          {status === 'completed' && (progress?.completed_at || progress?.updated_at) && (
-                            <div className="mt-2 flex items-center">
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500 text-white text-[9px] font-black uppercase tracking-[0.05em] rounded-lg shadow-sm shadow-emerald-200">
-                                <CheckCircle size={10} className="stroke-[3]"/> 
-                                Completed {new Date(progress.completed_at || progress.updated_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                        <select
-                          value={status}
-                          onChange={(e) => updateProgress(mod.id, e.target.value)}
-                          className="text-[10px] font-bold uppercase tracking-widest bg-slate-50 border-none outline-none rounded-lg px-2 py-1"
-                        >
-                          <option value="not_started">Not Started</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="completed">Completed</option>
-                        </select>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
 
             {activeTab === 'reports' && (
               <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-700">

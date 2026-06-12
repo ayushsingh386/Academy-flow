@@ -25,6 +25,39 @@ const CoachSchema = z.object({
   branch_id: z.string().uuid().optional().nullable(),
 });
 
+function parseTimeToMinutesHelper(timeStr: string): number {
+  if (!timeStr) return 0;
+  const parts = timeStr.split(':');
+  const h = parseInt(parts[0], 10) || 0;
+  const m = parseInt(parts[1], 10) || 0;
+  return h * 60 + m;
+}
+
+function formatMinutesToTimeHelper(m: number): string {
+  const hh = Math.floor(m / 60);
+  const mm = m % 60;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`;
+}
+
+function generate30MinSlotsHelper(academyId: string, coachId: string, dayOfWeek: number, startTimeStr: string, endTimeStr: string) {
+  const startMins = parseTimeToMinutesHelper(startTimeStr);
+  const endMins = parseTimeToMinutesHelper(endTimeStr);
+  const slots = [];
+  for (let m = startMins; m < endMins; m += 30) {
+    slots.push({
+      academy_id: academyId,
+      coach_id: coachId,
+      day_of_week: dayOfWeek,
+      start_time: formatMinutesToTimeHelper(m),
+      end_time: formatMinutesToTimeHelper(m + 30),
+      is_available: true,
+      is_class: false
+    });
+  }
+  return slots;
+}
+
+
 router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
@@ -50,21 +83,22 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
       .select('coach_id, time_slot, days')
       .match({ is_active: true, academy_id: academyId });
 
-    const startTimeStr = new Date(now.getTime() - 30 * 60000).toISOString();
-    const endTimeStr = new Date(now.getTime() + 30 * 60000).toISOString();
-    const { data: demos } = await req.supabase!
+    const thirtyMinsAgo = new Date(now.getTime() - 30 * 60000).toISOString();
+    const nowISO = now.toISOString();
+    const { data: currentDemos } = await req.supabase!
       .from('demos')
       .select('coach_id')
       .match({ status: 'SCHEDULED', academy_id: academyId })
-      .gte('demo_time', startTimeStr)
-      .lte('demo_time', endTimeStr);
+      .gte('demo_time', thirtyMinsAgo)
+      .lte('demo_time', nowISO);
+
+    const todayStr = now.toISOString().split('T')[0];
+    const { data: todayAbsences } = await req.supabase!
+      .from('coach_absences')
+      .select('coach_id')
+      .match({ absence_date: todayStr, academy_id: academyId });
 
     const dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dayOfWeek];
-
-    const { data: allUpcomingDemos } = await req.supabase!
-      .from('demos')
-      .select('coach_id')
-      .match({ status: 'SCHEDULED', academy_id: academyId });
 
     const enrichedCoaches = (coaches || []).map(coach => {
       // Respect manual status if set to something restrictive
@@ -76,8 +110,17 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
         return s.coach_id === coach.id && start <= currentTime && end > currentTime;
       });
       if (slot) {
-        if (slot.is_class) currentStatus = 'Class';
-        else if (slot.is_available && currentStatus === 'Not Available') currentStatus = 'Available';
+        if (slot.is_class) {
+          currentStatus = 'Class';
+        } else if (slot.is_available) {
+          if (currentStatus !== 'Class' && currentStatus !== 'Demo') {
+            currentStatus = 'Available';
+          }
+        } else {
+          currentStatus = 'Not Available';
+        }
+      } else {
+        currentStatus = 'Not Available';
       }
       
       const activeBatch = (batches || []).find(b => b.coach_id === coach.id && b.days?.includes(dayName) && (() => {
@@ -86,10 +129,15 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
       })());
       if (activeBatch) currentStatus = 'Class';
       
-      // If any upcoming demo is scheduled, mark as Demo (Yellow)
-      // This fulfills the request: "toggle it to yellow after the demo is schedule"
-      if ((allUpcomingDemos || []).find(d => d.coach_id === coach.id)) {
+      // If currently in a scheduled demo, mark as Demo (Yellow)
+      if ((currentDemos || []).find(d => d.coach_id === coach.id)) {
         currentStatus = 'Demo';
+      }
+
+      // If today is an absence date, override status to 'Not Available'
+      const isAbsentToday = (todayAbsences || []).some(a => a.coach_id === coach.id);
+      if (isAbsentToday) {
+        currentStatus = 'Not Available';
       }
       
       return { ...coach, availability_status: currentStatus };
@@ -152,9 +200,9 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
     }
 
     if (available_start_time && available_end_time) {
-      const avails = Array.from({length: 7}).map((_, i) => ({
-        academy_id: academyId, coach_id: data.id, day_of_week: i, start_time: available_start_time, end_time: available_end_time, is_available: true
-      }));
+      const avails = Array.from({length: 7}).flatMap((_, i) => 
+        generate30MinSlotsHelper((academyId as string) || '', data.id, i, available_start_time, available_end_time)
+      );
       await req.supabase!.from('coach_availability').insert(avails);
     }
 
@@ -203,9 +251,9 @@ router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
 
     if (available_start_time && available_end_time) {
       await req.supabase!.from('coach_availability').delete().match({ coach_id: id, academy_id: academyId });
-      const avails = Array.from({length: 7}).map((_, i) => ({
-        academy_id: academyId, coach_id: id, day_of_week: i, start_time: available_start_time, end_time: available_end_time, is_available: true
-      }));
+      const avails = Array.from({length: 7}).flatMap((_, i) => 
+        generate30MinSlotsHelper((academyId as string) || '', id as string, i, available_start_time, available_end_time)
+      );
       await req.supabase!.from('coach_availability').insert(avails);
     }
     sendSuccess(res, data);
@@ -255,14 +303,9 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
     if (available_start_time && available_end_time) {
       // Re-insert 7-day default availability
       await req.supabase!.from('coach_availability').delete().match({ coach_id: id, academy_id: academyId });
-      const avails = Array.from({length: 7}).map((_, i) => ({
-        academy_id: academyId,
-        coach_id: id,
-        day_of_week: i,
-        start_time: available_start_time,
-        end_time: available_end_time,
-        is_available: true
-      }));
+      const avails = Array.from({length: 7}).flatMap((_, i) => 
+        generate30MinSlotsHelper((academyId as string) || '', id as string, i, available_start_time, available_end_time)
+      );
       await req.supabase!.from('coach_availability').insert(avails);
     }
 
@@ -671,6 +714,7 @@ router.get('/:id/suggestions', requireAuth, async (req: AuthRequest, res: Respon
   try {
     const { id } = req.params;
     const { academyId, role } = req;
+    const { time } = req.query;
     
     let coachQuery = req.supabase!.from('coaches').select('availability_status, is_frozen').eq('id', id);
     if (role !== 'super_admin') {
@@ -708,23 +752,59 @@ router.get('/:id/suggestions', requireAuth, async (req: AuthRequest, res: Respon
     const absences = absenceRes.data || [];
 
     const suggestions: string[] = [];
+    
+    // Determine start of the search. If time parameter is provided, use it.
     let baseTime = new Date();
-    // Round to the next clean hour or half hour
-    if (baseTime.getMinutes() < 30) {
-      baseTime.setMinutes(30, 0, 0);
+    let isSpecificDay = false;
+    if (time && typeof time === 'string') {
+      baseTime = new Date(time);
+      isSpecificDay = true;
+    }
+    
+    // If checking for a specific day, search from the beginning of that day to the end of that day.
+    let searchStart = new Date(baseTime);
+    let searchEnd = new Date(baseTime);
+    
+    if (isSpecificDay) {
+      // Set searchStart to start of the day (e.g. 00:00:00)
+      searchStart.setHours(0, 0, 0, 0);
+      // Set searchEnd to end of the day (e.g. 23:59:59)
+      searchEnd.setHours(23, 59, 59, 999);
+      
+      // If the selected day is today, don't suggest past slots
+      const today = new Date();
+      if (searchStart.toDateString() === today.toDateString()) {
+        searchStart = new Date(today);
+      }
     } else {
-      baseTime.setHours(baseTime.getHours() + 1);
-      baseTime.setMinutes(0, 0, 0);
+      // Round to the next clean hour or half hour
+      if (baseTime.getMinutes() < 30) {
+        baseTime.setMinutes(30, 0, 0);
+      } else {
+        baseTime.setHours(baseTime.getHours() + 1);
+        baseTime.setMinutes(0, 0, 0);
+      }
+      searchStart = baseTime;
+      // Search ahead 7 days
+      searchEnd = new Date(searchStart.getTime() + 7 * 24 * 60 * 60 * 1000);
     }
 
-    // Look ahead 7 days with 30-minute intervals (336 slots)
-    for (let i = 0; i < 336 && suggestions.length < 5; i++) {
-      const checkDate = new Date(baseTime.getTime() + i * 30 * 60000);
-      
-      const isAvailable = checkCoachAvailabilityInMemory(availability, batches, demos, absences, checkDate);
-      if (!isAvailable) continue;
+    // Generate slots in 30-minute intervals
+    let checkDate = new Date(searchStart);
+    // Align checkDate to a 30-minute mark
+    if (checkDate.getMinutes() > 0 && checkDate.getMinutes() < 30) {
+      checkDate.setMinutes(30, 0, 0);
+    } else if (checkDate.getMinutes() > 30) {
+      checkDate.setHours(checkDate.getHours() + 1);
+      checkDate.setMinutes(0, 0, 0);
+    }
 
-      suggestions.push(checkDate.toISOString());
+    while (checkDate.getTime() <= searchEnd.getTime() && suggestions.length < 5) {
+      const isAvailable = checkCoachAvailabilityInMemory(availability, batches, demos, absences, checkDate);
+      if (isAvailable) {
+        suggestions.push(checkDate.toISOString());
+      }
+      checkDate.setTime(checkDate.getTime() + 30 * 60 * 1000);
     }
 
     sendSuccess(res, suggestions);
@@ -733,6 +813,75 @@ router.get('/:id/suggestions', requireAuth, async (req: AuthRequest, res: Respon
     sendError(res, message);
   }
 });
+
+
+async function enrichCoachObject(supabase: any, coach: any, academyId: string) {
+  if (!coach) return coach;
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const currentTime = now.toTimeString().slice(0, 5);
+  const dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dayOfWeek];
+  const thirtyMinsAgo = new Date(now.getTime() - 30 * 60000).toISOString();
+  const nowISO = now.toISOString();
+
+  const todayStr = now.toISOString().split('T')[0];
+
+  const [
+    { data: availability },
+    { data: batches },
+    { data: currentDemos },
+    { data: todayAbsence }
+  ] = await Promise.all([
+    supabase.from('coach_availability').select('*').match({ coach_id: coach.id, day_of_week: dayOfWeek, academy_id: academyId }),
+    supabase.from('batches').select('coach_id, time_slot, days').match({ coach_id: coach.id, is_active: true, academy_id: academyId }),
+    supabase.from('demos')
+      .select('coach_id')
+      .match({ coach_id: coach.id, status: 'SCHEDULED', academy_id: academyId })
+      .gte('demo_time', thirtyMinsAgo)
+      .lte('demo_time', nowISO),
+    supabase.from('coach_absences')
+      .select('id')
+      .match({ coach_id: coach.id, absence_date: todayStr, academy_id: academyId })
+      .maybeSingle()
+  ]);
+
+  let currentStatus = coach.availability_status || 'Available';
+  
+  const slot = (availability || []).find((s: any) => {
+    const start = (s.start_time || '').slice(0, 5);
+    const end = (s.end_time || '').slice(0, 5);
+    return start <= currentTime && end > currentTime;
+  });
+  if (slot) {
+    if (slot.is_class) {
+      currentStatus = 'Class';
+    } else if (slot.is_available) {
+      if (currentStatus !== 'Class' && currentStatus !== 'Demo') {
+        currentStatus = 'Available';
+      }
+    } else {
+      currentStatus = 'Not Available';
+    }
+  } else {
+    currentStatus = 'Not Available';
+  }
+
+  const activeBatch = (batches || []).find((b: any) => b.days?.includes(dayName) && (() => {
+    const [start, end] = (b.time_slot || '').split('-');
+    return start && end && currentTime >= start && currentTime < end;
+  })());
+  if (activeBatch) currentStatus = 'Class';
+
+  if ((currentDemos || []).length > 0) {
+    currentStatus = 'Demo';
+  }
+
+  if (todayAbsence) {
+    currentStatus = 'Not Available';
+  }
+
+  return { ...coach, availability_status: currentStatus };
+}
 
 
 router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
@@ -754,7 +903,8 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     if (coachError) throw coachError;
     
     if (coachData) {
-      return sendSuccess(res, coachData);
+      const enriched = await enrichCoachObject(req.supabase!, coachData, academyId || '');
+      return sendSuccess(res, enriched);
     }
 
     // 2. If not found, check if 'id' is actually a Staff ID
@@ -774,7 +924,8 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
       
       if (usernameError) throw usernameError;
       if (coachByUsername) {
-        return sendSuccess(res, coachByUsername);
+        const enriched = await enrichCoachObject(req.supabase!, coachByUsername, academyId || '');
+        return sendSuccess(res, enriched);
       }
     }
 

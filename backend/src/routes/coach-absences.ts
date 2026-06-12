@@ -1,6 +1,7 @@
 import express, { Response } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { sendSuccess, sendError } from '../utils/response';
+import { supabase as supabaseAdmin } from '../config/supabase';
 
 const router = express.Router();
 
@@ -8,7 +9,7 @@ const router = express.Router();
 router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
-    const { data, error } = await req.supabase!
+    const { data, error } = await supabaseAdmin
       .from('coach_absences')
       .select('*, coaches!coach_absences_coach_id_fkey(name, email), coaches!coach_absences_substitute_coach_id_fkey(name)')
       .eq('academy_id', academyId)
@@ -30,7 +31,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
       return sendError(res, 'coach_id and absence_date are required', 400);
     }
 
-    const { data, error } = await req.supabase!
+    const { data, error } = await supabaseAdmin
       .from('coach_absences')
       .insert([{
         coach_id, absence_date, reason,
@@ -47,13 +48,13 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
     // Log alert if no substitute assigned
     if (!substitute_coach_id) {
       try {
-        await req.supabase!.from('alerts').insert([{
+        await supabaseAdmin.from('alerts').insert([{
           academy_id: academyId,
           title: 'Coach Absence — No Substitute',
           message: `A coach has reported absence for ${absence_date} with no substitute assigned. Immediate action required.`,
           alert_type: 'COACH_ABSENCE',
           priority: 'high'
-        }]);
+         }]);
       } catch { /* non-blocking */ }
     }
 
@@ -72,7 +73,7 @@ router.patch('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     const updates: Record<string, any> = {};
     allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
 
-    const { data, error } = await req.supabase!
+    const { data, error } = await supabaseAdmin
       .from('coach_absences')
       .update(updates)
       .match({ id, academy_id: academyId })

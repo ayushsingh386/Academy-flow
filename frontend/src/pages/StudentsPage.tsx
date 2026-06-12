@@ -339,7 +339,7 @@ const QuickAssignModal: React.FC<{
 
 // ── Main StudentsPage
 const StudentsPage: React.FC = () => {
-  const { academy } = useAuth();
+  const { academy, role } = useAuth();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'active' | 'archived'>('active');
@@ -364,7 +364,7 @@ const StudentsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, viewMode]);
 
   useEffect(() => { if (academy) loadStudents(); }, [academy, loadStudents, viewMode]);
 
@@ -453,20 +453,24 @@ const StudentsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <button 
-            onClick={() => setIsImportModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 text-xs bg-indigo-50 text-indigo-600 rounded-lg font-bold hover:bg-indigo-100 transition-all border border-indigo-100 shadow-sm"
-          >
-            <Upload size={14} /> 
-            Import CSV
-          </button>
-          <button 
-            onClick={() => setIsAddModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 text-xs bg-slate-900 text-white rounded-lg font-bold hover:bg-slate-800 transition-all shadow-md"
-          >
-            <Plus size={14} /> 
-            Add Student
-          </button>
+          {(role === 'Admin' || role === 'Owner') && (
+            <>
+              <button 
+                onClick={() => setIsImportModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-2 text-xs bg-indigo-50 text-indigo-600 rounded-lg font-bold hover:bg-indigo-100 transition-all border border-indigo-100 shadow-sm"
+              >
+                <Upload size={14} /> 
+                Import CSV
+              </button>
+              <button 
+                onClick={() => setIsAddModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-2 text-xs bg-slate-900 text-white rounded-lg font-bold hover:bg-slate-800 transition-all shadow-md"
+              >
+                <Plus size={14} /> 
+                Add Student
+              </button>
+            </>
+          )}
           <button 
             onClick={loadStudents}
             className="p-2 bg-white text-slate-400 hover:text-blue-600 rounded-lg border border-slate-200 shadow-sm transition-all"
@@ -571,25 +575,31 @@ const StudentsPage: React.FC = () => {
                       </td>
                       <td className="px-5 py-3">
                         <button 
-                          onClick={() => setAssigningMode({ student, type: 'batch' })}
-                          className="group flex items-center gap-1 hover:bg-slate-50 px-2 py-1 rounded-lg border border-transparent hover:border-slate-100 transition-all"
+                          onClick={() => role !== 'Coach' && setAssigningMode({ student, type: 'batch' })}
+                          className={cn(
+                            "group flex items-center gap-1 hover:bg-slate-50 px-2 py-1 rounded-lg border border-transparent hover:border-slate-100 transition-all",
+                            role === 'Coach' && "cursor-default hover:bg-transparent hover:border-transparent"
+                          )}
                         >
                           {student.batches?.name ? (
                             <span className="text-xs font-semibold text-slate-700">{student.batches.name}</span>
                           ) : (
-                            <span className="text-[10px] font-bold text-rose-400 uppercase tracking-widest">+ Batch</span>
+                            <span className="text-[10px] font-bold text-rose-400 uppercase tracking-widest">{role === 'Coach' ? 'No Batch' : '+ Batch'}</span>
                           )}
                         </button>
                       </td>
                       <td className="px-5 py-3">
                         <button 
-                          onClick={() => setAssigningMode({ student, type: 'coach' })}
-                          className="group flex items-center gap-1 hover:bg-slate-50 px-2 py-1 rounded-lg border border-transparent hover:border-slate-100 transition-all"
+                          onClick={() => role !== 'Coach' && setAssigningMode({ student, type: 'coach' })}
+                          className={cn(
+                            "group flex items-center gap-1 hover:bg-slate-50 px-2 py-1 rounded-lg border border-transparent hover:border-slate-100 transition-all",
+                            role === 'Coach' && "cursor-default hover:bg-transparent hover:border-transparent"
+                          )}
                         >
                           {student.coaches?.name ? (
                             <span className="text-xs font-semibold text-slate-700">{student.coaches.name}</span>
                           ) : (
-                            <span className="text-[10px] font-bold text-amber-500 uppercase tracking-widest">+ Coach</span>
+                            <span className="text-[10px] font-bold text-amber-500 uppercase tracking-widest">{role === 'Coach' ? 'No Coach' : '+ Coach'}</span>
                           )}
                         </button>
                       </td>
@@ -611,7 +621,7 @@ const StudentsPage: React.FC = () => {
                         >
                           <MoreVertical size={16} />
                         </button>
-
+ 
                         {activeMenu === student.id && (
                           <>
                             <div className="fixed inset-0 z-40" onClick={() => setActiveMenu(null)} />
@@ -623,28 +633,32 @@ const StudentsPage: React.FC = () => {
                                 className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
                                 <ExternalLink size={14} className="text-slate-400" /> Open Profile
                               </button>
-                              {viewMode === 'active' ? (
+                              {(role === 'Admin' || role === 'Owner') && (
                                 <>
-                                  <button onClick={() => { setEditingStudent(student); setActiveMenu(null); }}
-                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-                                    <Edit2 size={14} className="text-slate-400" /> Edit
-                                  </button>
-                                  <button onClick={() => handleArchive(student)}
-                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-orange-600 hover:bg-orange-50 flex items-center gap-2">
-                                    <Archive size={14} className="text-orange-400" /> Archive
+                                  {viewMode === 'active' ? (
+                                    <>
+                                      <button onClick={() => { setEditingStudent(student); setActiveMenu(null); }}
+                                        className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
+                                        <Edit2 size={14} className="text-slate-400" /> Edit
+                                      </button>
+                                      <button onClick={() => handleArchive(student)}
+                                        className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-orange-600 hover:bg-orange-50 flex items-center gap-2">
+                                        <Archive size={14} className="text-orange-400" /> Archive
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button onClick={() => handleRestore(student)}
+                                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-green-600 hover:bg-green-50 flex items-center gap-2">
+                                      <RefreshCw size={14} className="text-green-500" /> Restore
+                                    </button>
+                                  )}
+                                  <div className="h-px bg-slate-100 my-1 mx-2" />
+                                  <button onClick={() => handleDelete(student)}
+                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2">
+                                    <Trash2 size={14} /> Delete
                                   </button>
                                 </>
-                              ) : (
-                                <button onClick={() => handleRestore(student)}
-                                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-green-600 hover:bg-green-50 flex items-center gap-2">
-                                  <RefreshCw size={14} className="text-green-500" /> Restore
-                                </button>
                               )}
-                              <div className="h-px bg-slate-100 my-1 mx-2" />
-                              <button onClick={() => handleDelete(student)}
-                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2">
-                                <Trash2 size={14} /> Delete
-                              </button>
                             </div>
                           </>
                         )}

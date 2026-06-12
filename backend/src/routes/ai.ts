@@ -235,35 +235,66 @@ router.post('/parent-update', requireAuth, requireFeature('ai'), async (req: Aut
   if (!student_id) return sendError(res, 'student_id required', 400);
 
   try {
-    const [
-      { data: student }, 
-      { data: attendance }, 
-      { data: progress }
-    ] = await Promise.all([
-      req.supabase!.from('students').select('*, coaches(name), batches(name)').eq('id', student_id).eq('academy_id', academyId).single(),
-      req.supabase!.from('attendance').select('status').eq('student_id', student_id).eq('academy_id', academyId),
-      req.supabase!.from('student_curriculum_progress').select('*, curriculum_modules(title)').eq('student_id', student_id)
-    ]);
+    const student = await req.supabase!
+      .from('students')
+      .select('*, coaches(name), batches(name)')
+      .eq('id', student_id)
+      .eq('academy_id', academyId)
+      .single()
+      .then(res => res.data);
 
     if (!student) return sendError(res, 'Student not found', 404);
+
+    const [
+      { data: attendance },
+      { data: syllabus },
+      { data: payments },
+      { data: assignments },
+      { data: completions }
+    ] = await Promise.all([
+      req.supabase!.from('attendance').select('status, date').eq('student_id', student_id).eq('academy_id', academyId),
+      student.batch_id 
+        ? req.supabase!.from('batch_syllabus').select('topic, completed_at').eq('batch_id', student.batch_id).eq('academy_id', academyId).eq('status', 'COMPLETED')
+        : Promise.resolve({ data: [] }),
+      req.supabase!.from('payments').select('amount, status, due_date').eq('student_id', student_id).eq('academy_id', academyId),
+      student.batch_id
+        ? req.supabase!.from('assignments').select('id, title, due_date').or(`batch_id.eq.${student.batch_id},student_id.eq.${student_id}`).eq('academy_id', academyId)
+        : req.supabase!.from('assignments').select('id, title, due_date').eq('student_id', student_id).eq('academy_id', academyId),
+      req.supabase!.from('assignment_completions').select('assignment_id, completed_at, score').eq('student_id', student_id).eq('academy_id', academyId)
+    ]);
 
     const total = attendance?.length || 0;
     const present = attendance?.filter((a: any) => a.status === 'PRESENT').length || 0;
     const attPct = total > 0 ? Math.round((present / total) * 100) : 0;
-    const completedModules = progress?.filter(p => p.status === 'completed').map(p => p.curriculum_modules?.title) || [];
+    const completedSyllabus = syllabus?.map((s: any) => s.topic) || [];
 
-    const prompt = `You are a helpful, empathetic Chess Academy Coach. Write a encouraging, professional 3-paragraph narrative progress update for the parent of ${student.name} (${student.parent_name || 'Parent'}).
+    const completedPayments = payments?.filter((p: any) => p.status === 'COMPLETED') || [];
+    const pendingPayments = payments?.filter((p: any) => p.status === 'PENDING' || p.status === 'OVERDUE') || [];
+    const totalPaidAmount = completedPayments.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+    const totalPendingAmount = pendingPayments.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+
+    const completedAssignmentIds = new Set(completions?.map((c: any) => c.assignment_id) || []);
+    const totalAssignmentsCount = assignments?.length || 0;
+    const completedAssignmentsCount = assignments?.filter((a: any) => completedAssignmentIds.has(a.id)).length || 0;
+    const completedAssignmentNames = assignments?.filter((a: any) => completedAssignmentIds.has(a.id)).map((a: any) => a.title) || [];
+    const pendingAssignmentNames = assignments?.filter((a: any) => !completedAssignmentIds.has(a.id)).map((a: any) => a.title) || [];
+
+    const prompt = `You are a helpful, empathetic Chess Academy Coach. Write an encouraging, professional 3-paragraph narrative progress update for the parent of ${student.name} (${student.parent_name || 'Parent'}).
     
     Data for context:
-    - Attendance: ${attPct}% (${present}/${total} sessions)
-    - Curriculum Progress: Completed ${completedModules.length} modules (${completedModules.slice(-3).join(', ')}...)
+    - Attendance: ${attPct}% (${present}/${total} sessions present)
+    - Completed Batch Syllabus Topics: ${completedSyllabus.length > 0 ? completedSyllabus.join(', ') : 'None recorded yet'}
+    - Homework/Assignments Completion: ${completedAssignmentsCount}/${totalAssignmentsCount} completed
+      * Completed assignments: ${completedAssignmentNames.slice(-3).join(', ') || 'None'}
+      * Pending assignments: ${pendingAssignmentNames.slice(-3).join(', ') || 'None'}
+    - Fee Status: Paid ₹${totalPaidAmount} (Completed transactions: ${completedPayments.length}), Pending ₹${totalPendingAmount} (Pending/Overdue transactions: ${pendingPayments.length})
     - Current Lichess Blitz Rating: ${student.lichess_rating_blitz || 'N/A'}
     - Current Lichess Puzzle Rating: ${student.lichess_rating_puzzle || 'N/A'}
     - Coach Feedback: ${student.internal_notes || 'Focusing well during games.'}
 
     Structure the update strictly into 3 paragraphs:
     1. Greeting & Engagement: Comment on their attendance and general enthusiasm in class.
-    2. Technical Growth: Explain the progress in curriculum modules and how their Lichess ratings reflect their improving tactical/strategic depth.
+    2. Technical Growth: Explain the progress in syllabus topics/homework and how their Lichess ratings reflect their improving tactical/strategic depth. Keep fees mention extremely professional and secondary, if mentioned at all, or focus purely on scheduling/attendance alignment.
     3. Future Focus: Suggest a specific area for improvement and end with a high-energy, encouraging sign-off.
     
     Style: Professional but warm. Sign off as "Coach ${student.coaches?.name || 'at the Academy'}".
@@ -312,21 +343,68 @@ router.post('/generate-report', requireAuth, requireFeature('ai'), async (req: A
   if (!student_id) return sendError(res, 'student_id required', 400);
 
   try {
-    const [
-      { data: student }, 
-      { data: attendance }, 
-      { data: performance },
-      { data: assignments }
-    ] = await Promise.all([
-      req.supabase!.from('students').select('*, coaches(name), batches(name)').eq('id', student_id).eq('academy_id', academyId).single(),
-      req.supabase!.from('attendance').select('status, date').eq('student_id', student_id).eq('academy_id', academyId).order('date', { ascending: false }).limit(20),
-      req.supabase!.from('performance').select('rating, remarks, assessment_date').eq('student_id', student_id).eq('academy_id', academyId).order('assessment_date', { ascending: false }).limit(5),
-      req.supabase!.from('assignments').select('title, assignment_type, created_at').eq('academy_id', academyId).limit(10)
-    ]);
+    const student = await req.supabase!
+      .from('students')
+      .select('*, coaches(name), batches(name)')
+      .eq('id', student_id)
+      .eq('academy_id', academyId)
+      .single()
+      .then(res => res.data);
 
     if (!student) return sendError(res, 'Student not found', 404);
 
-    const prompt = `Generate a bi-monthly chess progress report for student ${student.name}. Return ONLY valid JSON.`;
+    const [
+      { data: attendance },
+      { data: syllabus },
+      { data: payments },
+      { data: assignments },
+      { data: completions }
+    ] = await Promise.all([
+      req.supabase!.from('attendance').select('status, date').eq('student_id', student_id).eq('academy_id', academyId),
+      student.batch_id 
+        ? req.supabase!.from('batch_syllabus').select('topic, completed_at').eq('batch_id', student.batch_id).eq('academy_id', academyId).eq('status', 'COMPLETED')
+        : Promise.resolve({ data: [] }),
+      req.supabase!.from('payments').select('amount, status, due_date').eq('student_id', student_id).eq('academy_id', academyId),
+      student.batch_id
+        ? req.supabase!.from('assignments').select('id, title, due_date').or(`batch_id.eq.${student.batch_id},student_id.eq.${student_id}`).eq('academy_id', academyId)
+        : req.supabase!.from('assignments').select('id, title, due_date').eq('student_id', student_id).eq('academy_id', academyId),
+      req.supabase!.from('assignment_completions').select('assignment_id, completed_at, score').eq('student_id', student_id).eq('academy_id', academyId)
+    ]);
+
+    const total = attendance?.length || 0;
+    const present = attendance?.filter((a: any) => a.status === 'PRESENT').length || 0;
+    const attPct = total > 0 ? Math.round((present / total) * 100) : 0;
+    const completedSyllabus = syllabus?.map((s: any) => s.topic) || [];
+
+    const completedPayments = payments?.filter((p: any) => p.status === 'COMPLETED') || [];
+    const pendingPayments = payments?.filter((p: any) => p.status === 'PENDING' || p.status === 'OVERDUE') || [];
+    const totalPaidAmount = completedPayments.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+    const totalPendingAmount = pendingPayments.reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+
+    const completedAssignmentIds = new Set(completions?.map((c: any) => c.assignment_id) || []);
+    const totalAssignmentsCount = assignments?.length || 0;
+    const completedAssignmentsCount = assignments?.filter((a: any) => completedAssignmentIds.has(a.id)).length || 0;
+    const completedAssignmentNames = assignments?.filter((a: any) => completedAssignmentIds.has(a.id)).map((a: any) => a.title) || [];
+
+    const prompt = `Generate a bi-monthly chess progress report for student ${student.name}. 
+    
+    Student Data:
+    - Attendance: ${attPct}% (${present}/${total} sessions)
+    - Completed Batch Syllabus Topics: ${completedSyllabus.join(', ') || 'None'}
+    - Homework/Assignments: Completed ${completedAssignmentsCount}/${totalAssignmentsCount} (${completedAssignmentNames.join(', ') || 'None'})
+    - Fees status: Paid: ₹${totalPaidAmount}, Pending: ₹${totalPendingAmount}
+    - Lichess Blitz: ${student.lichess_rating_blitz || 'N/A'}, Puzzle: ${student.lichess_rating_puzzle || 'N/A'}
+    
+    Return ONLY a valid JSON object matching this structure:
+    {
+      "summary": "1-2 sentence overall summary of the student's behavior and performance",
+      "attendance_rate": "${attPct}%",
+      "syllabus_progress": "Summary of completed topics: ${completedSyllabus.slice(-3).join(', ') || 'None'}",
+      "homework_completion": "${completedAssignmentsCount}/${totalAssignmentsCount} assignments",
+      "lichess_stats": "Blitz: ${student.lichess_rating_blitz || 'N/A'}, Puzzles: ${student.lichess_rating_puzzle || 'N/A'}",
+      "fees_status": "Paid: ₹${totalPaidAmount}, Pending: ₹${totalPendingAmount}",
+      "recommendations": "Proactive chess coaching tips for the next month"
+    }`;
 
     const raw = await callGemini(prompt);
     const jsonMatch = raw.match(/\{[\s\S]*\}/);

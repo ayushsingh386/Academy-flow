@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Settings, Save, Globe, Loader2, User as UserIcon, Palette, Users, 
   Shield, CreditCard, Bell, Database, Trash2, Layout, Upload, 
-  ExternalLink, AlertTriangle, Clock, Mail, 
+  AlertTriangle, Clock, Mail, 
   History, Download, RefreshCcw, 
   Smartphone, Hash, Key, UserPlus, ShieldCheck, MoreVertical, Edit2, PenTool, Phone, Star, Archive, RefreshCw
 } from 'lucide-react';
@@ -45,8 +45,6 @@ const SETTINGS_TABS = [
   { id: 'billing', label: 'Billing', icon: CreditCard, roles: ['Owner'], permission: 'Academy Plan' },
   { id: 'notifications', label: 'Notifications', icon: Bell, roles: ['Owner', 'Admin', 'Coach', 'Sales Person'] },
   { id: 'preferences', label: 'Preferences', icon: Database, roles: ['Owner', 'Admin'] },
-  { id: 'integrations', label: 'Integrations', icon: Key, roles: ['Owner', 'Admin', 'Coach'] },
-  { id: 'domain', label: 'Domain', icon: Globe, roles: ['Owner'] },
   { id: 'danger', label: 'Danger Zone', icon: AlertTriangle, roles: ['Owner'] },
 ];
 
@@ -131,37 +129,7 @@ const SettingsPage: React.FC = () => {
     new_password: ''
   });
 
-  const [calendlyOrgUrl, setCalendlyOrgUrl] = useState('');
-  const [calendlyLink, setCalendlyLink] = useState('');
 
-  const fetchCalendlyConfig = useCallback(async () => {
-    try {
-      const res = await fetchWithAuth('/calendly/config');
-      if (res) {
-        setCalendlyOrgUrl(res.calendly_org_url || '');
-        setCalendlyLink(res.calendly_link || '');
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  const handleCalendlySave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      await fetchWithAuth('/calendly/config', {
-        method: 'PUT',
-        body: JSON.stringify({
-          calendly_org_url: calendlyOrgUrl,
-          calendly_link: calendlyLink
-        })
-      });
-      toast('Calendly config saved', 'success');
-    } catch (err: any) {
-      toast(err.message || 'Update failed', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Staff Management State
   const [staffList, setStaffList] = useState<Staff[]>([]);
@@ -240,8 +208,7 @@ const SettingsPage: React.FC = () => {
 
     if (activeTab === 'users') fetchStaffData();
     if (activeTab === 'security') fetchSecurityLogs();
-    if (activeTab === 'integrations') fetchCalendlyConfig();
-  }, [academy, user, activeTab, fetchStaffData, fetchSecurityLogs, fetchCalendlyConfig]);
+  }, [academy, user, activeTab, fetchStaffData, fetchSecurityLogs]);
 
   // Real-time Theme Preview
   useEffect(() => {
@@ -360,21 +327,7 @@ const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleSlugUpdate = async () => {
-    setLoading(true);
-    try {
-      await fetchWithAuth('/academies/settings/slug', {
-        method: 'PATCH',
-        body: JSON.stringify({ slug: academyData.slug })
-      });
-      await refreshAcademy();
-      toast('URL updated successfully', 'success');
-    } catch (err: any) {
-      toast(err.message || 'Update failed', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
+  
 
   const handleDangerAction = async (action: 'reset' | 'delete') => {
     const confirmText = action === 'reset' ? 'RESET MY DATA' : 'DELETE ACADEMY';
@@ -1042,101 +995,7 @@ const SettingsPage: React.FC = () => {
                 </div>
               )}
 
-              {/* INTEGRATIONS TAB */}
-              {activeTab === 'integrations' && (
-                <div className="p-6 md:p-10 space-y-12">
-                  <form onSubmit={handleCalendlySave} className="space-y-12">
-                    <div className="space-y-6">
-                      <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-50 pb-2 flex items-center gap-2">
-                        <Key size={14} /> Calendly Integration Settings
-                      </h3>
-                      
-                      {(role === 'Owner' || role === 'Admin') && (
-                        <div className="space-y-4">
-                          <p className="text-xs text-gray-500 uppercase leading-relaxed font-bold tracking-tight">
-                            Configure organization-level Calendly URL for Round Robin scheduling or unified academy trial bookings.
-                          </p>
-                          <Input 
-                            label="Calendly Organization Booking URL" 
-                            value={calendlyOrgUrl} 
-                            onChange={v => setCalendlyOrgUrl(v)} 
-                            placeholder="https://calendly.com/your-academy"
-                          />
-                        </div>
-                      )}
 
-                      {role === 'Coach' && (
-                        <div className="space-y-4">
-                          <p className="text-xs text-gray-500 uppercase leading-relaxed font-bold tracking-tight">
-                            Connect your personal Calendly scheduling link. This link will be used when bookings trials or demos with you.
-                          </p>
-                          <Input 
-                            label="Personal Calendly Booking URL" 
-                            value={calendlyLink} 
-                            onChange={v => setCalendlyLink(v)} 
-                            placeholder="https://calendly.com/your-name/demo"
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex justify-end pt-8 border-t border-gray-50">
-                      <button disabled={loading} type="submit" className="flex items-center gap-2 px-8 py-3 bg-primary text-white rounded-2xl font-bold hover:bg-primary/90 transition-all shadow-lg active:scale-95 disabled:opacity-50">
-                        {loading ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
-                        Save Integration
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              )}
-
-              {/* DOMAIN TAB */}
-              {activeTab === 'domain' && (
-                <div className="p-6 md:p-10 space-y-12">
-                   <div className="space-y-10">
-                      <div className="bg-slate-900 rounded-[2.5rem] p-10 text-white relative overflow-hidden shadow-2xl">
-                        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 blur-[100px] rounded-full -mr-24 -mt-24" />
-                        <label className="text-[10px] font-black text-primary/60 uppercase tracking-[0.3em]">Active Workspace URL</label>
-                        <div className="text-3xl font-black mt-4 flex items-center gap-4 italic tracking-tighter">
-                           {academyData.slug || 'academy'}.academyflow.com
-                           <div className="p-2 bg-white/10 rounded-xl hover:bg-white/20 transition-colors cursor-pointer">
-                              <ExternalLink size={20} className="text-primary/60" />
-                           </div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-6">
-                        <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1 flex items-center gap-2">
-                           <PenTool size={14} /> Subdomain Management
-                        </label>
-                        <div className="flex flex-col md:flex-row gap-4">
-                           <div className="flex-1 relative">
-                              <input 
-                                value={academyData.slug} 
-                                onChange={e => setAcademyData({...academyData, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')})}
-                                className="w-full pl-6 pr-44 py-4 bg-gray-50 border border-gray-100 rounded-2xl font-black text-sm outline-none focus:bg-white focus:ring-4 focus:ring-primary/5 transition-all" 
-                              />
-                              <div className="absolute right-6 top-1/2 -translate-y-1/2 text-gray-400 font-black text-[10px] uppercase tracking-widest bg-white px-3 py-1 rounded-lg border border-gray-100">.academyflow.com</div>
-                           </div>
-                           <button onClick={handleSlugUpdate} disabled={loading} className="px-10 py-4 bg-slate-900 text-white rounded-2xl font-black text-[11px] uppercase tracking-[0.2em] hover:bg-slate-800 transition-all active:scale-95 shadow-xl shadow-slate-900/10">
-                              Revise URL
-                           </button>
-                        </div>
-                        <div className="flex items-start gap-4 p-6 bg-amber-50 rounded-3xl border border-amber-100">
-                           <div className="p-2 bg-amber-100 rounded-xl">
-                              <AlertTriangle size={20} className="text-amber-600" />
-                           </div>
-                           <div className="space-y-1">
-                              <p className="text-xs font-black text-amber-700 uppercase tracking-tight">Critical Domain Action</p>
-                              <p className="text-[11px] font-bold text-amber-600 uppercase leading-relaxed tracking-tight opacity-80">
-                                 Changing your workspace URL will immediately invalidate all current staff sessions. Every team member must re-authenticate using the new address.
-                              </p>
-                           </div>
-                        </div>
-                      </div>
-                   </div>
-                </div>
-              )}
 
               {/* DANGER ZONE TAB */}
               {activeTab === 'danger' && (

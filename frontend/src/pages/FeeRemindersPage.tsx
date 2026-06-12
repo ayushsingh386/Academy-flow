@@ -6,7 +6,8 @@ import { cn } from '../lib/utils';
 import { 
   Send, AlertCircle, Clock, Calendar, Search, 
   Plus, Trash2, Edit, RefreshCw, MoreVertical, 
-  CheckCircle, List, Phone, Mail, User, Users, Info, X
+  CheckCircle, List, Phone, Mail, User, Users, Info, X,
+  Download, SlidersHorizontal
 } from 'lucide-react';
 
 interface StudentEnrollment {
@@ -19,8 +20,16 @@ interface StudentEnrollment {
   fee_due_date: string;
   fee_paid: boolean;
   fee_paid_at: string | null;
+  student_id?: string | null;
+  level?: string | null;
+  branch_id?: string | null;
+  coach_id?: string | null;
+  enrolling_person?: string | null;
   enrolled_at: string;
   updated_at: string;
+  student?: { id: string; name: string };
+  branch?: { id: string; name: string };
+  coach?: { id: string; name: string };
 }
 
 interface ReminderLog {
@@ -56,6 +65,19 @@ const FeeRemindersPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  // New Filter States
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterProgram, setFilterProgram] = useState('');
+  const [filterBranchId, setFilterBranchId] = useState('');
+  const [filterLevel, setFilterLevel] = useState('');
+  const [filterDueDateFrom, setFilterDueDateFrom] = useState('');
+  const [filterDueDateTo, setFilterDueDateTo] = useState('');
+
+  const [filterLogStatus, setFilterLogStatus] = useState<'ALL' | 'SENT' | 'FAILED'>('ALL');
+  const [filterLogType, setFilterLogType] = useState<string>('ALL');
+  const [filterLogDateFrom, setFilterLogDateFrom] = useState('');
+  const [filterLogDateTo, setFilterLogDateTo] = useState('');
+
   // Modals state
   const [isEnrollmentModalOpen, setIsEnrollmentModalOpen] = useState(false);
   const [editingEnrollment, setEditingEnrollment] = useState<StudentEnrollment | null>(null);
@@ -66,6 +88,7 @@ const FeeRemindersPage: React.FC = () => {
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
 
   // Form states
+  const [formStudentId, setFormStudentId] = useState('');
   const [formName, setFormName] = useState('');
   const [formMobile, setFormMobile] = useState('');
   const [formEmail, setFormEmail] = useState('');
@@ -73,6 +96,15 @@ const FeeRemindersPage: React.FC = () => {
   const [formAmount, setFormAmount] = useState('');
   const [formDueDate, setFormDueDate] = useState('');
   const [formPaid, setFormPaid] = useState(false);
+  const [formLevel, setFormLevel] = useState('');
+  const [formBranchId, setFormBranchId] = useState('');
+  const [formCoachId, setFormCoachId] = useState('');
+  const [formEnrollingPerson, setFormEnrollingPerson] = useState('');
+
+  // Dropdown relations state
+  const [dbStudents, setDbStudents] = useState<any[]>([]);
+  const [dbBranches, setDbBranches] = useState<any[]>([]);
+  const [dbCoaches, setDbCoaches] = useState<any[]>([]);
   
   // Manual trigger state
   const [manualReminderType, setManualReminderType] = useState<'7_days' | '3_days' | 'due_today' | 'overdue'>('due_today');
@@ -114,10 +146,25 @@ const FeeRemindersPage: React.FC = () => {
     }
   }, [toast]);
 
+  const loadRelations = useCallback(async () => {
+    try {
+      const [stdData, branchData, coachData] = await Promise.all([
+        fetchWithAuth('/students'),
+        fetchWithAuth('/branches'),
+        fetchWithAuth('/coaches')
+      ]);
+      setDbStudents((stdData || []).filter((s: any) => !s.is_archived));
+      setDbBranches(branchData || []);
+      setDbCoaches(coachData || []);
+    } catch (err: any) {
+      console.error('Failed to load relations:', err);
+    }
+  }, []);
+
   const refreshData = async () => {
     if (!academy) return;
     setRefreshing(true);
-    await Promise.all([loadStats(), loadEnrollments(), loadLogs()]);
+    await Promise.all([loadStats(), loadEnrollments(), loadLogs(), loadRelations()]);
     setRefreshing(false);
   };
 
@@ -143,7 +190,12 @@ const FeeRemindersPage: React.FC = () => {
       program: formProgram,
       fee_amount: Number(formAmount),
       fee_due_date: formDueDate,
-      fee_paid: formPaid
+      fee_paid: formPaid,
+      student_id: formStudentId || null,
+      level: formLevel || null,
+      branch_id: formBranchId || null,
+      coach_id: formCoachId || null,
+      enrolling_person: formEnrollingPerson || null
     };
 
     try {
@@ -170,6 +222,7 @@ const FeeRemindersPage: React.FC = () => {
   // Open Edit Enrollment Modal
   const openEditModal = (enrollment: StudentEnrollment) => {
     setEditingEnrollment(enrollment);
+    setFormStudentId(enrollment.student_id || '');
     setFormName(enrollment.student_name);
     setFormMobile(enrollment.mobile);
     setFormEmail(enrollment.email || '');
@@ -177,6 +230,10 @@ const FeeRemindersPage: React.FC = () => {
     setFormAmount(String(enrollment.fee_amount));
     setFormDueDate(enrollment.fee_due_date);
     setFormPaid(enrollment.fee_paid);
+    setFormLevel(enrollment.level || '');
+    setFormBranchId(enrollment.branch_id || '');
+    setFormCoachId(enrollment.coach_id || '');
+    setFormEnrollingPerson(enrollment.enrolling_person || '');
     setIsEnrollmentModalOpen(true);
     setActiveMenuId(null);
   };
@@ -184,6 +241,7 @@ const FeeRemindersPage: React.FC = () => {
   // Open Add Modal
   const openAddModal = () => {
     setEditingEnrollment(null);
+    setFormStudentId('');
     setFormName('');
     setFormMobile('');
     setFormEmail('');
@@ -191,6 +249,10 @@ const FeeRemindersPage: React.FC = () => {
     setFormAmount('');
     setFormDueDate(new Date().toISOString().split('T')[0]);
     setFormPaid(false);
+    setFormLevel('');
+    setFormBranchId('');
+    setFormCoachId('');
+    setFormEnrollingPerson('');
     setIsEnrollmentModalOpen(true);
     setActiveMenuId(null);
   };
@@ -259,16 +321,121 @@ const FeeRemindersPage: React.FC = () => {
 
     // 2. Status match
     const today = new Date().toISOString().split('T')[0];
-    if (enrollmentFilter === 'PAID') return e.fee_paid;
-    if (enrollmentFilter === 'UNPAID') return !e.fee_paid;
-    if (enrollmentFilter === 'OVERDUE') return !e.fee_paid && e.fee_due_date < today;
+    if (enrollmentFilter === 'PAID' && !e.fee_paid) return false;
+    if (enrollmentFilter === 'UNPAID' && e.fee_paid) return false;
+    if (enrollmentFilter === 'OVERDUE' && (e.fee_paid || e.fee_due_date >= today)) return false;
+
+    // 3. Program filter
+    if (filterProgram && e.program !== filterProgram) return false;
+
+    // 4. Branch filter
+    if (filterBranchId && e.branch_id !== filterBranchId) return false;
+
+    // 5. Level filter
+    if (filterLevel && e.level !== filterLevel) return false;
+
+    // 6. Date Range filter
+    if (filterDueDateFrom && e.fee_due_date < filterDueDateFrom) return false;
+    if (filterDueDateTo && e.fee_due_date > filterDueDateTo) return false;
+
     return true;
   });
 
   const filteredLogs = logs.filter(l => {
-    return l.student_name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-           l.mobile.includes(searchTerm);
+    // 1. Search term match
+    const matchSearch = l.student_name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                        l.mobile.includes(searchTerm);
+    if (!matchSearch) return false;
+
+    // 2. Status filter
+    if (filterLogStatus === 'SENT' && l.status !== 'sent') return false;
+    if (filterLogStatus === 'FAILED' && l.status !== 'failed') return false;
+
+    // 3. Reminder type filter
+    if (filterLogType !== 'ALL' && l.reminder_type !== filterLogType) return false;
+
+    // 4. Date range filter
+    if (filterLogDateFrom) {
+      const logDate = new Date(l.sent_at).toISOString().split('T')[0];
+      if (logDate < filterLogDateFrom) return false;
+    }
+    if (filterLogDateTo) {
+      const logDate = new Date(l.sent_at).toISOString().split('T')[0];
+      if (logDate > filterLogDateTo) return false;
+    }
+
+    return true;
   });
+
+  const clearFilters = () => {
+    setFilterProgram('');
+    setFilterBranchId('');
+    setFilterLevel('');
+    setFilterDueDateFrom('');
+    setFilterDueDateTo('');
+    setFilterLogStatus('ALL');
+    setFilterLogType('ALL');
+    setFilterLogDateFrom('');
+    setFilterLogDateTo('');
+  };
+
+  const hasActiveFilters = activeTab === 'enrollments'
+    ? (!!filterProgram || !!filterBranchId || !!filterLevel || !!filterDueDateFrom || !!filterDueDateTo)
+    : (filterLogStatus !== 'ALL' || filterLogType !== 'ALL' || !!filterLogDateFrom || !!filterLogDateTo);
+
+  const exportEnrollmentsToCSV = () => {
+    const headers = ['Student Name', 'Mobile', 'Email', 'Program', 'Level', 'Branch', 'Coach', 'Fee Amount', 'Due Date', 'Status', 'Enrolling Person'];
+    const rows = filteredEnrollments.map(e => [
+      e.student_name,
+      e.mobile,
+      e.email || '',
+      e.program,
+      e.level || '',
+      e.branch?.name || '',
+      e.coach?.name || '',
+      e.fee_amount,
+      e.fee_due_date,
+      e.fee_paid ? 'Paid' : (e.fee_due_date < new Date().toISOString().split('T')[0] ? 'Overdue' : 'Unpaid'),
+      e.enrolling_person || ''
+    ]);
+
+    const csvContent = "data:text/csv;charset=utf-8," 
+      + [headers.join(','), ...rows.map(r => r.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))].join('\n');
+    
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `fee_enrollments_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast('Enrollments exported to CSV successfully.', 'success');
+  };
+
+  const exportLogsToCSV = () => {
+    const headers = ['Student Name', 'Mobile', 'Reminder Type', 'Status', 'WhatsApp Message ID', 'Details', 'Sent At'];
+    const rows = filteredLogs.map(l => [
+      l.student_name,
+      l.mobile,
+      getReminderLabel(l.reminder_type),
+      l.status,
+      l.whatsapp_message_id || 'N/A',
+      l.error_message || 'Delivered successfully',
+      new Date(l.sent_at).toLocaleString('en-IN')
+    ]);
+
+    const csvContent = "data:text/csv;charset=utf-8," 
+      + [headers.join(','), ...rows.map(r => r.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))].join('\n');
+    
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `fee_reminder_logs_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast('Notification logs exported to CSV successfully.', 'success');
+  };
 
   const getReminderLabel = (type: string) => {
     switch (type) {
@@ -277,6 +444,20 @@ const FeeRemindersPage: React.FC = () => {
       case 'due_today': return 'Due Today';
       case 'overdue': return 'Overdue';
       default: return type;
+    }
+  };
+
+  const getLevelBadge = (level: string | null | undefined) => {
+    switch (level) {
+      case 'Beginner': return 'bg-blue-50 border-blue-100 text-blue-700';
+      case 'Adv Beginner': return 'bg-cyan-50 border-cyan-100 text-cyan-700';
+      case 'Intermediate': return 'bg-indigo-50 border-indigo-100 text-indigo-700';
+      case 'Semi-Advance': return 'bg-violet-50 border-violet-100 text-violet-700';
+      case 'Advance-A': return 'bg-purple-50 border-purple-100 text-purple-700';
+      case 'Advance-B': return 'bg-fuchsia-50 border-fuchsia-100 text-fuchsia-700';
+      case 'Expert': return 'bg-pink-50 border-pink-100 text-pink-700';
+      case 'Master': return 'bg-rose-50 border-rose-100 text-rose-700';
+      default: return 'bg-slate-50 border-slate-100 text-slate-700';
     }
   };
 
@@ -357,42 +538,213 @@ const FeeRemindersPage: React.FC = () => {
         </div>
 
         {/* Compact Controls */}
-        <div className="p-3 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
-          {activeTab === 'enrollments' ? (
-            <div className="flex gap-1 p-1 bg-slate-200/50 rounded-lg w-full sm:w-auto">
-              {(['ALL', 'PAID', 'UNPAID', 'OVERDUE'] as const).map(filter => (
-                <button
-                  key={filter}
-                  onClick={() => setEnrollmentFilter(filter)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all flex-1 sm:flex-none text-center",
-                    enrollmentFilter === filter 
-                      ? "bg-white text-blue-600 shadow-sm" 
-                      : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
-                  )}
-                >
-                  {filter}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="text-slate-500 text-xs font-medium flex items-center gap-1.5 py-1.5">
-              <Info size={13} className="text-slate-400" />
-              Showing message history synced to Google Sheets in real time.
-            </div>
-          )}
+        <div className="p-3 border-b border-slate-100 bg-slate-50/50 flex flex-col lg:flex-row items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+            {activeTab === 'enrollments' ? (
+              <div className="flex gap-1 p-1 bg-slate-200/50 rounded-lg w-full sm:w-auto">
+                {(['ALL', 'PAID', 'UNPAID', 'OVERDUE'] as const).map(filter => (
+                  <button
+                    key={filter}
+                    onClick={() => setEnrollmentFilter(filter)}
+                    className={cn(
+                      "px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all flex-1 sm:flex-none text-center",
+                      enrollmentFilter === filter 
+                        ? "bg-white text-blue-600 shadow-sm" 
+                        : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
+                    )}
+                  >
+                    {filter}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="text-slate-500 text-xs font-medium flex items-center gap-1.5 py-1.5">
+                <Info size={13} className="text-slate-400" />
+                Showing message history synced to Google Sheets in real time.
+              </div>
+            )}
+          </div>
 
-          <div className="relative w-full sm:w-64 group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500" size={14} />
-            <input
-              type="text"
-              placeholder={activeTab === 'enrollments' ? "Search student or mobile..." : "Search log by student..."}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium placeholder:text-slate-400"
-            />
+          <div className="flex items-center gap-2 w-full lg:w-auto justify-end">
+            <div className="relative w-full sm:w-64 group">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500" size={14} />
+              <input
+                type="text"
+                placeholder={activeTab === 'enrollments' ? "Search student or mobile..." : "Search log by student..."}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium placeholder:text-slate-400"
+              />
+            </div>
+
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold shadow-sm transition-all relative",
+                showFilters || hasActiveFilters
+                  ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              )}
+            >
+              <SlidersHorizontal size={13} />
+              <span>Filters</span>
+              {hasActiveFilters && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-blue-600 rounded-full border-2 border-white" />
+              )}
+            </button>
+
+            <button
+              onClick={activeTab === 'enrollments' ? exportEnrollmentsToCSV : exportLogsToCSV}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-semibold shadow-sm transition-all"
+              title="Export to CSV"
+            >
+              <Download size={13} />
+              <span className="hidden sm:inline">Export</span>
+            </button>
           </div>
         </div>
+
+        {/* Collapsible Filter Panel */}
+        {showFilters && (
+          <div className="p-4 border-b border-slate-100 bg-slate-50/30 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 items-end transition-all animate-in slide-in-from-top-3 duration-250">
+            {activeTab === 'enrollments' ? (
+              <>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Program</label>
+                  <select
+                    value={filterProgram}
+                    onChange={(e) => setFilterProgram(e.target.value)}
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 font-semibold text-slate-600"
+                  >
+                    <option value="">All Programs</option>
+                    <option value="Online Group Class">Online Group Class</option>
+                    <option value="Online One on One Class">Online One on One Class</option>
+                    <option value="Offline Group Class">Offline Group Class</option>
+                    <option value="Offline One on One Class">Offline One on One Class</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Branch</label>
+                  <select
+                    value={filterBranchId}
+                    onChange={(e) => setFilterBranchId(e.target.value)}
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 font-semibold text-slate-600"
+                  >
+                    <option value="">All Branches</option>
+                    {dbBranches.map((b: any) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Level</label>
+                  <select
+                    value={filterLevel}
+                    onChange={(e) => setFilterLevel(e.target.value)}
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 font-semibold text-slate-600"
+                  >
+                    <option value="">All Levels</option>
+                    <option value="Beginner">Beginner</option>
+                    <option value="Adv Beginner">Adv Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Semi-Advance">Semi-Advance</option>
+                    <option value="Advance-A">Advance-A</option>
+                    <option value="Advance-B">Advance-B</option>
+                    <option value="Expert">Expert</option>
+                    <option value="Master">Master</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Due From</label>
+                  <input
+                    type="date"
+                    value={filterDueDateFrom}
+                    onChange={(e) => setFilterDueDateFrom(e.target.value)}
+                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 font-semibold text-slate-600 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Due To</label>
+                  <input
+                    type="date"
+                    value={filterDueDateTo}
+                    onChange={(e) => setFilterDueDateTo(e.target.value)}
+                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 font-semibold text-slate-600 font-mono"
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Status</label>
+                  <select
+                    value={filterLogStatus}
+                    onChange={(e) => setFilterLogStatus(e.target.value as any)}
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 font-semibold text-slate-600"
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="SENT">Sent</option>
+                    <option value="FAILED">Failed</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Reminder Type</label>
+                  <select
+                    value={filterLogType}
+                    onChange={(e) => setFilterLogType(e.target.value)}
+                    className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 font-semibold text-slate-600"
+                  >
+                    <option value="ALL">All Types</option>
+                    <option value="7_days">7 Days Warning</option>
+                    <option value="3_days">3 Days Warning</option>
+                    <option value="due_today">Due Today</option>
+                    <option value="overdue">Overdue Notice</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sent From</label>
+                  <input
+                    type="date"
+                    value={filterLogDateFrom}
+                    onChange={(e) => setFilterLogDateFrom(e.target.value)}
+                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 font-semibold text-slate-600 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider mb-1">Sent To</label>
+                  <input
+                    type="date"
+                    value={filterLogDateTo}
+                    onChange={(e) => setFilterLogDateTo(e.target.value)}
+                    className="w-full px-2 py-1 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 font-semibold text-slate-600 font-mono"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end">
+                  {/* Empty grid item for alignment on desktop, clear button takes 5th slot */}
+                </div>
+              </>
+            )}
+
+            {hasActiveFilters && (
+              <div className="col-span-full flex justify-end">
+                <button
+                  onClick={clearFilters}
+                  className="px-3 py-1 rounded border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 text-[10px] font-bold transition-all"
+                >
+                  Clear All Filters
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Data List */}
         <div className="min-h-[350px]">
@@ -448,7 +800,14 @@ const FeeRemindersPage: React.FC = () => {
                                 <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 shrink-0 font-bold text-xs">
                                   {student.student_name.charAt(0).toUpperCase()}
                                 </div>
-                                <span className="text-xs font-semibold text-slate-900">{student.student_name}</span>
+                                <div className="flex flex-col">
+                                  <span className="text-xs font-semibold text-slate-900">{student.student_name}</span>
+                                  {student.level && (
+                                    <span className={cn("inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-wider border mt-0.5 w-fit", getLevelBadge(student.level))}>
+                                      {student.level}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </td>
                             <td className="px-5 py-3.5">
@@ -463,12 +822,32 @@ const FeeRemindersPage: React.FC = () => {
                                     {student.email}
                                   </span>
                                 )}
+                                {student.enrolling_person && (
+                                  <span className="text-[9px] text-slate-500 font-medium flex items-center gap-1">
+                                    <User size={10} className="text-slate-400" />
+                                    Enrolled by: {student.enrolling_person}
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="px-5 py-3.5">
-                              <span className="text-xs font-semibold text-slate-600 bg-slate-100/75 border border-slate-200/50 px-2 py-0.5 rounded-md">
-                                {student.program}
-                              </span>
+                              <div className="flex flex-col gap-1">
+                                <span className="text-xs font-semibold text-slate-600 bg-slate-100/75 border border-slate-200/50 px-2 py-0.5 rounded-md w-fit">
+                                  {student.program}
+                                </span>
+                                <div className="flex flex-wrap gap-1 items-center">
+                                  {student.branch && (
+                                    <span className="text-[9px] font-medium text-slate-500 bg-slate-50 px-1 py-0.25 rounded border border-slate-100">
+                                      Branch: {student.branch.name}
+                                    </span>
+                                  )}
+                                  {student.coach && (
+                                    <span className="text-[9px] font-medium text-slate-500 bg-slate-50 px-1 py-0.25 rounded border border-slate-100">
+                                      Coach: {student.coach.name}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
                             </td>
                             <td className="px-5 py-3.5 text-xs font-bold text-slate-900">
                               ₹{Number(student.fee_amount).toLocaleString('en-IN')}
@@ -570,8 +949,29 @@ const FeeRemindersPage: React.FC = () => {
                               {student.student_name.charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <h4 className="text-xs font-bold text-slate-900 truncate">{student.student_name}</h4>
+                              <div className="flex items-center gap-1 flex-wrap">
+                                <h4 className="text-xs font-bold text-slate-900 truncate">{student.student_name}</h4>
+                                {student.level && (
+                                  <span className={cn("inline-flex items-center px-1.5 py-0.25 rounded text-[8px] font-bold uppercase tracking-wider border", getLevelBadge(student.level))}>
+                                    {student.level}
+                                  </span>
+                                )}
+                              </div>
                               <p className="text-[10px] font-semibold text-slate-500 truncate">{student.program}</p>
+                              {(student.branch || student.coach) && (
+                                <div className="flex gap-1 mt-0.5 flex-wrap">
+                                  {student.branch && (
+                                    <span className="text-[9px] font-medium text-slate-500 bg-slate-50 px-1 py-0.25 rounded border border-slate-100">
+                                      {student.branch.name}
+                                    </span>
+                                  )}
+                                  {student.coach && (
+                                    <span className="text-[9px] font-medium text-slate-500 bg-slate-50 px-1 py-0.25 rounded border border-slate-100">
+                                      {student.coach.name}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           </div>
                           
@@ -643,6 +1043,12 @@ const FeeRemindersPage: React.FC = () => {
                             <span className="flex items-center gap-1.5 text-slate-500">
                               <Mail size={10} className="text-slate-400" />
                               {student.email}
+                            </span>
+                          )}
+                          {student.enrolling_person && (
+                            <span className="flex items-center gap-1.5 text-slate-500 font-medium">
+                              <User size={10} className="text-slate-400" />
+                              Enrolled by: {student.enrolling_person}
                             </span>
                           )}
                         </div>
@@ -826,14 +1232,43 @@ const FeeRemindersPage: React.FC = () => {
                 </label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
-                  <input
-                    type="text"
+                  <select
                     required
-                    value={formName}
-                    onChange={(e) => setFormName(e.target.value)}
-                    placeholder="e.g. Ayush Singh"
-                    className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-medium placeholder:text-slate-400"
-                  />
+                    value={formStudentId}
+                    onChange={(e) => {
+                      const selectedId = e.target.value;
+                      setFormStudentId(selectedId);
+                      const std = dbStudents.find(s => s.id === selectedId);
+                      if (std) {
+                        setFormName(std.name || '');
+                        setFormMobile(std.phone || '');
+                        setFormEmail(std.email || '');
+                        setFormLevel(std.level || 'Beginner');
+                        setFormBranchId(std.branch_id || '');
+                        setFormCoachId(std.coach_id || '');
+                      } else {
+                        setFormName('');
+                        setFormMobile('');
+                        setFormEmail('');
+                        setFormLevel('Beginner');
+                        setFormBranchId('');
+                        setFormCoachId('');
+                      }
+                    }}
+                    className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-semibold text-slate-700"
+                  >
+                    <option value="">Select Enrolled Student</option>
+                    {dbStudents.map((std: any) => (
+                      <option key={std.id} value={std.id}>
+                        {std.name}
+                      </option>
+                    ))}
+                    {editingEnrollment && editingEnrollment.student_id && !dbStudents.some(s => s.id === editingEnrollment.student_id) && (
+                      <option value={editingEnrollment.student_id}>
+                        {editingEnrollment.student_name}
+                      </option>
+                    )}
+                  </select>
                 </div>
               </div>
 
@@ -873,18 +1308,83 @@ const FeeRemindersPage: React.FC = () => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  Program <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formProgram}
-                  onChange={(e) => setFormProgram(e.target.value)}
-                  placeholder="e.g. Beginner Chess Batch A"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-medium placeholder:text-slate-400"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Program <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    required
+                    value={formProgram}
+                    onChange={(e) => setFormProgram(e.target.value)}
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-semibold text-slate-700"
+                  >
+                    <option value="">Select Program</option>
+                    <option value="Online Group Class">Online Group Class</option>
+                    <option value="Online One on One Class">Online One on One Class</option>
+                    <option value="Offline Group Class">Offline Group Class</option>
+                    <option value="Offline One on One Class">Offline One on One Class</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Level
+                  </label>
+                  <select
+                    value={formLevel}
+                    onChange={(e) => setFormLevel(e.target.value)}
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-semibold text-slate-700"
+                  >
+                    <option value="">Select Level</option>
+                    <option value="Beginner">Beginner</option>
+                    <option value="Adv Beginner">Adv Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Semi-Advance">Semi-Advance</option>
+                    <option value="Advance-A">Advance-A</option>
+                    <option value="Advance-B">Advance-B</option>
+                    <option value="Expert">Expert</option>
+                    <option value="Master">Master</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Branch
+                  </label>
+                  <select
+                    value={formBranchId}
+                    onChange={(e) => setFormBranchId(e.target.value)}
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-semibold text-slate-700"
+                  >
+                    <option value="">Select Branch</option>
+                    {dbBranches.map((branch: any) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                    Coach
+                  </label>
+                  <select
+                    value={formCoachId}
+                    onChange={(e) => setFormCoachId(e.target.value)}
+                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-semibold text-slate-700"
+                  >
+                    <option value="">Select Coach</option>
+                    {dbCoaches.map((coach: any) => (
+                      <option key={coach.id} value={coach.id}>
+                        {coach.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -915,6 +1415,19 @@ const FeeRemindersPage: React.FC = () => {
                     className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-medium text-slate-700"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                  Enrolling Person
+                </label>
+                <input
+                  type="text"
+                  value={formEnrollingPerson}
+                  onChange={(e) => setFormEnrollingPerson(e.target.value)}
+                  placeholder="e.g. Parent Name or Admin Staff"
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-medium placeholder:text-slate-400"
+                />
               </div>
 
               <div className="flex items-center gap-2 pt-2 border-t border-slate-100">

@@ -12,11 +12,12 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   leadId: string;
+  isPage?: boolean;
 }
 
 type ActiveAction = null | 'demo' | 'lost' | 'whatsapp';
 
-const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
+const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) => {
   const { leads, updateLeadStage, addNote, logCall, refreshLeads } = useLeads();
   const [localLead, setLocalLead] = useState<Lead | null>(null);
 
@@ -488,42 +489,47 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
     </div>
   );
 
-  return (
-    <div className="fixed inset-0 z-50 flex lg:justify-end modal-backdrop bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300" data-lenis-prevent onClick={onClose}>
+  const containerClass = isPage
+    ? "w-full max-w-4xl bg-white rounded-[2.5rem] shadow-sm border border-slate-200 overflow-hidden mx-auto my-4 flex flex-col"
+    : "w-full lg:max-w-md h-full bg-white shadow-2xl flex flex-col border-l border-gray-200 transition-transform duration-300 ease-out modal-sheet";
+
+  const modalContent = (
+    <>
       <div
-        className="w-full lg:max-w-md h-full bg-white shadow-2xl flex flex-col border-l border-gray-200 transition-transform duration-300 ease-out modal-sheet"
+        className={containerClass}
         onClick={(e) => e.stopPropagation()}
-        data-lenis-prevent
+        {...(!isPage ? { 'data-lenis-prevent': true } : {})}
       >
-        {/* Header */}
-        <div className="shrink-0 bg-white/90 backdrop-blur border-b border-gray-100 z-10 px-6 py-4 flex justify-between items-start">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">{lead.studentName}</h2>
-            <div className="flex items-center gap-3 mt-1">
-              <p className="text-gray-500 font-medium text-sm">Parent: {lead.parentName}</p>
-              {(lead.student_age || lead.student_level) && (
-                <>
-                  <span className="w-1 h-1 rounded-full bg-gray-300"></span>
-                  <div className="flex items-center gap-2">
-                    {lead.student_age && (
-                      <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-tight rounded-md border border-blue-100">
-                        Age: {lead.student_age}
-                      </span>
-                    )}
-                    {lead.student_level && (
-                      <span className="px-2 py-0.5 bg-purple-50 text-purple-700 text-[10px] font-bold uppercase tracking-tight rounded-md border border-purple-100">
-                        {lead.student_level}
-                      </span>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
+      {/* Header */}
+      <div className="shrink-0 bg-white/90 backdrop-blur border-b border-gray-100 z-10 px-6 py-4 flex justify-between items-start">
+        <div>
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-900">{lead.studentName}</h2>
+          <div className="flex items-center gap-3 mt-1">
+            <p className="text-gray-500 font-medium text-sm">Parent: {lead.parentName}</p>
+            {(lead.student_age || lead.student_level) && (
+              <>
+                <span className="w-1 h-1 rounded-full bg-gray-300"></span>
+                <div className="flex items-center gap-2">
+                  {lead.student_age && (
+                    <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-tight rounded-md border border-blue-100">
+                      Age: {lead.student_age}
+                    </span>
+                  )}
+                  {lead.student_level && (
+                    <span className="px-2 py-0.5 bg-purple-50 text-purple-700 text-[10px] font-bold uppercase tracking-tight rounded-md border border-purple-100">
+                      {lead.student_level}
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-400 hover:text-gray-600">
-            <X size={20} />
-          </button>
         </div>
+        <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-400 hover:text-gray-600">
+          <X size={20} />
+        </button>
+      </div>
+
 
         <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8 pb-32 lg:pb-12">
 
@@ -851,6 +857,16 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId }) => {
         followUps={followUps}
         onRefresh={fetchFollowUps}
       />
+    </>
+  );
+
+  if (isPage) {
+    return modalContent;
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex lg:justify-end modal-backdrop bg-slate-900/60 backdrop-blur-sm transition-opacity duration-300" data-lenis-prevent onClick={onClose}>
+      {modalContent}
     </div>
   );
 };

@@ -79,6 +79,7 @@ export interface Student {
   created_at: string;
   last_ai_report?: string;
   report_generated_at?: string;
+  batch_id?: string;
 }
 
 export interface Payment {

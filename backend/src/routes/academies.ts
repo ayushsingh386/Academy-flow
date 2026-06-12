@@ -30,11 +30,12 @@ const AcademySettingsSchema = z.object({
   razorpay_key_id: z.string().optional().nullable(),
   razorpay_key_secret: z.string().optional().nullable(),
   payment_gateway_preference: z.enum(['SWIPE', 'RAZORPAY']).optional(),
+  attendance_risk_threshold_percent: z.number().min(0).max(100).optional(),
 });
 
 const ProvisionAcademySchema = z.object({
   name: z.string().min(2),
-  website: z.string().url().or(z.literal('')).optional().nullable(),
+  website: z.string().regex(/^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/).or(z.literal('')).optional().nullable(),
   address: z.string().optional(),
 });
 
@@ -108,7 +109,8 @@ router.put('/settings', requireAuth, requireRole(['Admin']), async (req: AuthReq
       academy_name, logo_url, contact_number, academy_address, 
       academy_website, description, primary_color, secondary_color,
       timezone, date_format, notification_prefs, branding_settings,
-      swipe_api_key, razorpay_key_id, razorpay_key_secret, payment_gateway_preference
+      swipe_api_key, razorpay_key_id, razorpay_key_secret, payment_gateway_preference,
+      attendance_risk_threshold_percent
     } = validation.data;
 
     const updateData: Record<string, any> = {
@@ -131,6 +133,7 @@ router.put('/settings', requireAuth, requireRole(['Admin']), async (req: AuthReq
     if (razorpay_key_id !== undefined) updateData.razorpay_key_id = razorpay_key_id;
     if (razorpay_key_secret !== undefined) updateData.razorpay_key_secret = razorpay_key_secret;
     if (payment_gateway_preference !== undefined) updateData.payment_gateway_preference = payment_gateway_preference;
+    if (attendance_risk_threshold_percent !== undefined) updateData.attendance_risk_threshold_percent = attendance_risk_threshold_percent;
 
     const { data, error } = await req.supabase!
       .from('academies')

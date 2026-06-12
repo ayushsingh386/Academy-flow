@@ -82,7 +82,7 @@ const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, edit
             setAvailabilityConflict(res.reason || 'Coach is not available at this time');
             // Fetch both suggestions and alternative coaches in parallel
             const [suggs, avails] = await Promise.all([
-              fetchWithAuth(`/coaches/${formData.coach_id}/suggestions`).catch(() => []),
+              fetchWithAuth(`/coaches/${formData.coach_id}/suggestions?time=${formData.scheduled_at}`).catch(() => []),
               fetchWithAuth(`/coaches/available-at-time?time=${formData.scheduled_at}`).catch(() => [])
             ]);
             setSuggestions(suggs || []);
@@ -195,49 +195,79 @@ const ScheduleDemoModal: React.FC<ScheduleModalProps> = ({ isOpen, onClose, edit
                   </div>
                 </div>
 
-                {availabilityConflict && suggestions.length > 0 && (
-                  <div className="p-4 bg-indigo-50 border border-indigo-100 rounded-[1.5rem] w-full text-left">
-                    <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider mb-2 flex items-center gap-1.5 text-left">
-                      <CheckCircle size={12} className="text-indigo-600" /> Smart Suggestions
-                    </p>
-                    <div className="grid grid-cols-1 gap-1.5">
-                      {suggestions.map((s, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            const d = new Date(s);
-                            const localVal = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-                            setFormData(prev => ({ ...prev, scheduled_at: localVal }));
-                          }}
-                          className="text-[10px] font-bold text-indigo-600 bg-white border border-indigo-200 py-2 px-3 rounded-xl hover:bg-indigo-600 hover:text-white transition-all text-left flex justify-between items-center"
-                        >
-                          {new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                          <span className="text-[8px] uppercase opacity-70">Use this slot →</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {availabilityConflict && (
+                  <div className="space-y-3 w-full">
+                    {suggestions.length > 0 ? (
+                      <div className="p-4 bg-indigo-50 border border-indigo-100 rounded-[1.5rem] w-full text-left">
+                        <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider mb-1 flex items-center gap-1.5 text-left">
+                          <Clock size={12} className="text-indigo-600" /> Adjust Time (Recommended)
+                        </p>
+                        <p className="text-[10px] text-slate-500 mb-3 font-medium">
+                          The coach is busy at the selected time, but has other available slots today:
+                        </p>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          {suggestions.map((s, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                const d = new Date(s);
+                                const localVal = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                                setFormData(prev => ({ ...prev, scheduled_at: localVal }));
+                              }}
+                              className="text-[10px] font-bold text-indigo-600 bg-white border border-indigo-200 py-2 px-3 rounded-xl hover:bg-indigo-600 hover:text-white transition-all text-left flex justify-between items-center"
+                            >
+                              {new Date(s).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                              <span className="text-[8px] uppercase opacity-70">Use this slot →</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-4 bg-rose-50 border border-rose-100 rounded-[1.5rem] w-full text-left">
+                        <p className="text-[10px] font-bold text-rose-700 uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                          <AlertCircle size={12} className="text-rose-600" /> Coach Unavailable Today
+                        </p>
+                        <p className="text-[10px] text-slate-500 font-medium">
+                          This coach has no other available slots marked for today.
+                        </p>
+                      </div>
+                    )}
 
-                {availabilityConflict && availableCoaches.length > 0 && (
-                  <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-[1.5rem] w-full text-left">
-                    <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-2 flex items-center gap-1.5 text-left">
-                      <Users size={12} className="text-emerald-600" /> Alternative Available Coaches
-                    </p>
-                    <div className="grid grid-cols-1 gap-1.5">
-                      {availableCoaches.map((c: any) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => setFormData(prev => ({ ...prev, coach_id: c.id }))}
-                          className="text-[10px] font-bold text-emerald-600 bg-white border border-emerald-200 py-2 px-3 rounded-xl hover:bg-emerald-600 hover:text-white transition-all text-left flex justify-between items-center"
-                        >
-                          {c.name}
-                          <span className="text-[8px] uppercase opacity-70">Assign Coach →</span>
-                        </button>
-                      ))}
-                    </div>
+                    {availableCoaches.length > 0 ? (
+                      <div className="p-4 bg-emerald-50 border border-emerald-100 rounded-[1.5rem] w-full text-left">
+                        <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1 flex items-center gap-1.5 text-left">
+                          <Users size={12} className="text-emerald-600" /> Change Coach
+                        </p>
+                        <p className="text-[10px] text-slate-500 mb-3 font-medium">
+                          These coaches are available at your selected date and time:
+                        </p>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          {availableCoaches.map((c: any) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => setFormData(prev => ({ ...prev, coach_id: c.id }))}
+                              className="text-[10px] font-bold text-emerald-600 bg-white border border-emerald-200 py-2 px-3 rounded-xl hover:bg-emerald-600 hover:text-white transition-all text-left flex justify-between items-center"
+                            >
+                              {c.name}
+                              <span className="text-[8px] uppercase opacity-70">Assign Coach →</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      suggestions.length === 0 && (
+                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-[1.5rem] w-full text-left">
+                          <p className="text-[10px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                            <X size={12} className="text-slate-500" /> No Alternative Coaches
+                          </p>
+                          <p className="text-[10px] text-slate-400 font-medium">
+                            No other coaches have marked availability for this date and time.
+                          </p>
+                        </div>
+                      )
+                    )}
                   </div>
                 )}
               </div>
