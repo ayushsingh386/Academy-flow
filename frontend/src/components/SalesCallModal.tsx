@@ -1,6 +1,6 @@
  
 import React, { useState, useCallback } from 'react';
-import { X, Phone, Calendar, ThumbsDown, Search, Clock, CheckCircle, Loader2 } from 'lucide-react';
+import { X, Phone, Calendar, ThumbsDown, Clock, CheckCircle, Loader2 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 
@@ -12,14 +12,14 @@ interface Props {
   onSuccess: (outcome: string) => void;
 }
 
-type Outcome = 'DEMO_SCHEDULED' | 'CALL_NOT_RECEIVED' | 'NOT_INTERESTED' | 'OTHER_OPTIONS' | 'SCHEDULE_FOLLOW_UP';
+type Outcome = 'DEMO_SCHEDULING' | 'FOLLOW_UP_NEEDED' | 'NOT_INTERESTED' | 'TALK_LATER' | 'DEMO_DONE_CLASS_LATER';
 
 const OUTCOME_CONFIG: Record<Outcome, { label: string; desc: string; color: string; bg: string; icon: React.ElementType }> = {
-  DEMO_SCHEDULED:    { label: 'Demo Scheduled',           desc: 'Lead agreed — schedule a demo class',            color: 'text-blue-700',   bg: 'bg-blue-50 border-blue-200',    icon: Calendar },
-  CALL_NOT_RECEIVED: { label: 'Call Not Received',        desc: 'No answer — auto follow-ups will be created',   color: 'text-amber-700',  bg: 'bg-amber-50 border-amber-200',  icon: Phone },
-  NOT_INTERESTED:    { label: 'Not Interested',           desc: 'Lead declined — capture reason & close',        color: 'text-red-700',    bg: 'bg-red-50 border-red-200',      icon: ThumbsDown },
-  OTHER_OPTIONS:     { label: 'Looking for Other Options', desc: 'Evaluating — schedule re-contact & track',     color: 'text-purple-700', bg: 'bg-purple-50 border-purple-200', icon: Search },
-  SCHEDULE_FOLLOW_UP:{ label: 'Schedule Follow Up',       desc: 'Schedule a specific follow-up date and time',    color: 'text-indigo-700', bg: 'bg-indigo-50 border-indigo-200',icon: Clock },
+  DEMO_SCHEDULING:       { label: 'Demo Scheduling',          desc: 'Lead agreed — schedule a demo class',            color: 'text-purple-700', bg: 'bg-purple-50 border-purple-200', icon: Calendar },
+  FOLLOW_UP_NEEDED:      { label: 'Follow Up Needed',         desc: 'No answer or requested follow up',               color: 'text-amber-700',  bg: 'bg-amber-50 border-amber-200',  icon: Phone },
+  NOT_INTERESTED:        { label: 'Not Interested (Lost)',    desc: 'Lead declined — capture reason & close',         color: 'text-red-700',    bg: 'bg-red-50 border-red-200',      icon: ThumbsDown },
+  TALK_LATER:            { label: 'Talk Later',               desc: 'Evaluating — schedule re-contact',               color: 'text-orange-700', bg: 'bg-orange-50 border-orange-200', icon: Clock },
+  DEMO_DONE_CLASS_LATER: { label: 'Demo Done - Class Later',  desc: 'Demo done but want class after some duration',   color: 'text-indigo-700', bg: 'bg-indigo-50 border-indigo-200',icon: CheckCircle },
 };
 
 const NOT_INTERESTED_REASONS = [
@@ -33,31 +33,17 @@ const SalesCallModal: React.FC<Props> = ({ isOpen, onClose, leadId, leadName, on
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
-  // Not Interested fields
-  const [niReason, setNiReason] = useState('');
-  const [niNotes, setNiNotes] = useState('');
-  const [niReengage, setNiReengage] = useState('');
-
-  // Other Options fields
-  const [ooCompetitor, setOoCompetitor] = useState('');
-  const [ooFollowUp, setOoFollowUp] = useState('');
-  const [ooNotes, setOoNotes] = useState('');
-
-  // CNR notes
-  const [cnrNotes, setCnrNotes] = useState('');
-
-  // Follow-up fields
-  const [sfuDate, setSfuDate] = useState('');
-  const [sfuNotes, setSfuNotes] = useState('');
+  // Detail fields
+  const [notes, setNotes] = useState('');
+  const [reason, setReason] = useState('');
+  const [followUpDate, setFollowUpDate] = useState('');
 
   const reset = useCallback(() => {
     setStep('select');
     setSelectedOutcome(null);
-    
-    setNiReason(''); setNiNotes(''); setNiReengage('');
-    setOoCompetitor(''); setOoFollowUp(''); setOoNotes('');
-    setCnrNotes('');
-    setSfuDate(''); setSfuNotes('');
+    setNotes('');
+    setReason('');
+    setFollowUpDate('');
   }, []);
 
   if (!isOpen) return null;
@@ -65,52 +51,38 @@ const SalesCallModal: React.FC<Props> = ({ isOpen, onClose, leadId, leadName, on
   const handleSelectOutcome = (o: Outcome) => {
     setSelectedOutcome(o);
     setStep('detail');
-    
   };
 
   const handleSubmit = async () => {
     if (!selectedOutcome) return;
     setLoading(true);
-    
 
     try {
-      if (selectedOutcome === 'DEMO_SCHEDULED') {
-        await fetchWithAuth(`/leads/${leadId}/call-outcome`, {
-          method: 'POST', body: JSON.stringify({ outcome: 'DEMO_SCHEDULED', notes: 'Demo scheduled' })
-        });
-
-      } else if (selectedOutcome === 'CALL_NOT_RECEIVED') {
-        await fetchWithAuth(`/leads/${leadId}/call-outcome`, {
-          method: 'POST', body: JSON.stringify({ outcome: 'CALL_NOT_RECEIVED', notes: cnrNotes })
-        });
-        // Auto-create follow-up series
-        await fetchWithAuth('/follow-ups/auto', {
-          method: 'POST', body: JSON.stringify({ lead_id: leadId })
-        });
-
-      } else if (selectedOutcome === 'NOT_INTERESTED') {
+      if (selectedOutcome === 'NOT_INTERESTED') {
         await fetchWithAuth(`/leads/${leadId}/mark-not-interested`, {
           method: 'POST',
           body: JSON.stringify({
-            reason: niReason, notes: niNotes,
-            re_engage_after: niReengage || null,
-            re_engage_possible: !!niReengage
+            reason: reason, notes: notes,
+            re_engage_after: followUpDate || null,
+            re_engage_possible: !!followUpDate
           })
         });
-
-      } else if (selectedOutcome === 'OTHER_OPTIONS') {
-        await fetchWithAuth(`/leads/${leadId}/other-options`, {
-          method: 'POST',
+      } else {
+        // Generic call outcome update that updates stage
+        await fetchWithAuth(`/leads/${leadId}`, {
+          method: 'PUT',
           body: JSON.stringify({
-            competitor_notes: ooCompetitor,
-            follow_up_after: ooFollowUp || null,
-            re_contact_notes: ooNotes
+            stage: selectedOutcome,
+            follow_up_note: notes,
+            next_follow_up_at: followUpDate || null,
+            last_contacted_at: new Date().toISOString()
           })
         });
-
-      } else if (selectedOutcome === 'SCHEDULE_FOLLOW_UP') {
-        await fetchWithAuth(`/leads/${leadId}/callback`, {
-          method: 'POST', body: JSON.stringify({ callbackDate: sfuDate, note: sfuNotes })
+        
+        // Log call activity separately
+        await fetchWithAuth('/activities/call', {
+          method: 'POST',
+          body: JSON.stringify({ lead_id: leadId, call_notes: `${OUTCOME_CONFIG[selectedOutcome].label}. ${notes}` })
         });
       }
 
@@ -181,26 +153,39 @@ const SalesCallModal: React.FC<Props> = ({ isOpen, onClose, leadId, leadName, on
                 <span className={`font-bold text-sm ${cfg.color}`}>{cfg.label}</span>
               </div>
 
-              {/* DEMO_SCHEDULED — no extra fields needed, just confirm */}
-              {selectedOutcome === 'DEMO_SCHEDULED' && (
-                <div className="p-4 bg-blue-50 rounded-xl text-sm text-blue-700 font-medium">
-                  ✅ Lead stage will be updated to <strong>Demo</strong>. Proceed to schedule the demo session.
+              {/* DEMO_SCHEDULING */}
+              {selectedOutcome === 'DEMO_SCHEDULING' && (
+                <div className="space-y-3">
+                  <div className="p-4 bg-purple-50 rounded-xl text-sm text-purple-700 font-medium">
+                    ✅ Lead stage will be updated to <strong>Demo Scheduling</strong>.
+                  </div>
+                  <textarea placeholder="Notes (optional)..." rows={2}
+                    className="w-full p-3 border border-gray-200 rounded-xl text-sm resize-none focus:ring-2 focus:ring-purple-400 outline-none"
+                    value={notes} onChange={e => setNotes(e.target.value)}
+                  />
                 </div>
               )}
 
-              {/* CALL_NOT_RECEIVED */}
-              {selectedOutcome === 'CALL_NOT_RECEIVED' && (
+              {/* FOLLOW_UP_NEEDED or TALK_LATER or DEMO_DONE_CLASS_LATER */}
+              {['FOLLOW_UP_NEEDED', 'TALK_LATER', 'DEMO_DONE_CLASS_LATER'].includes(selectedOutcome) && (
                 <div className="space-y-3">
-                  <div className="p-3 bg-amber-50 border border-amber-100 rounded-xl text-xs text-amber-700 font-medium flex items-start gap-2">
+                  <div className={`p-3 border rounded-xl text-xs font-medium flex items-start gap-2 ${cfg.bg} ${cfg.color}`}>
                     <Clock size={14} className="mt-0.5 shrink-0" />
-                    Auto follow-up reminders will be scheduled for Day 2, 5, 7, and 20.
+                    Please set a follow-up date for this lead.
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Follow-up date *</label>
+                    <input type="date" value={followUpDate} onChange={e => setFollowUpDate(e.target.value)}
+                      min={new Date().toISOString().split('T')[0]}
+                      className="w-full p-3 border border-gray-200 rounded-xl text-sm font-medium focus:ring-2 outline-none"
+                    />
                   </div>
                   <textarea
-                    placeholder="Notes (optional)..."
+                    placeholder="Notes..."
                     rows={2}
-                    className="w-full p-3 border border-gray-200 rounded-xl text-sm resize-none focus:ring-2 focus:ring-amber-400 outline-none"
-                    value={cnrNotes}
-                    onChange={e => setCnrNotes(e.target.value)}
+                    className="w-full p-3 border border-gray-200 rounded-xl text-sm resize-none focus:ring-2 outline-none"
+                    value={notes}
+                    onChange={e => setNotes(e.target.value)}
                   />
                 </div>
               )}
@@ -211,8 +196,8 @@ const SalesCallModal: React.FC<Props> = ({ isOpen, onClose, leadId, leadName, on
                   <div>
                     <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Reason *</label>
                     <select
-                      value={niReason}
-                      onChange={e => setNiReason(e.target.value)}
+                      value={reason}
+                      onChange={e => setReason(e.target.value)}
                       className="w-full p-3 border border-gray-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-red-400 outline-none appearance-none bg-white"
                     >
                       <option value="">Select reason...</option>
@@ -223,64 +208,14 @@ const SalesCallModal: React.FC<Props> = ({ isOpen, onClose, leadId, leadName, on
                     <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Notes</label>
                     <textarea placeholder="Additional context..." rows={2}
                       className="w-full p-3 border border-gray-200 rounded-xl text-sm resize-none focus:ring-2 focus:ring-red-400 outline-none"
-                      value={niNotes} onChange={e => setNiNotes(e.target.value)}
+                      value={notes} onChange={e => setNotes(e.target.value)}
                     />
                   </div>
                   <div>
                     <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Re-engage after (optional)</label>
-                    <input type="date" value={niReengage} onChange={e => setNiReengage(e.target.value)}
+                    <input type="date" value={followUpDate} onChange={e => setFollowUpDate(e.target.value)}
                       min={new Date().toISOString().split('T')[0]}
                       className="w-full p-3 border border-gray-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-red-400 outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* OTHER_OPTIONS */}
-              {selectedOutcome === 'OTHER_OPTIONS' && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Competitor / Reason</label>
-                    <input type="text" placeholder="e.g. Thinking of ChessBase India online..."
-                      className="w-full p-3 border border-gray-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-purple-400 outline-none"
-                      value={ooCompetitor} onChange={e => setOoCompetitor(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Follow-up date</label>
-                    <input type="date" value={ooFollowUp} onChange={e => setOoFollowUp(e.target.value)}
-                      min={new Date().toISOString().split('T')[0]}
-                      className="w-full p-3 border border-gray-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-purple-400 outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Re-contact notes</label>
-                    <textarea placeholder="Strategy for follow-up..." rows={2}
-                      className="w-full p-3 border border-gray-200 rounded-xl text-sm resize-none focus:ring-2 focus:ring-purple-400 outline-none"
-                      value={ooNotes} onChange={e => setOoNotes(e.target.value)}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* SCHEDULE_FOLLOW_UP */}
-              {selectedOutcome === 'SCHEDULE_FOLLOW_UP' && (
-                <div className="space-y-3">
-                  <div className="p-3 bg-indigo-50 border border-indigo-100 rounded-xl text-xs text-indigo-700 font-medium">
-                    This will schedule a reminder task and update the lead's follow-up date.
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Date & Time *</label>
-                    <input type="datetime-local" value={sfuDate} onChange={e => setSfuDate(e.target.value)}
-                      min={new Date().toISOString().slice(0, 16)}
-                      className="w-full p-3 border border-gray-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-400 outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Notes (optional)</label>
-                    <textarea placeholder="Details about this follow-up..." rows={2}
-                      className="w-full p-3 border border-gray-200 rounded-xl text-sm resize-none focus:ring-2 focus:ring-indigo-400 outline-none"
-                      value={sfuNotes} onChange={e => setSfuNotes(e.target.value)}
                     />
                   </div>
                 </div>
@@ -298,7 +233,7 @@ const SalesCallModal: React.FC<Props> = ({ isOpen, onClose, leadId, leadName, on
             </button>
             <button
               onClick={handleSubmit}
-              disabled={loading || (selectedOutcome === 'NOT_INTERESTED' && !niReason) || (selectedOutcome === 'SCHEDULE_FOLLOW_UP' && !sfuDate)}
+              disabled={loading || (selectedOutcome === 'NOT_INTERESTED' && !reason) || (['FOLLOW_UP_NEEDED', 'TALK_LATER', 'DEMO_DONE_CLASS_LATER'].includes(selectedOutcome as any) && !followUpDate)}
               className="flex-1 py-3 bg-blue-600 text-white rounded-xl text-sm font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {loading ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle size={15} />}

@@ -10,7 +10,10 @@ import { fromZodError } from 'zod-validation-error';
 const router = Router();
 
 const CoachSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
+  first_name: z.string().min(1, 'First name is required').max(100),
+  middle_name: z.string().max(100).optional().nullable(),
+  last_name: z.string().min(1, 'Last name is required').max(100),
+  name: z.string().min(2, 'Name must be at least 2 characters').max(100).optional().nullable(),
   email: z.string().email('Invalid email address'),
   phone: z.string().regex(/^\+?[\d\s\-()]{10,20}$/, 'Invalid phone format').optional().nullable(),
   experience_years: z.coerce.number().min(0).max(60).optional().nullable(),
@@ -21,8 +24,19 @@ const CoachSchema = z.object({
   available_start_time: z.string().optional().nullable(),
   available_end_time: z.string().optional().nullable(),
   username: z.string().min(3, 'Username must be at least 3 characters').max(30).regex(/^[a-zA-Z0-9._-]+$/, 'Username can only contain letters, numbers, dots, underscores, and hyphens'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z.string().min(6, 'Password must be at least 6 characters').optional().nullable(),
   branch_id: z.string().uuid().optional().nullable(),
+  role: z.enum(['Admin', 'Manager', 'Coach', 'Student']).default('Coach'),
+  dob: z.string().max(50).optional().nullable(),
+  gender: z.string().max(50).optional().nullable(),
+  address_line1: z.string().optional().nullable(),
+  address_line2: z.string().optional().nullable(),
+  country: z.string().max(100).optional().nullable(),
+  province: z.string().max(100).optional().nullable(),
+  city: z.string().max(100).optional().nullable(),
+  postcode: z.string().max(20).optional().nullable(),
+  latitude: z.string().max(50).optional().nullable(),
+  longitude: z.string().max(50).optional().nullable(),
 });
 
 function parseTimeToMinutesHelper(timeStr: string): number {
@@ -63,11 +77,16 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     const { academyId } = req;
     const { data: coaches, error } = await req.supabase!
       .from('coaches')
-      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, calendly_link, created_at')
+      .select('*')
       .eq('academy_id', academyId)
       .eq('is_archived', false);
 
     if (error) throw error;
+
+    const { data: staffData } = await req.supabase!
+      .from('staff')
+      .select('username, role')
+      .eq('academy_id', academyId);
 
     const now = new Date();
     const dayOfWeek = now.getDay();
@@ -139,8 +158,11 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
       if (isAbsentToday) {
         currentStatus = 'Not Available';
       }
+
+      const staffMember = (staffData || []).find(s => s.username === coach.username);
+      const role = staffMember ? staffMember.role : 'Coach';
       
-      return { ...coach, availability_status: currentStatus };
+      return { ...coach, availability_status: currentStatus, role };
     });
 
     sendSuccess(res, enrichedCoaches);
@@ -155,12 +177,23 @@ router.get('/archived', requireAuth, async (req: AuthRequest, res: Response) => 
     const { academyId } = req;
     const { data: coaches, error } = await req.supabase!
       .from('coaches')
-      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, calendly_link, created_at')
+      .select('*')
       .eq('academy_id', academyId)
       .eq('is_archived', true);
 
     if (error) throw error;
-    sendSuccess(res, coaches || []);
+
+    const { data: staffData } = await req.supabase!
+      .from('staff')
+      .select('username, role')
+      .eq('academy_id', academyId);
+
+    const mappedCoaches = (coaches || []).map(coach => {
+      const staffMember = (staffData || []).find(s => s.username === coach.username);
+      return { ...coach, role: staffMember ? staffMember.role : 'Coach' };
+    });
+
+    sendSuccess(res, mappedCoaches);
   } catch (err: any) {
     sendError(res, err.message);
   }
@@ -175,23 +208,36 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
       return sendError(res, errorMessage, 400);
     }
 
-    const { name, email, phone, experience_years, specialization, time_slot, available_start_time, available_end_time, password, username } = val.data;
+    const { 
+      first_name, middle_name, last_name, email, phone, experience_years, 
+      specialization, time_slot, available_start_time, available_end_time, 
+      password, username, role, dob, gender, address_line1, address_line2, 
+      country, province, city, postcode, latitude, longitude, branch_id
+    } = val.data;
+
     const { academyId } = req;
     const authEmail = `${username.toLowerCase()}@coach.chesscrm.com`;
+    const finalPassword = password || Math.random().toString(36).substring(2, 12) + 'A1!';
+    const finalRole = role || 'Coach';
+    const name = [first_name, middle_name, last_name].filter(Boolean).join(' ');
 
     const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email: authEmail,
-      password,
+      password: finalPassword,
       email_confirm: true,
-      user_metadata: { role: 'Coach', academy_id: academyId },
-      app_metadata: { role: 'Coach', academy_id: academyId }
+      user_metadata: { role: finalRole, academy_id: academyId },
+      app_metadata: { role: finalRole, academy_id: academyId }
     });
     if (authError) throw authError;
 
     const { data, error } = await req.supabase!
       .from('coaches')
-      .insert([{ name, email, phone, experience_years, specialization, time_slot, username, academy_id: academyId }])
-      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id')
+      .insert([{ 
+        name, email, phone, experience_years, specialization, time_slot, username, academy_id: academyId,
+        first_name, middle_name, last_name, dob, gender, address_line1, address_line2,
+        country, province, city, postcode, latitude, longitude, branch_id
+      }])
+      .select('*')
       .single();
 
     if (error) {
@@ -207,13 +253,13 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
     }
 
     // 4. Sync to staff table for unified login
-    const password_hash = await bcrypt.hash(password, 10);
+    const password_hash = await bcrypt.hash(finalPassword, 10);
     await req.supabase!.from('staff').insert({
       academy_id: academyId,
       username: username.toLowerCase(),
       password_hash,
       full_name: name,
-      role: 'Coach',
+      role: finalRole,
       email: email.toLowerCase(),
       phone,
       experience_years: experience_years || 0,
@@ -221,7 +267,7 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
       is_active: true
     });
 
-    sendSuccess(res, data, 'Coach created', 201);
+    sendSuccess(res, { ...data, role: finalRole }, 'Coach created', 201);
   } catch (err: any) {
     sendError(res, err.message);
   }
@@ -231,23 +277,57 @@ router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
   try {
     const { id } = req.params;
     const { academyId } = req;
-    const { password, available_start_time, available_end_time, ...updates } = req.body;
+    const { password, available_start_time, available_end_time, role, ...updates } = req.body;
+
+    const { data: coach } = await req.supabase!.from('coaches').select('username, first_name, middle_name, last_name, name').match({ id, academy_id: academyId }).single();
+    if (!coach) return sendError(res, 'Coach not found', 404);
 
     if (password) {
-      const { data: coach } = await req.supabase!.from('coaches').select('username').match({ id, academy_id: academyId }).single();
-      if (coach) {
-        const { data: users } = await supabaseAdmin.auth.admin.listUsers();
-        const user = users.users.find(u => u.email === `${coach.username}@coach.chesscrm.com`);
-        if (user) await supabaseAdmin.auth.admin.updateUserById(user.id, { password });
-      }
+      const { data: users } = await supabaseAdmin.auth.admin.listUsers();
+      const user = users.users.find(u => u.email === `${coach.username}@coach.chesscrm.com`);
+      if (user) await supabaseAdmin.auth.admin.updateUserById(user.id, { password });
+
+      const password_hash = await bcrypt.hash(password, 10);
+      await req.supabase!.from('staff').update({ password_hash }).match({ username: coach.username, academy_id: academyId });
+    }
+
+    // Reconstruct name if any name components changed
+    if ('first_name' in updates || 'middle_name' in updates || 'last_name' in updates) {
+      const firstName = updates.first_name !== undefined ? updates.first_name : coach.first_name;
+      const middleName = updates.middle_name !== undefined ? updates.middle_name : coach.middle_name;
+      const lastName = updates.last_name !== undefined ? updates.last_name : coach.last_name;
+      updates.name = [firstName, middleName, lastName].filter(Boolean).join(' ');
     }
 
     const { data, error } = await req.supabase!.from('coaches')
       .update(updates)
       .match({ id, academy_id: academyId })
-      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id')
+      .select('*')
       .single();
     if (error) throw error;
+
+    if (role) {
+      await req.supabase!.from('staff').update({ role }).match({ username: coach.username, academy_id: academyId });
+      const { data: users } = await supabaseAdmin.auth.admin.listUsers();
+      const user = users.users.find(u => u.email === `${coach.username}@coach.chesscrm.com`);
+      if (user) {
+        await supabaseAdmin.auth.admin.updateUserById(user.id, {
+          user_metadata: { role, academy_id: academyId },
+          app_metadata: { role, academy_id: academyId }
+        });
+      }
+    }
+
+    // Update other fields in staff table
+    const staffUpdates: any = {};
+    if (data.name) staffUpdates.full_name = data.name;
+    if (data.email) staffUpdates.email = data.email;
+    if (data.phone) staffUpdates.phone = data.phone;
+    if (data.experience_years !== undefined) staffUpdates.experience_years = data.experience_years;
+    if (data.specialization !== undefined) staffUpdates.specialization = data.specialization;
+    if (Object.keys(staffUpdates).length > 0) {
+      await req.supabase!.from('staff').update(staffUpdates).match({ username: coach.username, academy_id: academyId });
+    }
 
     if (available_start_time && available_end_time) {
       await req.supabase!.from('coach_availability').delete().match({ coach_id: id, academy_id: academyId });
@@ -256,7 +336,7 @@ router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
       );
       await req.supabase!.from('coach_availability').insert(avails);
     }
-    sendSuccess(res, data);
+    sendSuccess(res, { ...data, role: role || 'Coach' });
   } catch (err: any) {
     sendError(res, err.message);
   }
@@ -266,13 +346,24 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
   try {
     const { id } = req.params;
     const { academyId } = req;
-    const { password, available_start_time, available_end_time, ...updates } = req.body;
+    const { password, available_start_time, available_end_time, role, ...updates } = req.body;
     
+    const { data: coach } = await req.supabase!.from('coaches').select('username, first_name, middle_name, last_name, name').match({ id, academy_id: academyId }).single();
+    if (!coach) return sendError(res, 'Coach not found', 404);
+
+    // Reconstruct name if name components present
+    if ('first_name' in updates || 'middle_name' in updates || 'last_name' in updates) {
+      const firstName = updates.first_name !== undefined ? updates.first_name : coach.first_name;
+      const middleName = updates.middle_name !== undefined ? updates.middle_name : coach.middle_name;
+      const lastName = updates.last_name !== undefined ? updates.last_name : coach.last_name;
+      updates.name = [firstName, middleName, lastName].filter(Boolean).join(' ');
+    }
+
     // 1. Update coaches table
     const { data, error } = await req.supabase!.from('coaches')
       .update(updates)
       .match({ id, academy_id: academyId })
-      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen')
+      .select('*')
       .single();
     
     if (error) throw error;
@@ -280,24 +371,37 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
     // 2. Update password in Supabase Auth if provided
     if (password) {
       const { data: users } = await supabaseAdmin.auth.admin.listUsers();
-      const user = users.users.find(u => u.email === `${data.username}@coach.chesscrm.com`);
+      const user = users.users.find(u => u.email === `${coach.username}@coach.chesscrm.com`);
       if (user) {
         await supabaseAdmin.auth.admin.updateUserById(user.id, { password });
       }
 
       // Also update password_hash in staff table
       const password_hash = await bcrypt.hash(password, 10);
-      await req.supabase!.from('staff').update({ password_hash }).match({ username: data.username, academy_id: academyId });
+      await req.supabase!.from('staff').update({ password_hash }).match({ username: coach.username, academy_id: academyId });
     }
 
     // Update other fields in staff table
-    await req.supabase!.from('staff').update({
+    const staffUpdates: any = {
       full_name: data.name,
       email: data.email,
       phone: data.phone,
       experience_years: data.experience_years,
       specialization: data.specialization
-    }).match({ username: data.username, academy_id: academyId });
+    };
+    if (role) {
+      staffUpdates.role = role;
+      
+      const { data: users } = await supabaseAdmin.auth.admin.listUsers();
+      const user = users.users.find(u => u.email === `${coach.username}@coach.chesscrm.com`);
+      if (user) {
+        await supabaseAdmin.auth.admin.updateUserById(user.id, {
+          user_metadata: { role, academy_id: academyId },
+          app_metadata: { role, academy_id: academyId }
+        });
+      }
+    }
+    await req.supabase!.from('staff').update(staffUpdates).match({ username: coach.username, academy_id: academyId });
 
     // 3. Update coach_availability if times provided
     if (available_start_time && available_end_time) {
@@ -309,7 +413,7 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
       await req.supabase!.from('coach_availability').insert(avails);
     }
 
-    sendSuccess(res, data);
+    sendSuccess(res, { ...data, role: role || 'Coach' });
   } catch (err: any) {
     sendError(res, err.message);
   }
@@ -378,6 +482,26 @@ router.patch('/:id/restore', requireAuth, requireRole('ADMIN'), async (req: Auth
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     sendError(res, message, 500);
+  }
+});
+
+router.post('/:id/send-link', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { academyId } = req;
+    const { data: coach } = await req.supabase!.from('coaches').select('username, email').match({ id, academy_id: academyId }).single();
+    if (!coach) return sendError(res, 'Coach not found', 404);
+    
+    const authEmail = `${coach.username.toLowerCase()}@coach.chesscrm.com`;
+    const { error } = await supabaseAdmin.auth.admin.generateLink({
+      type: 'recovery',
+      email: authEmail
+    });
+    if (error) throw error;
+    
+    sendSuccess(res, null, 'Sign-in link sent successfully');
+  } catch (err: any) {
+    sendError(res, err.message);
   }
 });
 
@@ -790,7 +914,7 @@ router.get('/:id/suggestions', requireAuth, async (req: AuthRequest, res: Respon
     }
 
     // Generate slots in 30-minute intervals
-    let checkDate = new Date(searchStart);
+    const checkDate = new Date(searchStart);
     // Align checkDate to a 30-minute mark
     if (checkDate.getMinutes() > 0 && checkDate.getMinutes() < 30) {
       checkDate.setMinutes(30, 0, 0);
@@ -891,7 +1015,7 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     
     // 1. Try to find by Coach ID directly
     let query = req.supabase!.from('coaches')
-      .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, calendly_link, created_at')
+      .select('*')
       .eq('id', id);
     
     if (role !== 'super_admin') {
@@ -903,29 +1027,35 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     if (coachError) throw coachError;
     
     if (coachData) {
+      const { data: staffData } = await req.supabase!
+        .from('staff')
+        .select('role')
+        .match({ username: coachData.username, academy_id: academyId })
+        .maybeSingle();
+      const actualRole = staffData ? staffData.role : 'Coach';
       const enriched = await enrichCoachObject(req.supabase!, coachData, academyId || '');
-      return sendSuccess(res, enriched);
+      return sendSuccess(res, { ...enriched, role: actualRole });
     }
 
     // 2. If not found, check if 'id' is actually a Staff ID
     // Look up staff to get username
     const { data: staffData } = await req.supabase!
       .from('staff')
-      .select('username')
+      .select('username, role')
       .eq('id', id)
       .maybeSingle();
 
     if (staffData) {
       const { data: coachByUsername, error: usernameError } = await req.supabase!
         .from('coaches')
-        .select('id, name, email, phone, specialization, experience_years, time_slot, username, academy_id, availability_status, is_frozen, calendly_link, created_at')
+        .select('*')
         .match({ username: staffData.username, academy_id: academyId })
         .maybeSingle();
       
       if (usernameError) throw usernameError;
       if (coachByUsername) {
         const enriched = await enrichCoachObject(req.supabase!, coachByUsername, academyId || '');
-        return sendSuccess(res, enriched);
+        return sendSuccess(res, { ...enriched, role: staffData.role });
       }
     }
 

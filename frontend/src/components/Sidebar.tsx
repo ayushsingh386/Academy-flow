@@ -5,43 +5,44 @@ import {
   PlusSquare, ChevronLeft, ChevronRight,
   Layers, IndianRupee, Crown, Send, PieChart, CheckCircle2, AlertTriangle,
   UserCheck, Magnet, ShieldCheck, LogOut, PlayCircle, Users, PenTool,
-  Calendar, Building2
+  Building2, Zap, FileText, CalendarDays
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 const NAV_ITEMS = [
   { to: '/dashboard',          icon: LayoutDashboard, label: 'Dashboard',      section: 'overview' },
   
-  // CRM & Growth
-  { to: '/leads',              icon: Magnet,          label: 'Leads',           section: 'crm' },
-  { to: '/demos',              icon: PlayCircle,      label: 'Demo Management', section: 'crm' },
+  // Growth
+  { to: '/leads',              icon: Magnet,          label: 'Leads',           section: 'growth' },
+  { to: '/demos',              icon: PlayCircle,      label: 'Demo Management', section: 'growth' },
+  { to: '/communications',     icon: Send,            label: 'Messages',       section: 'growth' },
+  
+  // Manage
+  { to: '/branches',           icon: Building2,       label: 'Branches',       section: 'manage' },
+  { to: '/levels',             icon: Zap,             label: 'Levels',         section: 'manage' },
+  { to: '/batches',            icon: Layers,          label: 'Batches',        section: 'manage' },
+  { to: '/managers',           icon: Users,           label: 'Managers',       section: 'manage' },
+  { to: '/coaches',            icon: UserCheck,       label: 'Coaches',        section: 'manage' },
+  { to: '/students',           icon: Users,           label: 'Students',       section: 'manage' },
+  { to: '/enrollments',        icon: FileText,        label: 'Enrollments',    section: 'manage' },
+  { to: '/sessions',           icon: CalendarDays,    label: 'Sessions',       section: 'manage' },
 
-  { to: '/communications',     icon: Send,            label: 'Messages',       section: 'crm' },
-  
-  // School Operations
-  { to: '/students',           icon: Users,           label: 'Students',        section: 'operations' },
-  { to: '/batches',            icon: Layers,          label: 'Batches',         section: 'operations' },
-  { to: '/attendance-monthly', icon: CheckCircle2,    label: 'Attendance',     section: 'operations' },
-  { to: '/assignments',        icon: PenTool,         label: 'Homework',       section: 'operations' },
-  
-  // Team & Management
-  { to: '/coaches',            icon: UserCheck,       label: 'Coaches',              section: 'team' },
-  { to: '/availability',       icon: Calendar,        label: 'Availability',         section: 'team' },
-  { to: '/settings?tab=users', icon: ShieldCheck,     label: 'Staff Members',        section: 'team' },
-  
-  // Accounts
+  // Reports
+  { to: '/reports',            icon: PieChart,        label: 'Reports',        section: 'reports' },
+
+  // Finance
   { to: '/payments',           icon: IndianRupee,     label: 'Fees & Payments', section: 'finance' },
   { to: '/admin/fee-reminders', icon: Send,            label: 'Fee Reminders',   section: 'finance' },
   { to: '/settings?tab=billing', icon: Crown,           label: 'Academy Plan',   section: 'finance' },
   
-  // Resources & Admin
-  { to: '/branches',           icon: Building2,       label: 'Branches',       section: 'admin' },
+  // Others
+  { to: '/assignments',        icon: PenTool,         label: 'Homework',       section: 'operations' },
+  { to: '/attendance-monthly', icon: CheckCircle2,    label: 'Attendance',     section: 'operations' },
   { to: '/syllabus',           icon: BookOpen,        label: 'Syllabus',       section: 'admin' },
-  { to: '/reports',            icon: PieChart,        label: 'Reports',        section: 'admin' },
   { to: '/emergency-log',      icon: AlertTriangle,   label: 'Emergency Logs', section: 'admin' },
   { to: '/extra-sessions',     icon: PlusSquare,      label: 'Extra Sessions',  section: 'admin' },
+  { to: '/settings?tab=users', icon: ShieldCheck,     label: 'Staff Members',   section: 'admin' },
 ] as const;
-
 
 interface SidebarProps {
   open: boolean;
@@ -69,7 +70,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
 
   const getNavLinkClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center rounded-lg transition-all group relative ${
-      collapsed ? 'justify-center p-2' : 'px-2.5 py-1.5 gap-2.5'
+      collapsed ? 'justify-center p-2' : 'px-3 py-2 gap-3'
     } ${
       isActive
         ? 'bg-primary text-white shadow-sm shadow-primary/20'
@@ -82,7 +83,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
   const renderSection = (label: string, items: readonly typeof NAV_ITEMS[number][]) => (
     <div className="pt-2 mt-1.5 border-t border-gray-100 first:pt-0 first:mt-0 first:border-0">
       {!collapsed && (
-        <p className="px-2.5 text-[8px] font-bold text-gray-400 uppercase tracking-widest mb-1">{label}</p>
+        <p className="px-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">{label}</p>
       )}
       <div className="space-y-0.5">
         {items.map((item) => (
@@ -93,9 +94,9 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
             title={collapsed ? item.label : undefined}
             aria-current={location.pathname === item.to ? "page" : undefined}
           >
-            <item.icon className="shrink-0" size={collapsed ? 16 : 14} strokeWidth={2.5} />
+            <item.icon className="shrink-0" size={collapsed ? 18 : 16} strokeWidth={2.5} />
             {!collapsed && (
-              <span className="text-xs font-semibold truncate">{item.label}</span>
+              <span className="text-sm font-semibold truncate">{item.label}</span>
             )}
             {/* Tooltip on collapsed */}
             {collapsed && (
@@ -118,7 +119,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
     if (role === 'super_admin') return true;
     
     // Explicitly hide Availability from Owners and Admins (it's for self-management by Coaches)
-    if ((role === 'Owner' || role === 'Admin') && item.label === 'Availability') return false;
+    if ((role === 'Owner' || role === 'Admin') && (item.label as string) === 'Availability') return false;
 
     if (role === 'Owner' || role === 'Admin') return true;
     
@@ -126,7 +127,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
     if (role === 'Coach' && item.label === 'Dashboard') return false;
     
     // Explicitly show Availability to Coaches
-    if (role === 'Coach' && item.label === 'Availability') return true;
+    if (role === 'Coach' && (item.label as string) === 'Availability') return true;
 
     const hasBasePermission = permissions.includes(item.label);
     const hasGranularPermission = permissions.some(p => p.startsWith(`${item.label}:`));
@@ -135,11 +136,12 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
   };
 
   const overview = NAV_ITEMS.filter(item => item.section === 'overview' && shouldShow(item));
-  const crm = NAV_ITEMS.filter(item => item.section === 'crm' && shouldShow(item));
+  const growth = NAV_ITEMS.filter(item => item.section === 'growth' && shouldShow(item));
+  const manage = NAV_ITEMS.filter(item => item.section === 'manage' && shouldShow(item));
   const operations = NAV_ITEMS.filter(item => item.section === 'operations' && shouldShow(item));
-  const team = NAV_ITEMS.filter(item => item.section === 'team' && shouldShow(item));
-  const admin = NAV_ITEMS.filter(item => item.section === 'admin' && shouldShow(item));
   const finance = NAV_ITEMS.filter(item => item.section === 'finance' && shouldShow(item));
+  const admin = NAV_ITEMS.filter(item => item.section === 'admin' && shouldShow(item));
+  const reports = NAV_ITEMS.filter(item => item.section === 'reports' && shouldShow(item));
 
   return (
     <>
@@ -160,7 +162,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           transform transition-all duration-300 ease-out
           md:sticky md:top-0 md:h-screen md:translate-x-0 md:flex md:shadow-none
           ${open ? 'translate-x-0' : '-translate-x-full'}
-          ${collapsed ? 'w-[64px]' : 'w-56 md:w-52'}
+          ${collapsed ? 'w-[64px]' : 'w-64 md:w-60'}
         `}
       >
         {/* Header */}
@@ -183,8 +185,8 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <h1 className="text-xs font-bold text-gray-900 tracking-tight leading-tight truncate max-w-[120px]">{academyName}</h1>
-                <p className="text-[8px] uppercase font-bold text-secondary tracking-widest mt-0.5">Management</p>
+                <h1 className="text-sm font-bold text-gray-900 tracking-tight leading-tight truncate max-w-[140px]">{academyName}</h1>
+                <p className="text-[10px] uppercase font-bold text-secondary tracking-widest mt-0.5">Management</p>
               </div>
             )}
           </div>
@@ -219,11 +221,12 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           className={`flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar pb-3 ${collapsed ? 'px-1.5 pt-1.5' : 'px-2.5 pt-1'}`}
         >
           {overview.length > 0 && renderSection('Overview', overview)}
-          {crm.length > 0 && renderSection('Growth', crm)}
-          {operations.length > 0 && renderSection('School Operations', operations)}
-          {team.length > 0 && renderSection('Staff & Team', team)}
+          {growth.length > 0 && renderSection('Growth', growth)}
+          {manage.length > 0 && renderSection('Manage', manage)}
+          {reports.length > 0 && renderSection('Reports', reports)}
           {finance.length > 0 && renderSection('Finance', finance)}
-          {admin.length > 0 && renderSection('Resources & Admin', admin)}
+          {operations.length > 0 && renderSection('School Operations', operations)}
+          {admin.length > 0 && renderSection('Admin', admin)}
         </nav>
 
         {/* User card */}
@@ -251,8 +254,8 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
                   {user?.email?.charAt(0) || 'A'}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-gray-900 truncate">{user?.email?.split('@')[0] || 'User'}</p>
-                  <p className="text-[8px] font-bold text-secondary uppercase tracking-wider">{role || 'Staff'}</p>
+                  <p className="text-sm font-bold text-gray-900 truncate">{user?.email?.split('@')[0] || 'User'}</p>
+                  <p className="text-[10px] font-bold text-secondary uppercase tracking-wider">{role || 'Staff'}</p>
                 </div>
               </div>
               <div className="mt-2 pt-2 border-t border-gray-100 flex gap-1">

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Router, Response } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { sendSuccess, sendError } from '../utils/response';
@@ -100,6 +101,38 @@ router.post('/webhook', async (req: any, res: Response) => {
     const academyId = req.query.academy_id;
     if (!academyId) {
       return sendError(res, 'Missing academy_id parameter in webhook query', 400);
+    }
+
+    // Validate that the academy actually exists to prevent spoofing
+    const { data: academyExists } = await globalSupabase
+      .from('academies')
+      .select('id')
+      .eq('id', academyId)
+      .maybeSingle();
+
+    if (!academyExists) {
+      return sendError(res, 'Invalid academy_id parameter', 400);
+    }
+
+    // Calendly webhook signature verification (if secret configured)
+    const signatureHeader = req.headers['calendly-webhook-signature'];
+    const calendlySecret = process.env.CALENDLY_WEBHOOK_SIGNATURE_KEY;
+    if (calendlySecret && signatureHeader) {
+      const parts = signatureHeader.split(',');
+      const tPart = parts.find((p: string) => p.trim().startsWith('t='));
+      const v1Part = parts.find((p: string) => p.trim().startsWith('v1='));
+      if (tPart && v1Part) {
+        const timestamp = tPart.split('=')[1];
+        const signature = v1Part.split('=')[1];
+        const hmac = crypto.createHmac('sha256', calendlySecret);
+        hmac.update(`${timestamp}.${JSON.stringify(req.body)}`);
+        const expectedSignature = hmac.digest('hex');
+        if (expectedSignature !== signature) {
+          return sendError(res, 'Invalid Calendly signature', 401);
+        }
+      } else {
+        return sendError(res, 'Invalid Calendly signature header format', 401);
+      }
     }
 
     const { event, payload } = req.body;

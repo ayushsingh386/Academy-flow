@@ -59,8 +59,8 @@ export const LeadTable: React.FC<{ statusFilter?: string; searchTerm?: string }>
   };
 
   const handleStageUpdate = async (leadId: string, destStage: LeadStage) => {
-    // ── Guard: DEMO_SCHEDULED → must have an active demo ──
-    if (destStage === 'Demo Scheduled') {
+    // ── Guard: DEMO_SCHEDULING → must have an active demo ──
+    if (destStage === 'Demo Scheduling') {
       try {
         const demos: any[] = await fetchWithAuth(`/demos?lead_id=${leadId}`);
         const hasScheduled = (demos || []).some(d => d.status === 'SCHEDULED');
@@ -71,8 +71,8 @@ export const LeadTable: React.FC<{ statusFilter?: string; searchTerm?: string }>
       } catch { /* proceed */ }
     }
 
-    // ── Guard: DEMO_COMPLETED ──
-    if (destStage === 'Demo Done') {
+    // ── Guard: DEMO_DONE_CLASS_LATER ──
+    if (destStage === 'Demo Done - Class Later') {
       try {
         const demos: any[] = await fetchWithAuth(`/demos?lead_id=${leadId}`);
         const scheduled = (demos || []).find(d => d.status === 'SCHEDULED');

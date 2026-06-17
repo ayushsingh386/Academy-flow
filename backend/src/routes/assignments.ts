@@ -33,6 +33,22 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
   }
 });
 
+// ─── GET all completions (useful for parent portal) ────────────────────────
+router.get('/completions/all', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    const { data, error } = await req.supabase!
+      .from('assignment_completions')
+      .select('assignment_id, student_id, completed_at')
+      .eq('academy_id', academyId);
+
+    if (error) throw error;
+    sendSuccess(res, data, 'All completions retrieved');
+  } catch (err: unknown) {
+    sendError(res, err instanceof Error ? err.message : 'Failed to fetch completions', 500);
+  }
+});
+
 // ─── GET single assignment with completions ────────────────────────────────
 router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
@@ -200,22 +216,6 @@ router.delete('/:id/complete/:studentId', requireAuth, async (req: AuthRequest, 
     sendSuccess(res, null, 'Completion removed');
   } catch (err: unknown) {
     sendError(res, err instanceof Error ? err.message : 'Failed to remove completion', 500);
-  }
-});
-
-// ─── GET all completions (useful for parent portal) ────────────────────────
-router.get('/completions/all', requireAuth, async (req: AuthRequest, res: Response) => {
-  try {
-    const { academyId } = req;
-    const { data, error } = await req.supabase!
-      .from('assignment_completions')
-      .select('assignment_id, student_id, completed_at')
-      .eq('academy_id', academyId);
-
-    if (error) throw error;
-    sendSuccess(res, data, 'All completions retrieved');
-  } catch (err: unknown) {
-    sendError(res, err instanceof Error ? err.message : 'Failed to fetch completions', 500);
   }
 });
 

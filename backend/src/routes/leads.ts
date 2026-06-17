@@ -47,6 +47,8 @@ const BulkLeadSchema = z.object({
     level: z.string().optional().nullable(),
     student_level: z.string().optional().nullable(),
     studentLevel: z.string().optional().nullable(),
+    country: z.string().optional().nullable(),
+    timezone: z.string().optional().nullable(),
   })).min(1, 'At least one lead is required'),
 });
 
@@ -119,7 +121,7 @@ router.post('/scrape-pdf', requireAuth, (req: AuthRequest, res: Response, next: 
       `;
 
       const responseText = await callGemini(prompt);
-      let cleanedText = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
+      const cleanedText = responseText.replace(/```json/g, '').replace(/```/g, '').trim();
       
       const parsedData = JSON.parse(cleanedText);
 
@@ -141,6 +143,92 @@ router.post('/scrape-pdf', requireAuth, (req: AuthRequest, res: Response, next: 
     }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to parse PDF';
+    sendError(res, message, 500);
+  }
+});
+
+// Sync leads from Google Sheet
+router.post('/sync-sheet', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1ifZU4wmCv5fELNqDvCptRlXqhuWWn7BZMdsHvB0T00E/export?format=csv&gid=685021030';
+    
+    const response = await fetch(SHEET_URL);
+    if (!response.ok) throw new Error(`Failed to fetch sheet: ${response.statusText}`);
+    const text = await response.text();
+
+    const lines = text.split(/\r?\n/);
+    if (lines.length < 2) return sendSuccess(res, [], 'No leads found');
+
+    const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/"/g, ''));
+    
+    const results = lines.slice(1).filter(l => l.trim()).map(line => {
+      // Split ignoring commas in quotes
+      const values = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(v => v.trim().replace(/^"|"$/g, ''));
+      const lead: Record<string, string> = {};
+      headers.forEach((header, index) => {
+        lead[header] = values[index];
+      });
+      return lead;
+    });
+
+    const validResults = results.filter(r => r["student's_name_"] && r["phone_number"]);
+    if (validResults.length === 0) return sendSuccess(res, [], 'No valid leads found in sheet');
+
+    // Get existing phones to avoid duplicates
+    const { data: existingLeads } = await req.supabase!
+      .from('leads')
+      .select('phone')
+      .eq('academy_id', academyId);
+    
+    const existingPhones = new Set((existingLeads || []).map(l => (l.phone || '').replace(/\D/g, '')));
+
+    const leadsToInsert = [];
+    
+    for (const r of validResults) {
+      const rawPhone = String(r["phone_number"]).replace('p:', '').replace('+', '').trim();
+      const cleanPhone = rawPhone.replace(/\D/g, '');
+      
+      if (cleanPhone && !existingPhones.has(cleanPhone)) {
+        const ageRaw = r["student_age_"];
+        const ageMatch = ageRaw ? String(ageRaw).match(/\d+/) : null;
+        const age = ageMatch ? parseInt(ageMatch[0]) : null;
+
+        leadsToInsert.push({
+          student_name: r["student's_name_"] || 'Unknown',
+          parent_name: r["full_name"] || r["student's_name_"] || 'Unknown',
+          phone: `+${cleanPhone}`,
+          email: r["email"] || '',
+          source: 'Google Sheets',
+          student_age: age,
+          student_level: r["what_is_your_child’s_current_chess_level?"] || null,
+          academy_id: academyId,
+          stage: 'NEW'
+        });
+        existingPhones.add(cleanPhone); // Prevent duplicates within same sheet
+      }
+    }
+
+    if (leadsToInsert.length === 0) {
+      return sendSuccess(res, [], 'No new leads to sync');
+    }
+
+    const { data, error } = await req.supabase!
+      .from('leads')
+      .insert(leadsToInsert)
+      .select();
+
+    if (error) throw error;
+
+    if (data && data.length > 0) {
+      data.forEach(l => {
+        triggerNewLeadWhatsApp(l.id).catch((e: Error) => console.error('[Bulk Automation Error]', e.message));
+      });
+    }
+
+    sendSuccess(res, data, `${data.length} new leads synced successfully`, 201);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error during sheet sync';
     sendError(res, message, 500);
   }
 });
@@ -305,6 +393,8 @@ router.post('/bulk', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
         source: l.source || 'Imported',
         student_age: age,
         student_level: l.level || l.student_level || l.studentLevel || null,
+        country: l.country || 'India',
+        timezone: l.timezone || 'Asia/Kolkata',
         academy_id: academyId
       };
     });
@@ -378,9 +468,9 @@ const updateLead = async (req: AuthRequest, res: Response) => {
     if (!lead) return sendError(res, 'Lead not found or access denied', 404);
 
     sendSuccess(res, lead, 'Lead updated successfully');
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error during lead update';
-    sendError(res, message, 500);
+  } catch (err: any) {
+    const message = err?.message || err?.details || JSON.stringify(err) || 'Unknown error during lead update';
+    sendError(res, `Lead Update Error: ${message}`, 500);
   }
 };
 

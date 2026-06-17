@@ -110,7 +110,9 @@ router.post('/sync-all', requireAuth, async (req: AuthRequest, res) => {
         }).match({ id: student.id, academy_id: academyId });
         synced++;
         await new Promise(r => setTimeout(r, 1100));
-      } catch {}
+      } catch {
+        // Ignore errors for individual student sync
+      }
     }
     sendSuccess(res, { synced });
   } catch (err: any) {

@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express, { Request, Response } from 'express';
 import { supabase } from '../config/supabase';
 import { triggerNewLeadWhatsApp } from '../utils/whatsapp';
@@ -6,10 +7,10 @@ import { AutomationService } from '../services/automation-service';
 const router = express.Router();
 
 /**
- * Helper to match and mark a student's oldest pending payment as paid based on contact number
+ * Helper to match and mark a student's oldest pending payment as paid based on contact number, scoped by academy_id
  */
-async function markLatestPendingPaymentAsPaidByPhone(phone: string, referenceId?: string): Promise<boolean> {
-  if (!phone) return false;
+async function markLatestPendingPaymentAsPaidByPhone(phone: string, academyId: string, referenceId?: string): Promise<boolean> {
+  if (!phone || !academyId) return false;
 
   // Clean phone number (keep last 10 digits)
   let cleaned = phone.replace(/[\s\-+()]/g, '');
@@ -17,35 +18,37 @@ async function markLatestPendingPaymentAsPaidByPhone(phone: string, referenceId?
     cleaned = cleaned.slice(-10);
   }
 
-  // Find students whose phone number or contact number ends with the same 10 digits
+  // Find students whose phone number or contact number ends with the same 10 digits, scoped by academy_id
   const { data: students, error: studentError } = await supabase
     .from('students')
     .select('id, name')
+    .eq('academy_id', academyId)
     .or(`phone.like.%${cleaned},contact_number.like.%${cleaned}`);
 
   if (studentError || !students || students.length === 0) {
-    console.warn(`[Webhook Phone Match] No student found with phone suffix: ${cleaned}`);
+    console.warn(`[Webhook Phone Match] No student found with phone suffix: ${cleaned} in academy ${academyId}`);
     return false;
   }
 
   const studentIds = students.map(s => s.id);
 
-  // Find the oldest pending or overdue payment for these student IDs
+  // Find the oldest pending or overdue payment for these student IDs, scoped by academy_id
   const { data: oldestPayment, error: paymentError } = await supabase
     .from('payments')
     .select('id, amount, status')
     .in('student_id', studentIds)
+    .eq('academy_id', academyId)
     .in('status', ['PENDING', 'OVERDUE'])
     .order('due_date', { ascending: true })
     .limit(1)
     .maybeSingle();
 
   if (paymentError || !oldestPayment) {
-    console.warn(`[Webhook Phone Match] No pending/overdue payments found for student IDs: ${studentIds}`);
+    console.warn(`[Webhook Phone Match] No pending/overdue payments found for student IDs: ${studentIds} in academy ${academyId}`);
     return false;
   }
 
-  // Mark this payment as COMPLETED
+  // Mark this payment as COMPLETED, scoped by academy_id
   const { error: updateError } = await supabase
     .from('payments')
     .update({
@@ -53,7 +56,8 @@ async function markLatestPendingPaymentAsPaidByPhone(phone: string, referenceId?
       payment_date: new Date().toISOString(),
       reference_id: referenceId || 'WEBHOOK-AUTO-PHONE'
     })
-    .eq('id', oldestPayment.id);
+    .eq('id', oldestPayment.id)
+    .eq('academy_id', academyId);
 
   if (updateError) {
     console.error(`[Webhook Phone Match] Failed to update payment ${oldestPayment.id}:`, updateError.message);
@@ -70,14 +74,30 @@ async function markLatestPendingPaymentAsPaidByPhone(phone: string, referenceId?
  */
 router.post('/swipe', async (req: Request, res: Response) => {
   try {
+    // 1. Swipe webhook secret verification
+    const swipeSecret = req.headers['x-webhook-secret'] || req.headers['authorization'];
+    const expectedSwipeSecret = process.env.SWIPE_WEBHOOK_SECRET;
+    if (expectedSwipeSecret) {
+      if (!swipeSecret || swipeSecret !== expectedSwipeSecret) {
+        res.status(401).json({ error: 'Unauthorized: Invalid Swipe webhook secret' });
+        return;
+      }
+    }
+
     const payload = req.body;
     
     const invoiceId = payload?.invoice_id || payload?.data?.id;
     const paymentStatus = payload?.status || payload?.data?.status;
     const customerPhone = payload?.customer?.phone || payload?.data?.customer?.phone;
+    const academyId = payload?.customer_id || payload?.data?.customer_id;
 
     if (!invoiceId && !customerPhone) {
       res.status(400).json({ error: 'Missing invoice ID or customer phone' });
+      return;
+    }
+
+    if (!academyId) {
+      res.status(400).json({ error: 'Missing academy_id context' });
       return;
     }
 
@@ -89,6 +109,7 @@ router.post('/swipe', async (req: Request, res: Response) => {
           .from('payments')
           .select('id, status')
           .eq('swipe_invoice_id', invoiceId)
+          .eq('academy_id', academyId)
           .single();
 
         if (payment && payment.status !== 'COMPLETED') {
@@ -99,7 +120,8 @@ router.post('/swipe', async (req: Request, res: Response) => {
               payment_date: new Date().toISOString(),
               reference_id: invoiceId
             })
-            .eq('id', payment.id);
+            .eq('id', payment.id)
+            .eq('academy_id', academyId);
 
           if (updateError) throw updateError;
           console.log(`[Swipe Webhook] Payment ${payment.id} marked as PAID via Invoice ID.`);
@@ -110,7 +132,7 @@ router.post('/swipe', async (req: Request, res: Response) => {
 
       // 2. Fallback to phone number matching
       if (customerPhone) {
-        const matched = await markLatestPendingPaymentAsPaidByPhone(customerPhone, invoiceId);
+        const matched = await markLatestPendingPaymentAsPaidByPhone(customerPhone, academyId, invoiceId);
         if (matched) {
           res.status(200).json({ received: true });
           return;
@@ -131,6 +153,23 @@ router.post('/swipe', async (req: Request, res: Response) => {
  */
 router.post('/razorpay', async (req: Request, res: Response) => {
   try {
+    // 1. Razorpay webhook signature verification
+    const signature = req.headers['x-razorpay-signature'] as string;
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (secret) {
+      if (!signature) {
+        res.status(400).json({ error: 'Missing Razorpay signature' });
+        return;
+      }
+      const shasum = crypto.createHmac('sha256', secret);
+      shasum.update(JSON.stringify(req.body));
+      const digest = shasum.digest('hex');
+      if (digest !== signature) {
+        res.status(401).json({ error: 'Invalid Razorpay signature' });
+        return;
+      }
+    }
+
     const payload = req.body;
     const event = payload?.event;
 
@@ -141,6 +180,12 @@ router.post('/razorpay', async (req: Request, res: Response) => {
       const referenceId = paymentEntity?.id || invoiceEntity?.id;
       const contactPhone = paymentEntity?.contact || invoiceEntity?.customer?.contact || invoiceEntity?.customer_details?.contact;
       const invoiceId = invoiceEntity?.id;
+      const academyId = paymentEntity?.notes?.academy_id || invoiceEntity?.notes?.academy_id;
+
+      if (!academyId) {
+        res.status(400).json({ error: 'Missing academy_id context in Razorpay notes' });
+        return;
+      }
 
       // 1. Try matching by Invoice ID
       if (invoiceId) {
@@ -148,6 +193,7 @@ router.post('/razorpay', async (req: Request, res: Response) => {
           .from('payments')
           .select('id, status')
           .eq('reference_id', invoiceId)
+          .eq('academy_id', academyId)
           .single();
 
         if (payment && payment.status !== 'COMPLETED') {
@@ -158,7 +204,8 @@ router.post('/razorpay', async (req: Request, res: Response) => {
               payment_date: new Date().toISOString(),
               reference_id: referenceId || invoiceId
             })
-            .eq('id', payment.id);
+            .eq('id', payment.id)
+            .eq('academy_id', academyId);
 
           console.log(`[Razorpay Webhook] Payment ${payment.id} marked as PAID via Invoice/Link ID.`);
           res.status(200).json({ received: true });
@@ -168,7 +215,7 @@ router.post('/razorpay', async (req: Request, res: Response) => {
 
       // 2. Fallback to phone matching
       if (contactPhone) {
-        const matched = await markLatestPendingPaymentAsPaidByPhone(contactPhone, referenceId);
+        const matched = await markLatestPendingPaymentAsPaidByPhone(contactPhone, academyId, referenceId);
         if (matched) {
           res.status(200).json({ received: true });
           return;
@@ -191,9 +238,9 @@ router.post('/razorpay', async (req: Request, res: Response) => {
 router.post('/leads', async (req: Request, res: Response) => {
   try {
     const secret = req.headers['x-webhook-secret'];
-    const expectedSecret = process.env.SHEETS_WEBHOOK_SECRET || 'supersecretwebhookkey';
+    const expectedSecret = process.env.SHEETS_WEBHOOK_SECRET;
     
-    if (secret !== expectedSecret) {
+    if (!expectedSecret || secret !== expectedSecret) {
       return res.status(401).json({ error: 'Unauthorized: Invalid webhook secret' });
     }
 

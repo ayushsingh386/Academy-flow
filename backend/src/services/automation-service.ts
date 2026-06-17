@@ -82,19 +82,20 @@ export class AutomationService {
     console.log(`[Automation] Executing action: ${rule.action_type} for lead: ${leadId}`);
     
     try {
-      let status = 'success';
+      const status = 'success';
       let message = '';
 
       switch (rule.action_type) {
-        case 'assign_sales':
+        case 'assign_sales': {
           const salesId = rule.action_config.sales_id;
           if (salesId) {
             await systemClient.from('leads').update({ assigned_sales_id: salesId }).eq('id', leadId).eq('academy_id', academyId);
             message = `Assigned sales representative: ${salesId}`;
           }
           break;
+        }
 
-        case 'auto_assign':
+        case 'auto_assign': {
           // ── AUTO ASSIGNMENT LOGIC ──
           // Find all active coaches/staff for this academy
           const { data: staff } = await this.supabase
@@ -127,8 +128,9 @@ export class AutomationService {
             message = `Auto-assigned to coach: ${finalCoachId}`;
           }
           break;
+        }
 
-        case 'send_whatsapp':
+        case 'send_whatsapp': {
           const { data: leadData } = await systemClient.from('leads').select('*').eq('id', leadId).eq('academy_id', academyId).single();
           if (leadData?.phone) {
             const result = await WhatsAppService.sendByTrigger({
@@ -146,6 +148,7 @@ export class AutomationService {
             message = `WhatsApp automation message triggered for ${leadData.phone}`;
           }
           break;
+        }
 
         case 'create_task':
           await systemClient.from('tasks').insert([{

@@ -1,19 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLeads } from '../hooks/useLeads';
 import { X, Phone, Mail, MapPin, AlertCircle } from 'lucide-react';
-import { STAGES, type LeadStage } from '../types';
+import { STAGES, type LeadStage, type Lead } from '../types';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   isPage?: boolean;
+  editingLead?: Lead | null;
 }
 
 // Sanitize: strip HTML tags to prevent XSS stored in names
 const sanitizeText = (val: string) => val.replace(/<[^>]*>/g, '').trim();
 
-const AddLeadModal: React.FC<Props> = ({ isOpen, onClose, isPage }) => {
-  const { addLead } = useLeads();
+const AddLeadModal: React.FC<Props> = ({ isOpen, onClose, isPage, editingLead }) => {
+  const { addLead, updateLead } = useLeads();
   const [formData, setFormData] = useState({
     studentName: '',
     parentName: '',
@@ -29,6 +30,39 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose, isPage }) => {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      if (editingLead) {
+        setFormData({
+          studentName: editingLead.studentName || '',
+          parentName: editingLead.parentName || '',
+          phone: editingLead.phone || '',
+          email: editingLead.email || '',
+          stage: editingLead.stage || 'New',
+          source: editingLead.source || 'Website',
+          studentAge: editingLead.student_age ? String(editingLead.student_age) : '',
+          studentLevel: editingLead.student_level || 'Beginner',
+          country: editingLead.country || 'India',
+          timezone: editingLead.timezone || 'Asia/Kolkata',
+        });
+      } else {
+        setFormData({
+          studentName: '',
+          parentName: '',
+          phone: '',
+          email: '',
+          stage: 'New',
+          source: 'Website',
+          studentAge: '',
+          studentLevel: 'Beginner',
+          country: 'India',
+          timezone: 'Asia/Kolkata',
+        });
+      }
+      setErrors({});
+    }
+  }, [isOpen, editingLead]);
 
   if (!isOpen) return null;
 
@@ -74,8 +108,7 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose, isPage }) => {
 
     try {
       setIsSubmitting(true);
-      await addLead({
-        ...formData,
+      const leadPayload = {
         studentName: sanitizeText(formData.studentName),
         parentName: sanitizeText(formData.parentName),
         phone: formData.phone.trim(),
@@ -84,7 +117,21 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose, isPage }) => {
         student_level: formData.studentLevel as any,
         country: formData.country,
         timezone: formData.timezone,
-      });
+        source: formData.source,
+      };
+
+      if (editingLead) {
+        await updateLead(editingLead.id, {
+          ...leadPayload,
+          stage: formData.stage,
+        });
+      } else {
+        await addLead({
+          ...leadPayload,
+          stage: formData.stage,
+        });
+      }
+      
       onClose();
       setFormData({ 
         studentName: '', 
@@ -150,8 +197,8 @@ const AddLeadModal: React.FC<Props> = ({ isOpen, onClose, isPage }) => {
       {/* Header */}
       <div className="flex justify-between items-center px-8 sm:px-10 py-6 sm:py-8 bg-slate-900 text-white shrink-0">
         <div>
-          <h2 className="text-xl font-bold italic uppercase tracking-tight">Add Lead</h2>
-          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">New Inquiry</p>
+          <h2 className="text-xl font-bold italic uppercase tracking-tight">{editingLead ? 'Edit Lead' : 'Add Lead'}</h2>
+          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">{editingLead ? 'Update Profile' : 'New Inquiry'}</p>
         </div>
         <button type="button" onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
       </div>

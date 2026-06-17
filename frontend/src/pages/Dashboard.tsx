@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { 
-  Users, UserPlus, DollarSign, Target, Zap,
+  Users, UserPlus, Zap,
   Sparkles, BookOpen, TrendingUp, MessageSquare, CreditCard, ChevronRight, Loader2,
-  Calendar, Clock, Shield, Plus, CheckCircle, Magnet
+  Calendar, Clock, Shield, Plus, CheckCircle,
+  GraduationCap, Building2, AlertTriangle, FileText, Wallet
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -205,12 +206,11 @@ const DashboardPage = () => {
 
   const stats = [
     ...(hasPermission('Dashboard: Stats') ? [
-      { title: 'All Inquiries',  value: dbStats?.leadCount ?? '0',    change: '+0%', isPositive: true,  icon: UserPlus,    color: 'bg-blue-500',    lightColor: 'bg-blue-50' },
-      { title: 'All Students',   value: dbStats?.studentCount ?? '0', change: '+0%', isPositive: true,  icon: Users,       color: 'bg-emerald-500', lightColor: 'bg-emerald-50' },
-    ] : []),
-    ...(hasPermission('Dashboard: Revenue') ? [{ title: 'Total Collection',    value: `₹${dbStats?.totalRevenue?.toLocaleString() ?? '0'}`, change: '+0%', isPositive: true, icon: DollarSign, color: 'bg-amber-500', lightColor: 'bg-amber-50' }] : []),
-    ...(hasPermission('Dashboard: Stats') ? [
-      { title: 'Success Rate',     value: dbStats?.leadCount ? `${((dbStats.studentCount / dbStats.leadCount) * 100).toFixed(1)}%` : '0%', change: '0%', isPositive: true, icon: Target, color: 'bg-purple-500', lightColor: 'bg-purple-50' },
+      { title: 'Total Students',     value: dbStats?.studentCount ?? '0',    change: '+0%', isPositive: true,  icon: GraduationCap, color: 'bg-blue-500',    lightColor: 'bg-blue-50', path: '/students' },
+      { title: 'Active Branches',    value: erpStats?.batchesCount ?? '0',   change: '+0%', isPositive: true,  icon: Building2,     color: 'bg-emerald-500', lightColor: 'bg-emerald-50', path: '/batches' },
+      { title: 'Active Coaches',     value: erpStats?.coachesCount ?? '0',   change: '+0%', isPositive: true,  icon: Users,         color: 'bg-amber-500',   lightColor: 'bg-amber-50', path: '/coaches' },
+      { title: 'At-Risk Students',   value: erpStats?.openEmergencies ?? '0',change: '+0%', isPositive: false, icon: AlertTriangle, color: 'bg-red-500',     lightColor: 'bg-red-50', path: '/emergency-log' },
+      { title: 'Active Enrollments', value: dbStats?.studentCount ?? '0',    change: '+0%', isPositive: true,  icon: FileText,      color: 'bg-purple-500',  lightColor: 'bg-purple-50', path: '/enrollments' },
     ] : []),
   ];
 
@@ -222,7 +222,7 @@ const DashboardPage = () => {
   ] : [{ name: 'Beginner', value: 0 }, { name: 'Intermediate', value: 0 }, { name: 'Advanced', value: 0 }, { name: 'Elite', value: 0 }];
 
   const totalStudents = dbStats?.studentCount || 0;
-  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
+  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444'];
 
   return (
     <motion.div 
@@ -232,103 +232,96 @@ const DashboardPage = () => {
       className="p-4 sm:p-6 space-y-6 sm:space-y-8 max-w-7xl mx-auto"
     >
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-2">
         <div>
-          <h1 className="text-4xl font-bold text-slate-900 tracking-tight flex items-center gap-4">
-            <Zap className="text-blue-600 fill-blue-600" size={28} />
-            {role} Hub
+          <h1 className="text-4xl font-bold text-slate-900 tracking-tight flex items-center gap-4 text-blue-600">
+            Welcome, {role}
           </h1>
-          <p className="text-sm font-medium text-slate-400 mt-1">
-            System pulse: Normal. All modules synchronized.
+          <p className="text-base font-medium text-slate-600 mt-2">
+            Manage your academy with complete control over users, branches, and system settings.
           </p>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-2 px-4 py-2 bg-slate-50 rounded-xl border border-slate-100 text-[10px] font-bold uppercase tracking-wider">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            System Live
-          </div>
         </div>
       </div>
 
-      {/* Quick Actions Bar */}
-      {hasPermission('Dashboard: Operations') && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <button 
-            onClick={() => setIsAddLeadOpen(true)}
-            className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-blue-200 hover:shadow-lg hover:shadow-blue-500/5 transition-all group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-all">
-                <Magnet size={18} />
-              </div>
-              <div className="text-left">
-                <p className="text-xs font-bold text-slate-900">Add Inquiry</p>
-                <p className="text-[10px] text-slate-400 font-medium">New prospect</p>
-              </div>
-            </div>
-            <Plus size={14} className="text-slate-300 group-hover:text-blue-600" />
-          </button>
-
-          <button 
-            onClick={() => setIsAddStudentOpen(true)}
-            className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-emerald-200 hover:shadow-lg hover:shadow-emerald-500/5 transition-all group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-all">
-                <CheckCircle size={18} />
-              </div>
-              <div className="text-left">
-                <p className="text-xs font-bold text-slate-900">Enrollment</p>
-                <p className="text-[10px] text-slate-400 font-medium">Convert inquiry</p>
-              </div>
-            </div>
-            <Plus size={14} className="text-slate-300 group-hover:text-emerald-600" />
-          </button>
-
-          <button 
-            onClick={() => navigate('/demos')}
-            className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-amber-200 hover:shadow-lg hover:shadow-amber-500/5 transition-all group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-all">
-                <Calendar size={18} />
-              </div>
-              <div className="text-left">
-                <p className="text-xs font-bold text-slate-900">Demo Calendar</p>
-                <p className="text-[10px] text-slate-400 font-medium">View sessions</p>
-              </div>
-            </div>
-            <ChevronRight size={14} className="text-slate-300 group-hover:text-amber-600" />
-          </button>
-        </div>
-      )}
-
       {/* Main Stats Grid */}
       {hasPermission('Dashboard: Stats') && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {dbStats ? stats.map((stat, i) => (
-            <motion.div
+            <motion.button
               key={stat.title}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.1 }}
-              className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-xl shadow-slate-200/40 group hover:border-blue-100 transition-all"
+              onClick={() => navigate(stat.path)}
+              className={`${stat.color} p-6 rounded-[1.5rem] shadow-lg shadow-slate-200/40 group transition-all text-white relative overflow-hidden text-left w-full hover:scale-[1.02] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-white/20`}
             >
-              <div className="flex items-center justify-between mb-4">
-                <div className={`p-3 rounded-2xl ${stat.lightColor} ${stat.color.replace('bg-', 'text-')} transition-all group-hover:scale-110`}>
-                  <stat.icon size={20} />
-                </div>
-                <div className={`flex items-center gap-1 px-2 py-1 rounded-lg ${stat.isPositive ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'} text-[10px] font-bold`}>
-                  {stat.change}
+              <div className="absolute -right-4 -bottom-4 opacity-10 transform group-hover:scale-110 transition-transform duration-500">
+                <stat.icon size={100} />
+              </div>
+              <p className="text-sm font-medium text-white/90">{stat.title}</p>
+              <h3 className="text-4xl font-bold text-white mt-2 tabular-nums">{stat.value}</h3>
+              <div className="mt-4">
+                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-sm">
+                  <stat.icon size={20} className="text-white" />
                 </div>
               </div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{stat.title}</p>
-              <h3 className="text-3xl font-bold text-slate-900 mt-1 tabular-nums">{stat.value}</h3>
-            </motion.div>
+            </motion.button>
           )) : (
-            [...Array(4)].map((_, i) => <SkeletonStat key={i} />)
+            [...Array(5)].map((_, i) => <SkeletonStat key={i} />)
           )}
+        </div>
+      )}
+
+      {/* Quick Actions Bar */}
+      {hasPermission('Dashboard: Operations') && (
+        <div className="mt-8 mb-4">
+          <h2 className="text-xl font-bold text-slate-900 mb-4">Quick Actions</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <button 
+              onClick={() => setIsAddStudentOpen(true)}
+              className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-2xl hover:border-blue-200 hover:shadow-lg transition-all group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-blue-500 flex items-center justify-center text-white transition-all shadow-sm shadow-blue-500/20">
+                  <UserPlus size={20} />
+                </div>
+                <div className="text-left">
+                  <p className="text-base font-bold text-slate-900">Add Student</p>
+                </div>
+              </div>
+              <ChevronRight size={18} className="text-slate-300 group-hover:text-blue-500" />
+            </button>
+
+            <button 
+              onClick={() => navigate('/batches')}
+              className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-2xl hover:border-emerald-200 hover:shadow-lg transition-all group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-emerald-500 flex items-center justify-center text-white transition-all shadow-sm shadow-emerald-500/20">
+                  <Plus size={20} />
+                </div>
+                <div className="text-left">
+                  <p className="text-base font-bold text-slate-900">Create Batch</p>
+                </div>
+              </div>
+              <ChevronRight size={18} className="text-slate-300 group-hover:text-emerald-500" />
+            </button>
+
+            <button 
+              onClick={() => navigate('/payments')}
+              className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-2xl hover:border-purple-200 hover:shadow-lg transition-all group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-purple-500 flex items-center justify-center text-white transition-all shadow-sm shadow-purple-500/20">
+                  <Wallet size={20} />
+                </div>
+                <div className="text-left">
+                  <p className="text-base font-bold text-slate-900">Wallet Top-up</p>
+                </div>
+              </div>
+              <ChevronRight size={18} className="text-slate-300 group-hover:text-purple-500" />
+            </button>
+          </div>
         </div>
       )}
 

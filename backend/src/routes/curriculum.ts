@@ -105,4 +105,47 @@ router.post('/progress', requireAuth, requireRole(['Owner', 'Admin', 'Coach']), 
   }
 });
 
+/**
+ * @route   PUT /api/curriculum/modules/:id
+ * @desc    Update a curriculum module
+ * @access  Private (Owner, Admin)
+ */
+router.put('/modules/:id', requireAuth, requireRole(['Owner', 'Admin']), async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { data, error } = await req.supabase!
+      .from('curriculum_modules')
+      .update({ ...req.body, academy_id: req.academyId, updated_at: new Date().toISOString() })
+      .match({ id, academy_id: req.academyId })
+      .select()
+      .single();
+
+    if (error) throw error;
+    if (!data) return sendError(res, 'Module not found', 404);
+    sendSuccess(res, data, 'Module updated successfully');
+  } catch (err: any) {
+    sendError(res, err.message);
+  }
+});
+
+/**
+ * @route   DELETE /api/curriculum/modules/:id
+ * @desc    Delete a curriculum module
+ * @access  Private (Owner, Admin)
+ */
+router.delete('/modules/:id', requireAuth, requireRole(['Owner', 'Admin']), async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { error } = await req.supabase!
+      .from('curriculum_modules')
+      .delete()
+      .match({ id, academy_id: req.academyId });
+
+    if (error) throw error;
+    sendSuccess(res, null, 'Module deleted successfully');
+  } catch (err: any) {
+    sendError(res, err.message);
+  }
+});
+
 export default router;

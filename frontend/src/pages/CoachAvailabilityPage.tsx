@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Calendar, Shield, Clock, Loader2, AlertCircle } from 'lucide-react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Calendar, Shield, Clock, Loader2, AlertCircle, ChevronLeft } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
@@ -22,6 +23,8 @@ const DAY_MAP: Record<string, number> = {
 };
 
 const CoachAvailabilityPage: React.FC = () => {
+  const { coachId: urlCoachId } = useParams<{ coachId?: string }>();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [grid, setGrid] = useState<Set<string>>(new Set());
@@ -29,23 +32,28 @@ const CoachAvailabilityPage: React.FC = () => {
   const [classGrid, setClassGrid] = useState<Set<string>>(new Set());
   const [manualClassGrid, setManualClassGrid] = useState<Set<string>>(new Set());
   const [isFrozen, setIsFrozen] = useState(false);
+  const [coachName, setCoachName] = useState('');
   const { toast } = useToast();
 
   const slotKey = (day: number, start: string) => `${day}_${start.slice(0, 5)}`;
 
   const loadData = useCallback(async () => {
-    if (!user?.id) return;
+    let coachId = urlCoachId || user?.id;
+    const staffToken = localStorage.getItem('staff_token');
+    
+    if (!urlCoachId && staffToken) {
+      try {
+        const payload = JSON.parse(atob(staffToken.split('.')[1]));
+        coachId = payload.id;
+      } catch (e) {
+        console.error('Failed to parse staff token', e);
+      }
+    }
+
+    if (!coachId) return;
+
     setLoading(true);
     try {
-      // For coaches, their 'id' in useAuth might be their staff ID or auth ID. 
-      // The staff token has the staff record ID.
-      const staffToken = localStorage.getItem('staff_token');
-      let coachId = user.id;
-      if (staffToken) {
-          const payload = JSON.parse(atob(staffToken.split('.')[1]));
-          coachId = payload.id;
-      }
-
       const [availData, demosData, batchesData, coachData] = await Promise.all([
         fetchWithAuth(`/coach-availability/${coachId}`).catch(() => []),
         fetchWithAuth(`/demos`).catch(() => []),
@@ -53,7 +61,10 @@ const CoachAvailabilityPage: React.FC = () => {
         fetchWithAuth(`/coaches/${coachId}`).catch(() => null)
       ]);
       
-      if (coachData) setIsFrozen(!!coachData.is_frozen);
+      if (coachData) {
+        setIsFrozen(!!coachData.is_frozen);
+        setCoachName(coachData.name || coachData.username || '');
+      }
       
       const keys = new Set<string>();
       const mKeys = new Set<string>();
@@ -93,11 +104,11 @@ const CoachAvailabilityPage: React.FC = () => {
       });
       setClassGrid(cKeys);
     } catch (err: any) {
-      toast(err.message, 'error');
+      toast(err.message || 'Failed to load availability details', 'error');
     } finally {
       setLoading(false);
     }
-  }, [user?.id, toast]);
+  }, [urlCoachId, user?.id, toast]);
 
   useEffect(() => {
     loadData();
@@ -105,14 +116,28 @@ const CoachAvailabilityPage: React.FC = () => {
 
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8 animate-in fade-in duration-500">
+      {urlCoachId && (
+        <div>
+          <button 
+            onClick={() => navigate('/coaches')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl font-bold text-xs text-slate-700 shadow-sm transition-all cursor-pointer animate-in fade-in duration-200"
+          >
+            <ChevronLeft size={16} />
+            Back to Coaches
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <h1 className="text-4xl font-black text-slate-900 tracking-tight flex items-center gap-4">
             <Calendar className="text-blue-600" size={36} />
-            My Availability
+            {urlCoachId && coachName ? `${coachName}'s Availability` : 'My Availability'}
           </h1>
           <p className="text-slate-500 font-medium mt-2 flex items-center gap-2">
-            View your weekly schedule and assigned slots
+            {urlCoachId && coachName 
+              ? `Weekly schedule and assigned slots for ${coachName}` 
+              : 'View your weekly schedule and assigned slots'}
           </p>
         </div>
         
@@ -153,7 +178,7 @@ const CoachAvailabilityPage: React.FC = () => {
           </p>
           <button 
             onClick={() => window.location.href = 'mailto:admin@academy.com'}
-            className="mt-4 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-blue-700 transition-all shadow-lg active:scale-95"
+            className="mt-4 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-blue-700 transition-all shadow-lg active:scale-95 cursor-pointer"
           >
             Contact Administrator
           </button>

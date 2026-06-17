@@ -39,13 +39,18 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
 router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
+    const includeInactive = req.query.include_inactive === 'true' || req.query.all === 'true';
 
-    const { data, error } = await req.supabase!
+    let query = req.supabase!
       .from('branches')
       .select('*')
-      .eq('academy_id', academyId)
-      .eq('is_active', true)
-      .order('name');
+      .eq('academy_id', academyId);
+
+    if (!includeInactive) {
+      query = query.eq('is_active', true);
+    }
+
+    const { data, error } = await query.order('name');
 
     if (error) throw error;
     sendSuccess(res, data, 'Branches retrieved successfully');

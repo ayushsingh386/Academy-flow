@@ -30,6 +30,8 @@ import communicationsRouter from './routes/communications';
 import attendanceSessionsRouter from './routes/attendance-sessions';
 import automationRouter from './routes/automation';
 import branchesRouter from './routes/branches';
+import levelsRouter from './routes/levels';
+import templatesRouter from './routes/templates';
 // ── Phase 1-3 New Routes ──
 import followUpsRouter from './routes/follow-ups';
 import coachAbsencesRouter from './routes/coach-absences';
@@ -164,6 +166,8 @@ app.use('/api/assignments', assignmentsRouter);
 app.use('/api/communications', communicationsRouter);
 app.use('/api/attendance-sessions', attendanceSessionsRouter);
 app.use('/api/branches', branchesRouter);
+app.use('/api/levels', levelsRouter);
+app.use('/api/templates', templatesRouter);
 app.use('/api/queries', queriesRouter);
 app.use('/api/calendly', calendlyRouter);
 app.use('/api/webhook', webhookRouter);
@@ -174,13 +178,7 @@ app.use('/api/admin/fee-reminders', feeRemindersRouter.adminRouter);
 app.get('/api/health-check', (req, res) => {
   res.json({
     status: 'ok',
-    timestamp: new Date().toISOString(),
-    env: {
-      has_jwt_secret: !!process.env.JWT_SECRET,
-      jwt_secret_len: process.env.JWT_SECRET?.length,
-      has_supabase_url: !!process.env.SUPABASE_URL,
-      node_env: process.env.NODE_ENV
-    }
+    timestamp: new Date().toISOString()
   });
 });
 

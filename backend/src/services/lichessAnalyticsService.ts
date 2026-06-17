@@ -48,11 +48,11 @@ export function analyzeGameForWeaknesses(game: any, studentLichessId: string) {
   const result = game.winner === studentColor ? 'win' 
     : game.winner ? 'loss' : 'draw';
 
-  let blunderCount = 0;
-  let mistakeCount = 0;
-  let inaccuracyCount = 0;
-  let firstBlunderMove = null;
-  let criticalMoments: any[] = [];
+  const blunderCount = 0;
+  const mistakeCount = 0;
+  const inaccuracyCount = 0;
+  const firstBlunderMove = null;
+  const criticalMoments: any[] = [];
   let phaseLost = null;
 
   // Analyze clock usage for time pressure detection

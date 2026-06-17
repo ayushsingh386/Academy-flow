@@ -30,7 +30,7 @@ export const tenantGuard = async (req: AuthRequest, res: Response, next: NextFun
       const { data } = await supabase
         .from('academies')
         .select('id')
-        .eq('academy_slug', subdomain)
+        .eq('slug', subdomain)
         .single();
       
       if (data) {

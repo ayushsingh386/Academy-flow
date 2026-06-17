@@ -27,12 +27,12 @@ const ROLE_DEFAULTS: Record<string, string[]> = {
   'Owner': ['*'],
   'Admin': [
     'Dashboard', 'Dashboard: AI', 'Dashboard: Stats', 'Dashboard: Revenue', 'Dashboard: Analytics', 'Dashboard: Tasks', 'Dashboard: Operations',
-    'Leads', 'Demo Management', 'Automation', 'Messages', 'Students', 'Batches', 'Attendance', 'Homework', 'Coaches', 'Coach Intelligence', 'Staff Members', 'Fees & Payments', 'Academy Plan', 'Syllabus', 'Reports', 'Emergency Logs', 'Extra Sessions'
+    'Leads', 'Demo Management', 'Automation', 'Messages', 'Students', 'Batches', 'Attendance', 'Homework', 'Coaches', 'Coach Intelligence', 'Staff Members', 'Fees & Payments', 'Academy Plan', 'Syllabus', 'Reports', 'Emergency Logs', 'Extra Sessions', 'Enrollments', 'Managers'
   ],
-  'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard'],
+  'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard', 'Enrollments', 'Managers'],
   'Coach': [
     'Students', 'Batches', 'Attendance', 'Homework', 'Syllabus', 
-    'Extra Sessions', 'Coach Intelligence', 'Availability'
+    'Extra Sessions', 'Coach Intelligence', 'Availability', 'Enrollments'
   ],
   'Parent': ['Homework', 'Attendance', 'Syllabus']
 };
@@ -253,14 +253,8 @@ export const requireAuth = async (req: AuthRequest, res: Response, next: NextFun
   }
 };
 
-export const requireRole = (allowedRoles: UserRole[]) => {
-  return (req: AuthRequest, res: Response, next: NextFunction) => {
-    if (req.role === 'Owner') return next();
-    if (!req.role || !allowedRoles.includes(req.role)) {
-      return res.status(403).json({ error: `Forbidden: This action requires one of the following roles: ${allowedRoles.join(', ')}` });
-    }
-    next();
-  };
-};
+import { requireRole as requireRoleImpl } from './require-role';
+export const requireRole = requireRoleImpl;
+
 
 

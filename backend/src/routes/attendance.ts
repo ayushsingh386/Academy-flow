@@ -330,7 +330,10 @@ router.post('/mark', requireAuth, requireRole(['Admin', 'Coach']), async (req: A
     let data, error;
     if (existing) {
       const res = await req.supabase!.from('attendance').update({
-        batch_id, status: upperStatus
+        batch_id, 
+        status: upperStatus,
+        session_notes: req.body.session_notes || null,
+        coach_remark: req.body.coach_remark || null
       })
       .match({ id: existing.id, academy_id: academyId })
       .select()
@@ -340,7 +343,9 @@ router.post('/mark', requireAuth, requireRole(['Admin', 'Coach']), async (req: A
       const res = await req.supabase!.from('attendance').insert({
         student_id, batch_id, date, status: upperStatus, academy_id: academyId,
         marked_at: new Date().toISOString(),
-        marked_by: req.user?.id
+        marked_by: req.user?.id,
+        session_notes: req.body.session_notes || null,
+        coach_remark: req.body.coach_remark || null
       }).select().single();
       data = res.data; error = res.error;
     }
@@ -378,7 +383,9 @@ router.post('/batch-mark', requireAuth, requireRole(['Admin', 'Coach']), async (
         status: entry.status.toUpperCase(),
         academy_id: academyId,
         marked_at: new Date().toISOString(),
-        marked_by: req.user?.id
+        marked_by: req.user?.id,
+        session_notes: entry.session_notes || null,
+        coach_remark: entry.coach_remark || null
       };
 
       const { data: existing } = await req.supabase!
@@ -468,7 +475,9 @@ router.post('/', requireAuth, requireRole(['Admin', 'Coach']), async (req: AuthR
       academy_id: academyId,
       batch_id: finalBatchId,
       marked_at: new Date().toISOString(),
-      marked_by: req.user?.id
+      marked_by: req.user?.id,
+      session_notes: req.body.session_notes || null,
+      coach_remark: req.body.coach_remark || null
     };
 
     let data, error;

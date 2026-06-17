@@ -345,6 +345,9 @@ router.post('/auto-generate', requireAuth, requireRole('ADMIN'), async (req: Aut
               name: student.parent_name || student.name,
               contact: student.phone
             },
+            notes: {
+              academy_id: academyId
+            },
             sms_notify: 1,
             email_notify: 1
           })

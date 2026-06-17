@@ -11,12 +11,12 @@ interface ProtectedRouteProps {
 const ROLE_DEFAULTS: Record<string, string[]> = {
   'Admin': [
     'Dashboard', 'Leads', 'Demo Management', 'Automation', 'Messages', 'Students', 
-    'Batches', 'Attendance', 'Homework', 'Coaches', 'Coach Intelligence', 
+    'Batches', 'Attendance', 'Sessions', 'Homework', 'Coaches', 'Coach Intelligence', 
     'Staff Members', 'Fees & Payments', 'Academy Plan', 'Syllabus', 'Reports', 
-    'Extra Sessions', 'Availability'
+    'Extra Sessions', 'Availability', 'Enrollments', 'Managers'
   ],
-  'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard'],
-  'Coach': ['Students', 'Batches', 'Attendance', 'Homework', 'Syllabus', 'Extra Sessions', 'Coach Intelligence', 'Availability'],
+  'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard', 'Enrollments', 'Managers'],
+  'Coach': ['Students', 'Batches', 'Attendance', 'Sessions', 'Homework', 'Syllabus', 'Extra Sessions', 'Coach Intelligence', 'Availability', 'Enrollments'],
   'Parent': ['Homework', 'Attendance', 'Syllabus']
 };
 

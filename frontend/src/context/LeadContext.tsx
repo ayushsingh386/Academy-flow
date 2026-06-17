@@ -7,6 +7,7 @@ interface LeadContextType {
   error: string | null;
   refreshLeads: () => void;
   addLead: (lead: Partial<Lead>) => Promise<void>;
+  updateLead: (id: string, lead: Partial<Lead>) => Promise<void>;
   bulkAddLeads: (leads: Partial<Lead>[]) => Promise<void>;
   updateLeadStage: (id: string, stage: LeadStage) => Promise<void>;
   addNote: (id: string, note: string) => Promise<void>;
@@ -14,6 +15,7 @@ interface LeadContextType {
   setFollowUp: (id: string, date: string, note: string) => Promise<void>;
   updateLeadStatus: (id: string, status: string) => Promise<void>;
   deleteLead: (id: string) => Promise<void>;
+  syncGoogleSheets: () => Promise<void>;
 }
 
 export const LeadContext = createContext<LeadContextType | undefined>(undefined);
@@ -21,18 +23,25 @@ export const LeadContext = createContext<LeadContextType | undefined>(undefined)
 // Map database stage ENUMs to frontend display values
 const STAGE_MAP: Record<string, LeadStage> = {
   'NEW': 'New',
-  'CONTACTED': 'Contacted',
-  'DEMO_SCHEDULED': 'Demo Scheduled',
-  'DEMO_COMPLETED': 'Demo Done',
+  'DEMO_SCHEDULING': 'Demo Scheduling',
+  'FOLLOW_UP_NEEDED': 'Follow Up Needed',
+  'TALK_LATER': 'Talk Later',
+  'DEMO_DONE_CLASS_LATER': 'Demo Done - Class Later',
+  'LOST': 'Not Interested (Lost)',
+  'NOT_INTERESTED': 'Not Interested (Lost)',
   'CONVERTED': 'Converted',
-  'LOST': 'Lost',
+  // Legacy DB stages to new states
+  'CONTACTED': 'Follow Up Needed',
+  'DEMO_SCHEDULED': 'Demo Scheduling',
+  'DEMO_COMPLETED': 'Demo Done - Class Later',
   // Also support frontend values in case they're already mapped
   'New': 'New',
-  'Contacted': 'Contacted',
-  'Demo Scheduled': 'Demo Scheduled',
-  'Demo Done': 'Demo Done',
+  'Demo Scheduling': 'Demo Scheduling',
+  'Follow Up Needed': 'Follow Up Needed',
+  'Talk Later': 'Talk Later',
+  'Demo Done - Class Later': 'Demo Done - Class Later',
   'Converted': 'Converted',
-  'Lost': 'Lost',
+  'Not Interested (Lost)': 'Not Interested (Lost)',
 };
 
 const mapStage = (dbStage: string | null | undefined): LeadStage => {

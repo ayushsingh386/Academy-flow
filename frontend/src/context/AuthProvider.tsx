@@ -17,14 +17,14 @@ const ROLE_DEFAULTS: Record<string, string[]> = {
   'Owner': ['*'],
   'Admin': [
     'Dashboard', 'Dashboard: AI', 'Dashboard: Stats', 'Dashboard: Revenue', 'Dashboard: Analytics', 'Dashboard: Tasks', 'Dashboard: Operations',
-    'Leads', 'Demo Management', 'Students', 'Batches', 'Attendance', 
+    'Leads', 'Demo Management', 'Students', 'Batches', 'Attendance', 'Sessions',
     'Homework', 'Syllabus', 'Extra Sessions', 'Coach Intelligence', 'Coaches', 
-    'Messages', 'Automation', 'Fees & Payments', 'Reports', 'Staff Members'
+    'Messages', 'Automation', 'Fees & Payments', 'Reports', 'Staff Members', 'Enrollments', 'Managers'
   ],
-  'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard'],
+  'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard', 'Enrollments', 'Managers'],
   'Coach': [
-    'Students', 'Batches', 'Attendance', 'Homework', 'Syllabus', 
-    'Extra Sessions', 'Coach Intelligence', 'Availability'
+    'Students', 'Batches', 'Attendance', 'Sessions', 'Homework', 'Syllabus', 
+    'Extra Sessions', 'Coach Intelligence', 'Availability', 'Enrollments'
   ],
   'Parent': ['Homework', 'Attendance', 'Syllabus']
 };

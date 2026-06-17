@@ -6,7 +6,7 @@ import { cn } from '../lib/utils';
 import { 
   Send, AlertCircle, Clock, Calendar, Search, 
   Plus, Trash2, Edit, RefreshCw, MoreVertical, 
-  CheckCircle, List, Phone, Mail, User, Users, Info, X,
+  CheckCircle, List, Phone, Mail, Users, User, Info, X,
   Download, SlidersHorizontal
 } from 'lucide-react';
 
@@ -99,7 +99,6 @@ const FeeRemindersPage: React.FC = () => {
   const [formLevel, setFormLevel] = useState('');
   const [formBranchId, setFormBranchId] = useState('');
   const [formCoachId, setFormCoachId] = useState('');
-  const [formEnrollingPerson, setFormEnrollingPerson] = useState('');
 
   // Dropdown relations state
   const [dbStudents, setDbStudents] = useState<any[]>([]);
@@ -195,7 +194,7 @@ const FeeRemindersPage: React.FC = () => {
       level: formLevel || null,
       branch_id: formBranchId || null,
       coach_id: formCoachId || null,
-      enrolling_person: formEnrollingPerson || null
+      enrolling_person: null
     };
 
     try {
@@ -233,7 +232,6 @@ const FeeRemindersPage: React.FC = () => {
     setFormLevel(enrollment.level || '');
     setFormBranchId(enrollment.branch_id || '');
     setFormCoachId(enrollment.coach_id || '');
-    setFormEnrollingPerson(enrollment.enrolling_person || '');
     setIsEnrollmentModalOpen(true);
     setActiveMenuId(null);
   };
@@ -252,7 +250,6 @@ const FeeRemindersPage: React.FC = () => {
     setFormLevel('');
     setFormBranchId('');
     setFormCoachId('');
-    setFormEnrollingPerson('');
     setIsEnrollmentModalOpen(true);
     setActiveMenuId(null);
   };
@@ -384,7 +381,7 @@ const FeeRemindersPage: React.FC = () => {
     : (filterLogStatus !== 'ALL' || filterLogType !== 'ALL' || !!filterLogDateFrom || !!filterLogDateTo);
 
   const exportEnrollmentsToCSV = () => {
-    const headers = ['Student Name', 'Mobile', 'Email', 'Program', 'Level', 'Branch', 'Coach', 'Fee Amount', 'Due Date', 'Status', 'Enrolling Person'];
+    const headers = ['Student Name', 'Mobile', 'Email', 'Program', 'Level', 'Branch', 'Coach', 'Fee Amount', 'Due Date', 'Status'];
     const rows = filteredEnrollments.map(e => [
       e.student_name,
       e.mobile,
@@ -395,8 +392,7 @@ const FeeRemindersPage: React.FC = () => {
       e.coach?.name || '',
       e.fee_amount,
       e.fee_due_date,
-      e.fee_paid ? 'Paid' : (e.fee_due_date < new Date().toISOString().split('T')[0] ? 'Overdue' : 'Unpaid'),
-      e.enrolling_person || ''
+      e.fee_paid ? 'Paid' : (e.fee_due_date < new Date().toISOString().split('T')[0] ? 'Overdue' : 'Unpaid')
     ]);
 
     const csvContent = "data:text/csv;charset=utf-8," 
@@ -822,12 +818,6 @@ const FeeRemindersPage: React.FC = () => {
                                     {student.email}
                                   </span>
                                 )}
-                                {student.enrolling_person && (
-                                  <span className="text-[9px] text-slate-500 font-medium flex items-center gap-1">
-                                    <User size={10} className="text-slate-400" />
-                                    Enrolled by: {student.enrolling_person}
-                                  </span>
-                                )}
                               </div>
                             </td>
                             <td className="px-5 py-3.5">
@@ -1043,12 +1033,6 @@ const FeeRemindersPage: React.FC = () => {
                             <span className="flex items-center gap-1.5 text-slate-500">
                               <Mail size={10} className="text-slate-400" />
                               {student.email}
-                            </span>
-                          )}
-                          {student.enrolling_person && (
-                            <span className="flex items-center gap-1.5 text-slate-500 font-medium">
-                              <User size={10} className="text-slate-400" />
-                              Enrolled by: {student.enrolling_person}
                             </span>
                           )}
                         </div>
@@ -1415,19 +1399,6 @@ const FeeRemindersPage: React.FC = () => {
                     className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-medium text-slate-700"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                  Enrolling Person
-                </label>
-                <input
-                  type="text"
-                  value={formEnrollingPerson}
-                  onChange={(e) => setFormEnrollingPerson(e.target.value)}
-                  placeholder="e.g. Parent Name or Admin Staff"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 transition-all font-medium placeholder:text-slate-400"
-                />
               </div>
 
               <div className="flex items-center gap-2 pt-2 border-t border-slate-100">

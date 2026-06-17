@@ -1,23 +1,40 @@
 import React, { useState } from 'react';
-import { KanbanBoard } from '../components/KanbanBoard';
+import { LeadsListView } from '../components/LeadsListView';
 import AddLeadModal from '../components/AddLeadModal';
 import ImportLeadsModal from '../components/ImportLeadsModal';
 import ScrapeLeadsModal from '../components/ScrapeLeadsModal';
-import { Plus, Users, Search, AlertCircle, RefreshCcw, Upload } from 'lucide-react';
+import { Plus, Users, Search, AlertCircle, RefreshCcw, Upload, Filter, DownloadCloud, CheckSquare, Square } from 'lucide-react';
 import { useLeads } from '../hooks/useLeads';
+import { STAGES } from '../types';
 
 const LeadsPage: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isScrapeModalOpen, setIsScrapeModalOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const { leads, loading, error, refreshLeads } = useLeads();
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const { leads, loading, error, refreshLeads, syncGoogleSheets } = useLeads();
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const handleSync = async () => {
+    setIsSyncing(true);
+    await syncGoogleSheets();
+    setIsSyncing(false);
+  };
+
+  const toggleFilter = (stageId: string) => {
+    setStatusFilter(prev => 
+      prev.includes(stageId) 
+        ? prev.filter(id => id !== stageId)
+        : [...prev, stageId]
+    );
+  };
 
   return (
-    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700">
+    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700 h-full flex flex-col">
       {/* Page Header Area */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white p-6 md:p-8 rounded-ag border border-slate-100 shadow-sm relative overflow-hidden">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white p-6 md:p-8 rounded-ag border border-slate-100 shadow-sm relative overflow-hidden shrink-0">
         <div className="absolute top-0 right-0 w-64 h-64 bg-blue-50/50 rounded-full -mr-32 -mt-32 blur-3xl" />
         <div className="relative">
           <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-3">
@@ -26,12 +43,20 @@ const LeadsPage: React.FC = () => {
           </h1>
           {!loading && !error && (
             <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mt-1 ml-9">
-              {leads.length} Active Leads
+              {leads.length} Total Leads
             </p>
           )}
         </div>
         
         <div className="flex items-center gap-3 relative">
+          <button 
+            onClick={handleSync}
+            disabled={isSyncing}
+            className="flex items-center px-5 py-2.5 bg-emerald-600 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-emerald-700 transition-all shadow-lg active:scale-95 group disabled:opacity-50"
+          >
+            <DownloadCloud size={14} className={`mr-2 ${isSyncing ? 'animate-bounce' : ''}`} /> 
+            {isSyncing ? 'Syncing...' : 'Sync Sheet'}
+          </button>
           <button 
             onClick={() => setIsImportModalOpen(true)}
             className="flex items-center px-5 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-blue-700 transition-all shadow-lg active:scale-95 group"
@@ -56,23 +81,42 @@ const LeadsPage: React.FC = () => {
       </div>
 
     {/* Control Bar: Search & Status Filters */}
-      <div className="bg-white px-4 md:px-8 py-4 md:py-5 rounded-ag border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex bg-gray-50 p-1 rounded-2xl w-full md:w-fit border border-gray-100 overflow-x-auto scrollbar-hide">
-           {(['all', 'active', 'inactive', 'cold'] as const).map(f => (
-              <button 
-                key={f}
-                onClick={() => setStatusFilter(f)}
-                className={`
-                  flex-1 md:flex-none px-4 md:px-5 py-2 md:py-2.5 text-[10px] font-bold rounded-xl transition-all tracking-widest uppercase whitespace-nowrap
-                  ${statusFilter === f 
-                    ? 'bg-white text-blue-600 shadow-md shadow-blue-500/5 border border-gray-100 translate-y-[-1px]' 
-                    : 'text-gray-400 hover:text-gray-600'
-                  }
-                `}
-              >
-                {f}
-              </button>
-           ))}
+      <div className="bg-white px-4 md:px-8 py-4 md:py-5 rounded-ag border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0">
+        <div className="relative">
+          <button 
+            onClick={() => setIsFilterOpen(!isFilterOpen)}
+            className="flex items-center gap-2 px-5 py-3 bg-gray-50 border border-gray-100 rounded-2xl text-[11px] font-bold uppercase tracking-widest text-gray-600 hover:bg-gray-100 transition-colors"
+          >
+            <Filter size={16} />
+            Filter States {statusFilter.length > 0 && `(${statusFilter.length})`}
+          </button>
+          
+          {isFilterOpen && (
+            <div className="absolute top-full left-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-gray-100 p-2 z-10 flex flex-col gap-1">
+              {STAGES.map(stage => (
+                <button
+                  key={stage.id}
+                  onClick={() => toggleFilter(stage.id)}
+                  className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 rounded-lg w-full text-left transition-colors text-sm font-medium text-gray-700"
+                >
+                  {statusFilter.includes(stage.id) ? (
+                    <CheckSquare size={16} className="text-blue-600" />
+                  ) : (
+                    <Square size={16} className="text-gray-400" />
+                  )}
+                  {stage.title}
+                </button>
+              ))}
+              <div className="border-t border-gray-100 mt-2 pt-2">
+                <button 
+                  onClick={() => setStatusFilter([])}
+                  className="w-full px-3 py-2 text-xs font-bold text-gray-500 hover:text-gray-800 uppercase tracking-widest text-center"
+                >
+                  Clear Filters
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex-1 max-w-full md:max-w-md relative group">
@@ -88,14 +132,14 @@ const LeadsPage: React.FC = () => {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-x-auto pt-8 px-4 w-full relative flex flex-col items-center scrollbar-hide" data-lenis-prevent>
+      <div className="flex-1 overflow-hidden w-full relative flex flex-col" data-lenis-prevent>
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-full gap-4">
+          <div className="flex flex-col items-center justify-center h-full gap-4 mt-12">
             <div className="w-12 h-12 border-4 border-blue-600/20 border-t-blue-600 rounded-full animate-spin"></div>
             <p className="text-gray-400 font-bold uppercase tracking-widest text-xs">Loading records...</p>
           </div>
         ) : error ? (
-          <div className="flex flex-col items-center justify-center h-full text-center max-w-md animate-in fade-in zoom-in duration-300">
+          <div className="flex flex-col items-center justify-center h-full mt-12 text-center max-w-md animate-in fade-in zoom-in duration-300 mx-auto">
              <div className="p-4 bg-red-50 text-red-600 rounded-3xl mb-4 border border-red-100">
                 <AlertCircle size={40} />
              </div>
@@ -117,17 +161,26 @@ const LeadsPage: React.FC = () => {
              />
              <div className="text-center -mt-4">
                <h3 className="text-xl font-bold text-slate-900 uppercase tracking-tight mb-2">No inquiries yet</h3>
-               <p className="text-[11px] font-medium text-slate-400 mb-8 leading-relaxed max-w-[300px]">There are no new inquiries right now. Add your first inquiry to start tracking.</p>
-               <button 
-                 onClick={() => setIsAddModalOpen(true)}
-                 className="px-8 py-3.5 bg-blue-600 text-white rounded-2xl font-bold text-[10px] uppercase tracking-widest shadow-xl shadow-blue-900/20 hover:bg-blue-700 transition-all active:scale-95"
-               >
-                 Add First Lead
-               </button>
+               <p className="text-[11px] font-medium text-slate-400 mb-8 leading-relaxed max-w-[300px] mx-auto">There are no new inquiries right now. Add your first inquiry to start tracking or sync from Sheets.</p>
+               <div className="flex gap-4 justify-center">
+                 <button 
+                   onClick={() => setIsAddModalOpen(true)}
+                   className="px-8 py-3.5 bg-slate-900 text-white rounded-2xl font-bold text-[10px] uppercase tracking-widest shadow-xl hover:bg-slate-800 transition-all active:scale-95"
+                 >
+                   Add First Lead
+                 </button>
+                 <button 
+                   onClick={handleSync}
+                   className="px-8 py-3.5 bg-emerald-600 text-white rounded-2xl font-bold text-[10px] uppercase tracking-widest shadow-xl hover:bg-emerald-700 transition-all active:scale-95 flex items-center"
+                 >
+                   <DownloadCloud size={14} className="mr-2" />
+                   Sync Sheets
+                 </button>
+               </div>
              </div>
           </div>
         ) : (
-          <KanbanBoard statusFilter={statusFilter} searchTerm={searchTerm} />
+          <LeadsListView statusFilter={statusFilter} searchTerm={searchTerm} onToggleFilter={toggleFilter} />
         )}
       </div>
 

@@ -1,4 +1,4 @@
-export type LeadStage = 'New' | 'Contacted' | 'Demo Scheduled' | 'Demo Done' | 'Converted' | 'Lost';
+export type LeadStage = 'New' | 'Demo Scheduling' | 'Follow Up Needed' | 'Talk Later' | 'Demo Done - Class Later' | 'Not Interested (Lost)' | 'Converted';
 
 export interface Lead {
   id: string;
@@ -57,11 +57,12 @@ export interface Stage {
 
 export const STAGES: { id: LeadStage; title: string; color: string }[] = [
   { id: 'New', title: 'New', color: 'bg-blue-50 text-blue-600 border border-blue-100' },
-  { id: 'Contacted', title: 'Contacted', color: 'bg-amber-50 text-amber-600 border border-amber-100' },
-  { id: 'Demo Scheduled', title: 'Demo Scheduled', color: 'bg-purple-50 text-purple-600 border border-purple-100' },
-  { id: 'Demo Done', title: 'Demo Done', color: 'bg-indigo-50 text-indigo-600 border border-indigo-100' },
+  { id: 'Demo Scheduling', title: 'Demo Scheduling', color: 'bg-purple-50 text-purple-600 border border-purple-100' },
+  { id: 'Follow Up Needed', title: 'Follow Up Needed', color: 'bg-amber-50 text-amber-600 border border-amber-100' },
+  { id: 'Talk Later', title: 'Talk Later', color: 'bg-orange-50 text-orange-600 border border-orange-100' },
+  { id: 'Demo Done - Class Later', title: 'Demo Done - Class Later', color: 'bg-indigo-50 text-indigo-600 border border-indigo-100' },
   { id: 'Converted', title: 'Converted', color: 'bg-emerald-50 text-emerald-600 border border-emerald-100' },
-  { id: 'Lost', title: 'Lost', color: 'bg-rose-50 text-rose-600 border border-rose-100' },
+  { id: 'Not Interested (Lost)', title: 'Not Interested (Lost)', color: 'bg-rose-50 text-rose-600 border border-rose-100' },
 ];
 
 export interface Student {
@@ -143,3 +144,75 @@ export interface StudentProgress {
   started_at?: string;
   completed_at?: string;
 }
+
+export interface Batch {
+  id: string;
+  name: string;
+  level?: string;
+  coach_id?: string;
+  academy_id: string;
+  schedule_description?: string;
+  meeting_link?: string;
+  created_at?: string;
+}
+
+export interface Coach {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  username?: string;
+  specialization?: string;
+  experience_years?: number;
+  availability_status?: 'Available' | 'Unavailable' | 'Leave';
+  branch_id?: string | null;
+  created_at?: string;
+}
+
+export interface Branch {
+  id: string;
+  name: string;
+  address?: string;
+  academy_id: string;
+  created_at?: string;
+}
+
+export interface Level {
+  id: string;
+  name: string;
+  description?: string;
+  academy_id: string;
+  created_at?: string;
+}
+
+export interface Enrollment {
+  id: string;
+  student_id?: string;
+  student_name: string;
+  mobile: string;
+  email?: string;
+  program: string;
+  fee_amount: number;
+  fee_due_date: string;
+  fee_paid: boolean;
+  fee_paid_at?: string;
+  level?: string;
+  branch_id?: string;
+  coach_id?: string;
+  enrolling_person?: string;
+  billing_mode?: string;
+  created_at?: string;
+}
+
+export interface Staff {
+  id: string;
+  username: string;
+  full_name: string;
+  role: 'Admin' | 'Coach' | 'Sales Person' | 'Owner';
+  is_active: boolean;
+  email?: string;
+  phone?: string;
+  created_at: string;
+  permissions?: string[];
+}
+

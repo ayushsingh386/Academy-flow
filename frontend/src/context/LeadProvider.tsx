@@ -71,6 +71,43 @@ export const LeadProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await fetchLeads();
   };
 
+  const updateLead = async (id: string, leadData: Partial<Lead> & { assigned_coach_id?: string }) => {
+    if (!id || id === 'undefined') return;
+
+    const payload: {
+      student_name?: string;
+      parent_name?: string;
+      phone?: string;
+      email?: string;
+      source?: string;
+      student_age?: number;
+      student_level?: string;
+      assigned_coach_id?: string;
+      country?: string;
+      timezone?: string;
+    } = {};
+
+    if (leadData.studentName !== undefined) payload.student_name = leadData.studentName;
+    if (leadData.parentName !== undefined) payload.parent_name = leadData.parentName;
+    if (leadData.phone !== undefined) payload.phone = leadData.phone;
+    if (leadData.email !== undefined) payload.email = leadData.email;
+    if (leadData.source !== undefined) payload.source = leadData.source;
+    if (leadData.student_age !== undefined) payload.student_age = leadData.student_age;
+    if (leadData.student_level !== undefined) payload.student_level = leadData.student_level;
+    if (leadData.country !== undefined) payload.country = leadData.country;
+    if (leadData.timezone !== undefined) payload.timezone = leadData.timezone;
+
+    if (leadData.assigned_coach_id && leadData.assigned_coach_id !== 'undefined') {
+       payload.assigned_coach_id = leadData.assigned_coach_id;
+    }
+
+    await fetchWithAuth(`/leads/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    });
+    await fetchLeads();
+  };
+
   const bulkAddLeads = async (leadsData: Partial<Lead>[]) => {
     await fetchWithAuth('/leads/bulk', {
       method: 'POST',
@@ -85,11 +122,12 @@ export const LeadProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Reverse map frontend stage to DB enum
     const REVERSE_STAGE_MAP: Record<string, string> = {
       'New': 'NEW',
-      'Contacted': 'CONTACTED',
-      'Demo Scheduled': 'DEMO_SCHEDULED',
-      'Demo Done': 'DEMO_COMPLETED',
+      'Demo Scheduling': 'DEMO_SCHEDULING',
+      'Follow Up Needed': 'FOLLOW_UP_NEEDED',
+      'Talk Later': 'TALK_LATER',
+      'Demo Done - Class Later': 'DEMO_DONE_CLASS_LATER',
+      'Not Interested (Lost)': 'LOST',
       'Converted': 'CONVERTED',
-      'Lost': 'LOST',
     };
     const dbStage = REVERSE_STAGE_MAP[stage] || stage;
     
@@ -158,13 +196,18 @@ export const LeadProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await fetchLeads();
   };
 
+  const syncGoogleSheets = async () => {
+    await fetchWithAuth('/leads/sync-sheet', { method: 'POST' });
+    await fetchLeads();
+  };
+
   return (
     <LeadContext.Provider value={{ 
       leads, loading, error, 
       refreshLeads: fetchLeads, 
-      addLead, bulkAddLeads, updateLeadStage, 
+      addLead, updateLead, bulkAddLeads, updateLeadStage, 
       addNote, logCall, setFollowUp,
-      updateLeadStatus, deleteLead
+      updateLeadStatus, deleteLead, syncGoogleSheets
     }}>
       {children}
     </LeadContext.Provider>

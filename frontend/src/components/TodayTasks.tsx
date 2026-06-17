@@ -36,13 +36,10 @@ const TodayTasks: React.FC = () => {
       }));
 
       setTasks(mappedTasks);
-      setErrorNull();
     } catch (err) {
       console.error('Failed to load today tasks:', err);
     }
   }, []);
-
-  const setErrorNull = () => {};
 
   useEffect(() => {
     let isMounted = true;

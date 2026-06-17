@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -51,11 +51,6 @@ const SuperAdminLayout: React.FC = () => {
     await signOut();
     navigate('/login');
   };
-
-  // Close mobile sidebar on navigation
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [location.pathname]);
 
   return (
     <div className="flex min-h-screen bg-slate-50">
@@ -113,6 +108,7 @@ const SuperAdminLayout: React.FC = () => {
               to={item.path}
               end={item.path === '/super-admin'}
               title={collapsed ? item.label : undefined}
+              onClick={() => setSidebarOpen(false)}
               className={({ isActive }) => `
                 flex items-center rounded-xl transition-all duration-200 group relative
                 ${collapsed ? 'justify-center p-3' : 'px-4 py-3 justify-between'}

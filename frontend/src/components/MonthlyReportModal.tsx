@@ -29,7 +29,7 @@ const MonthlyReportModal: React.FC<MonthlyReportModalProps> = ({ report, student
       });
       toast('Progress saved', 'success');
       onUpdate();
-    } catch (err: unknown) {
+    } catch {
       toast('Failed to save note', 'error');
     } finally {
       setIsSaving(false);

@@ -28,13 +28,13 @@ cronRouter.get('/', async (req, res: Response) => {
 // ── ADMIN ROUTER ──
 
 // GET Enrollments
-adminRouter.get('/enrollments', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+adminRouter.get('/enrollments', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   try {
     const { data, error } = await req.supabase!
       .from('student_enrollments')
       .select(`
         *,
-        student:student_id (id, name),
+        student:student_id (id, name, is_archived),
         branch:branch_id (id, name),
         coach:coach_id (id, name)
       `)
@@ -49,11 +49,11 @@ adminRouter.get('/enrollments', requireAuth, requireRole('ADMIN'), async (req: A
 });
 
 // POST Enrollment
-adminRouter.post('/enrollments', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+adminRouter.post('/enrollments', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   try {
     const { 
       student_name, mobile, email, program, fee_amount, fee_due_date, fee_paid,
-      student_id, level, branch_id, coach_id, enrolling_person
+      student_id, level, branch_id, coach_id, enrolling_person, billing_mode
     } = req.body;
     
     if (!student_name || !mobile || !program || !fee_amount || !fee_due_date) {
@@ -76,7 +76,8 @@ adminRouter.post('/enrollments', requireAuth, requireRole('ADMIN'), async (req: 
         level: level || null,
         branch_id: branch_id || null,
         coach_id: coach_id || null,
-        enrolling_person: enrolling_person || null
+        enrolling_person: enrolling_person || null,
+        billing_mode: billing_mode || null
       }])
       .select()
       .single();
@@ -89,12 +90,12 @@ adminRouter.post('/enrollments', requireAuth, requireRole('ADMIN'), async (req: 
 });
 
 // PUT Enrollment
-adminRouter.put('/enrollments/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+adminRouter.put('/enrollments/:id', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { 
       student_name, mobile, email, program, fee_amount, fee_due_date, fee_paid,
-      student_id, level, branch_id, coach_id, enrolling_person
+      student_id, level, branch_id, coach_id, enrolling_person, billing_mode
     } = req.body;
 
     const updateData: any = {
@@ -110,6 +111,7 @@ adminRouter.put('/enrollments/:id', requireAuth, requireRole('ADMIN'), async (re
       branch_id: branch_id || null,
       coach_id: coach_id || null,
       enrolling_person: enrolling_person || null,
+      billing_mode: billing_mode || null,
       updated_at: new Date().toISOString()
     };
 
@@ -132,7 +134,7 @@ adminRouter.put('/enrollments/:id', requireAuth, requireRole('ADMIN'), async (re
 });
 
 // DELETE Enrollment
-adminRouter.delete('/enrollments/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+adminRouter.delete('/enrollments/:id', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { error } = await req.supabase!

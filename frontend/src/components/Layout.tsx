@@ -28,7 +28,10 @@ const PAGE_TITLES: Record<string, string> = {
   '/batches':            'Batches',
   '/syllabus':           'Syllabus',
   '/payments':           'Payments',
+  '/coaches/:id':        'Profile',
   '/coaches':            'Coaches',
+  '/managers/:id':       'Profile',
+  '/managers':           'Managers',
   '/reports':            'Reports',
   '/assignments':        'Assignments',
   '/communications':     'Communications',
@@ -36,6 +39,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/settings':           'Settings',
   '/subscription':       'Subscription',
   '/attendance-monthly': 'Attendance Register',
+  '/sessions':           'Sessions',
   '/extra-sessions':     'Extra Sessions',
   '/emergency-log':      'Emergency Log',
 };
@@ -69,9 +73,13 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     : 0;
 
   // Find page title — match prefix for nested routes like /students/:id
-  const pageTitle = Object.entries(PAGE_TITLES).find(([path]) =>
-    location.pathname === path || location.pathname.startsWith(path + '/')
-  )?.[1] ?? 'Overview';
+  const pageTitle = Object.entries(PAGE_TITLES).find(([path]) => {
+    if (path.includes('/:id')) {
+      const base = path.replace('/:id', '');
+      return location.pathname.startsWith(base + '/') && location.pathname !== base;
+    }
+    return location.pathname === path || location.pathname.startsWith(path + '/');
+  })?.[1] ?? 'Overview';
 
   return (
     <div className="flex min-h-screen bg-gray-50">

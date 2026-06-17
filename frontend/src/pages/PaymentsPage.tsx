@@ -39,6 +39,23 @@ const PaymentsPage: React.FC = () => {
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
+
+  useEffect(() => {
+    if (activeMenuId) {
+      const handleClose = () => {
+        setActiveMenuId(null);
+        setMenuRect(null);
+      };
+      window.addEventListener('scroll', handleClose, true);
+      window.addEventListener('resize', handleClose);
+      return () => {
+        window.removeEventListener('scroll', handleClose, true);
+        window.removeEventListener('resize', handleClose);
+      };
+    }
+  }, [activeMenuId]);
+
   const [error, setError] = useState<string | null>(null);
   const [sendingAll, setSendingAll] = useState(false);
   const sortOrder = 'desc';
@@ -295,8 +312,7 @@ const PaymentsPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredPayments.map((p, idx) => {
-                  const isLastRows = idx >= filteredPayments.length - 2 && filteredPayments.length > 3;
+                filteredPayments.map((p) => {
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors group">
                       <td className="px-5 py-3">
@@ -327,22 +343,36 @@ const PaymentsPage: React.FC = () => {
                       </td>
                       <td className="px-5 py-3 text-right relative">
                         <button 
-                          onClick={() => setActiveMenuId(activeMenuId === p.id ? null : p.id)}
-                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-50 border border-slate-100 rounded-md transition-all"
+                          onClick={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            if (activeMenuId === p.id) {
+                              setActiveMenuId(null);
+                              setMenuRect(null);
+                            } else {
+                              setActiveMenuId(p.id);
+                              setMenuRect(rect);
+                            }
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-50 border border-slate-100 rounded-md transition-all cursor-pointer"
                         >
                           <MoreVertical size={16} />
                         </button>
-
-                        {activeMenuId === p.id && (
+ 
+                        {activeMenuId === p.id && menuRect && (
                           <>
-                            <div className="fixed inset-0 z-40" onClick={() => setActiveMenuId(null)} />
-                            <div className={cn(
-                              "absolute right-8 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150",
-                              isLastRows ? "bottom-0 mb-8 origin-bottom-right" : "top-2 mt-0 origin-top-right"
-                            )}>
+                            <div className="fixed inset-0 z-40" onClick={() => { setActiveMenuId(null); setMenuRect(null); }} />
+                            <div 
+                              className="fixed w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150 text-left"
+                              style={{
+                                left: `${Math.min(window.innerWidth - 208, Math.max(16, menuRect.right - 192))}px`,
+                                top: `${menuRect.bottom + 4 + 220 > window.innerHeight 
+                                  ? menuRect.top - 220 - 4 
+                                  : menuRect.bottom + 4}px`
+                              }}
+                            >
                               <button 
-                                onClick={() => { setSelectedPayment(p); setIsInvoiceModalOpen(true); setActiveMenuId(null); }}
-                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                onClick={() => { setSelectedPayment(p); setIsInvoiceModalOpen(true); setActiveMenuId(null); setMenuRect(null); }}
+                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
                               >
                                 <Download size={14} className="text-slate-400" /> Get Invoice
                               </button>
@@ -350,7 +380,8 @@ const PaymentsPage: React.FC = () => {
                               {p.invoice_url && (
                                 <a 
                                   href={p.invoice_url} target="_blank" rel="noreferrer"
-                                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                  onClick={() => { setActiveMenuId(null); setMenuRect(null); }}
+                                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
                                 >
                                   <Zap size={14} className="text-amber-500 fill-amber-500" /> Swipe Link
                                 </a>
@@ -359,20 +390,20 @@ const PaymentsPage: React.FC = () => {
                               {p.status !== 'PAID' && (
                                 <>
                                   <button 
-                                    onClick={() => { handleOpenEditModal(p); setActiveMenuId(null); }}
-                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                    onClick={() => { handleOpenEditModal(p); setActiveMenuId(null); setMenuRect(null); }}
+                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
                                   >
                                     <Edit size={14} className="text-slate-400" /> Edit Details
                                   </button>
                                   <button 
-                                    onClick={() => handleSendReminder(p)}
-                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                                    onClick={() => { handleSendReminder(p); setActiveMenuId(null); setMenuRect(null); }}
+                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
                                   >
                                     <Bell size={14} className="text-indigo-500" /> Send Reminder
                                   </button>
                                   <button 
-                                    onClick={() => updatePaymentStatus(p.id, 'PAID')}
-                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2"
+                                    onClick={() => { updatePaymentStatus(p.id, 'PAID'); setActiveMenuId(null); setMenuRect(null); }}
+                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 cursor-pointer"
                                   >
                                     <CheckCircle size={14} /> Mark as Paid
                                   </button>
@@ -381,8 +412,8 @@ const PaymentsPage: React.FC = () => {
                               
                               {p.status === 'PAID' && (
                                 <button 
-                                  onClick={() => updatePaymentStatus(p.id, 'PENDING')}
-                                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-amber-700 hover:bg-amber-50 flex items-center gap-2"
+                                  onClick={() => { updatePaymentStatus(p.id, 'PENDING'); setActiveMenuId(null); setMenuRect(null); }}
+                                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-amber-700 hover:bg-amber-50 flex items-center gap-2 cursor-pointer"
                                 >
                                   <Clock size={14} /> Revert to Pending
                                 </button>
@@ -390,8 +421,8 @@ const PaymentsPage: React.FC = () => {
                               
                               <div className="h-px bg-slate-100 my-1 mx-2" />
                               <button 
-                                onClick={() => handleDeletePayment(p.id)}
-                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2"
+                                onClick={() => { handleDeletePayment(p.id); setActiveMenuId(null); setMenuRect(null); }}
+                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer"
                               >
                                 <Trash2 size={14} /> Delete
                               </button>

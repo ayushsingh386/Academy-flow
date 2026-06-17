@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useNavigate, useParams } from 'react-router-dom';
 import { AuthProvider } from './context/AuthProvider';
-import { ThemeProvider } from './context/ThemeContext';
+import { ThemeProvider } from './context/ThemeProvider';
 import { LeadProvider } from './context/LeadProvider';
 import { AlertProvider } from './context/AlertProvider';
 import { ToastProvider } from './context/ToastProvider';
@@ -12,6 +12,7 @@ import Layout from './components/Layout';
 import Unauthorized from './components/Unauthorized';
 import SmoothScroll from './components/SmoothScroll';
 import { fetchWithAuth } from './lib/api';
+import { useAuth } from './hooks/useAuth';
 
 // Modal imports for routing
 import AddLeadModal from './components/AddLeadModal';
@@ -20,10 +21,7 @@ import ScrapeLeadsModal from './components/ScrapeLeadsModal';
 import LeadProfileModal from './components/LeadProfileModal';
 import AddStudentModal from './components/AddStudentModal';
 import ImportStudentsModal from './components/ImportStudentsModal';
-import AddCoachModal from './components/AddCoachModal';
-import CoachDetailModal from './components/CoachDetailModal';
 import AddPaymentModal from './components/AddPaymentModal';
-import { CreateBatchModal, EditBatchModal } from './components/AddBatchModal';
 
 
 // --- Loading Component ---
@@ -43,10 +41,13 @@ const LeadsPage = lazy(() => import('./pages/LeadsPage'));
 const DemosPage = lazy(() => import('./pages/DemosPage'));
 const StudentsPage = lazy(() => import('./pages/StudentsPage'));
 const BatchesPage = lazy(() => import('./pages/BatchesPage'));
+const NewBatchPage = lazy(() => import('./pages/NewBatchPage'));
 const BatchDetailPage = lazy(() => import('./pages/BatchDetailPage'));
 const SyllabusPage = lazy(() => import('./pages/SyllabusPage'));
 const PaymentsPage = lazy(() => import('./pages/PaymentsPage'));
 const FeeRemindersPage = lazy(() => import('./pages/FeeRemindersPage'));
+const EnrollmentsPage = lazy(() => import('./pages/EnrollmentsPage'));
+const NewEnrollmentPage = lazy(() => import('./pages/NewEnrollmentPage'));
 const StudentProfile = lazy(() => import('./pages/StudentProfile'));
 const DashboardPage = lazy(() => import('./pages/Dashboard'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -58,14 +59,23 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const ParentPortalPage = lazy(() => import('./pages/ParentPortalPage'));
 const AttendanceCheckInPage = lazy(() => import('./pages/AttendanceCheckInPage'));
 const AttendancePage = lazy(() => import('./pages/AttendancePage'));
+const SessionsPage = lazy(() => import('./pages/SessionsPage'));
 const ExtraSessionsPage = lazy(() => import('./pages/ExtraSessionsPage'));
 const EmergencyLogPage = lazy(() => import('./pages/EmergencyLogPage'));
 const CoachesPage = lazy(() => import('./pages/CoachesPage'));
+const NewCoachPage = lazy(() => import('./pages/NewCoachPage'));
+const ManagersPage = lazy(() => import('./pages/ManagersPage'));
+const NewManagerPage = lazy(() => import('./pages/NewManagerPage'));
+const StaffProfilePage = lazy(() => import('./pages/StaffProfilePage'));
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const AccessPendingPage = lazy(() => import('./pages/AccessPendingPage'));
 const PricingPage = lazy(() => import('./pages/PricingPage'));
 const CoachAvailabilityPage = lazy(() => import('./pages/CoachAvailabilityPage'));
 const BranchesPage = lazy(() => import('./pages/BranchesPage'));
+const NewBranchPage = lazy(() => import('./pages/NewBranchPage'));
+const LevelsPage = lazy(() => import('./pages/LevelsPage'));
+const NewLevelPage = lazy(() => import('./pages/NewLevelPage'));
+const CallLogPage = lazy(() => import('./pages/CallLogPage'));
 
 // Super Admin Pages
 const SuperAdminLayout = lazy(() => import('./pages/super-admin/SuperAdminLayout'));
@@ -108,51 +118,6 @@ const ImportStudentsPage = () => {
   const navigate = useNavigate();
   return <ImportStudentsModal isOpen={true} onClose={() => navigate('/students')} onSuccess={() => navigate('/students')} isPage={true} />;
 };
-
-const AddCoachPage = () => {
-  const navigate = useNavigate();
-  return <AddCoachModal isOpen={true} onClose={() => navigate('/coaches')} onSuccess={() => navigate('/coaches')} isPage={true} />;
-};
-
-const CoachDetailPage = () => {
-  const navigate = useNavigate();
-  const { id } = useParams<{ id: string }>();
-  const [coach, setCoach] = React.useState<any>(null);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    fetchWithAuth('/coaches')
-      .then((data: any) => {
-        if (Array.isArray(data)) {
-          const found = data.find((c: any) => c.id === id);
-          if (found) {
-            setCoach(found);
-          }
-        }
-      })
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  if (loading) {
-    return <div className="p-8 text-center text-slate-400">Loading coach details...</div>;
-  }
-
-  if (!coach) {
-    return <div className="p-8 text-center text-rose-500">Coach not found</div>;
-  }
-
-  return (
-    <CoachDetailModal
-      isOpen={true}
-      onClose={() => navigate('/coaches')}
-      onUpdate={() => navigate('/coaches')}
-      coach={coach}
-      isPage={true}
-    />
-  );
-};
-
 const AddPaymentPage = () => {
   const navigate = useNavigate();
   return (
@@ -213,105 +178,14 @@ const EditPaymentPage = () => {
   );
 };
 
-const AddBatchPage = () => {
-  const navigate = useNavigate();
-  const [coaches, setCoaches] = React.useState<any[]>([]);
-  const [newBatch, setNewBatch] = React.useState({
-    name: '', level: 'Beginner', time_slot: '', capacity: 10, coach_id: '', mode: 'ONLINE', is_trial: false, days: [] as string[]
-  });
 
-  React.useEffect(() => {
-    fetchWithAuth('/coaches')
-      .then((data: any) => setCoaches(Array.isArray(data) ? data : []))
-      .catch(console.error);
-  }, []);
 
-  const handleSubmit = async () => {
-    if (!newBatch.name.trim()) return;
-    try {
-      await fetchWithAuth('/batches', { method: 'POST', body: JSON.stringify(newBatch) });
-      navigate('/batches');
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  return (
-    <CreateBatchModal
-      isOpen={true}
-      onClose={() => navigate('/batches')}
-      newBatch={newBatch}
-      setNewBatch={setNewBatch}
-      coaches={coaches}
-      onSubmit={handleSubmit}
-      isPage={true}
-    />
-  );
-};
-
-const EditBatchPage = () => {
-  const navigate = useNavigate();
-  const { id } = useParams<{ id: string }>();
-  const [coaches, setCoaches] = React.useState<any[]>([]);
-  const [batch, setBatch] = React.useState<any>(null);
-  const [loading, setLoading] = React.useState(true);
-
-  React.useEffect(() => {
-    const loadData = async () => {
-      try {
-        const coachData = await fetchWithAuth('/coaches');
-        setCoaches(Array.isArray(coachData) ? coachData : []);
-
-        const batchesData = await fetchWithAuth('/batches');
-        if (Array.isArray(batchesData)) {
-          const found = batchesData.find((b: any) => b.id === id);
-          if (found) {
-            setBatch(found);
-          }
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, [id]);
-
-  const handleSubmit = async () => {
-    if (!batch || !batch.name.trim()) return;
-    try {
-      const updateData = { ...batch };
-      delete updateData.coaches;
-      await fetchWithAuth(`/batches/${batch.id}`, {
-        method: 'PUT',
-        body: JSON.stringify(updateData)
-      });
-      navigate('/batches');
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  if (loading) {
-    return <div className="p-8 text-center text-slate-400">Loading batch details...</div>;
+const NotFoundRedirect: React.FC = () => {
+  const { user } = useAuth();
+  if (user) {
+    return <Navigate to="/dashboard" replace />;
   }
-
-  if (!batch) {
-    return <div className="p-8 text-center text-rose-500">Batch not found</div>;
-  }
-
-  return (
-    <EditBatchModal
-      isOpen={true}
-      onClose={() => navigate('/batches')}
-      batch={batch}
-      setBatch={setBatch}
-      coaches={coaches}
-      onSubmit={handleSubmit}
-      isPage={true}
-    />
-  );
+  return <Navigate to="/login" replace />;
 };
 
 /**
@@ -357,7 +231,7 @@ const App: React.FC = () => {
           <Route path="/attend" element={<AttendanceCheckInPage />} />
           <Route path="/attend/:pin" element={<AttendanceCheckInPage />} />
 
-          <Route element={<ProtectedRoute />}>
+          <Route element={<ProtectedRoute allowedRoles={['Parent']} />}>
             <Route path="/parent" element={<ParentPortalPage />} />
           </Route>
 
@@ -379,21 +253,34 @@ const App: React.FC = () => {
 
               <Route element={<ProtectedRoute requiredPermission="Batches" allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person']} />}>
                 <Route path="/batches" element={<BatchesPage />} />
-                <Route path="/batches/add" element={<AddBatchPage />} />
-                <Route path="/batches/:id/edit" element={<EditBatchPage />} />
+                <Route path="/batches/add" element={<NewBatchPage />} />
+                <Route path="/batches/:id/edit" element={<NewBatchPage />} />
                 <Route path="/batches/:id" element={<BatchDetailPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="Coaches" allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person']} />}>
                 <Route path="/coaches" element={<CoachesPage />} />
-                <Route path="/coaches/add" element={<AddCoachPage />} />
-                <Route path="/coaches/:id/detail" element={<CoachDetailPage />} />
+                <Route path="/coaches/add" element={<NewCoachPage />} />
+                <Route path="/coaches/:id/edit" element={<NewCoachPage />} />
+                <Route path="/coaches/:id" element={<StaffProfilePage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute requiredPermission="Managers" allowedRoles={['Owner', 'Admin', 'Sales Person']} />}>
+                <Route path="/managers" element={<ManagersPage />} />
+                <Route path="/managers/add" element={<NewManagerPage />} />
+                <Route path="/managers/:id/edit" element={<NewManagerPage />} />
+                <Route path="/managers/:id" element={<StaffProfilePage />} />
               </Route>
               
               <Route path="/settings" element={<SettingsPage />} />
               
               <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin']} />}>
                 <Route path="/branches" element={<BranchesPage />} />
+                <Route path="/branches/new" element={<NewBranchPage />} />
+                <Route path="/branches/:id/edit" element={<NewBranchPage />} />
+                <Route path="/levels" element={<LevelsPage />} />
+                <Route path="/levels/new" element={<NewLevelPage />} />
+                <Route path="/levels/:id/edit" element={<NewLevelPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="Academy Plan" allowedRoles={['Owner']} />}>
@@ -410,8 +297,18 @@ const App: React.FC = () => {
                 <Route path="/admin/fee-reminders" element={<FeeRemindersPage />} />
               </Route>
 
+              <Route element={<ProtectedRoute requiredPermission="Enrollments" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
+                <Route path="/enrollments" element={<EnrollmentsPage />} />
+                <Route path="/enrollments/new" element={<NewEnrollmentPage />} />
+                <Route path="/enrollments/:id/edit" element={<NewEnrollmentPage />} />
+              </Route>
+
               <Route element={<ProtectedRoute requiredPermission="Attendance" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
                 <Route path="/attendance-monthly" element={<AttendancePage />} />
+              </Route>
+
+              <Route element={<ProtectedRoute requiredPermission="Sessions" allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person']} />}>
+                <Route path="/sessions" element={<SessionsPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="Messages" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
@@ -453,6 +350,7 @@ const App: React.FC = () => {
                 <Route path="/leads/import" element={<ImportLeadsPage />} />
                 <Route path="/leads/scrape" element={<ScrapeLeadsPage />} />
                 <Route path="/leads/:id/profile" element={<LeadProfilePage />} />
+                <Route path="/leads/:id/call-log" element={<CallLogPage />} />
               </Route>
               
               <Route element={<ProtectedRoute requiredPermission="Demo Management" allowedRoles={['Owner', 'Admin', 'Sales Person']} />}>
@@ -461,6 +359,7 @@ const App: React.FC = () => {
 
               <Route element={<ProtectedRoute requiredPermission="Availability" allowedRoles={['Owner', 'Admin', 'Coach']} />}>
                 <Route path="/availability" element={<CoachAvailabilityPage />} />
+                <Route path="/availability/:coachId" element={<CoachAvailabilityPage />} />
               </Route>
 
             </Route>
@@ -479,7 +378,7 @@ const App: React.FC = () => {
             </Route>
           </Route>
           
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<NotFoundRedirect />} />
         </Routes>
       </Suspense>
     </AppProviders>

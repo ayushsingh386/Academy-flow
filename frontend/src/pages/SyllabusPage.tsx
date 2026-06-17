@@ -84,7 +84,7 @@ const SyllabusPage: React.FC = () => {
         student_name: s.name || s.student_name || ''
       }));
       setStudents(mapped);
-    } catch (err: unknown) {
+    } catch {
       toast('Failed to load students', 'error');
     }
   };
@@ -93,7 +93,7 @@ const SyllabusPage: React.FC = () => {
     try {
       const data = await fetchWithAuth(`/curriculum/progress/${studentId}`);
       setStudentProgress(data);
-    } catch (err: unknown) {
+    } catch {
       toast('Failed to load student progress', 'error');
     }
   };
@@ -139,7 +139,7 @@ const SyllabusPage: React.FC = () => {
     try {
       await fetchWithAuth(`/curriculum/modules/${id}`, { method: 'DELETE' });
       loadModules();
-    } catch (err: unknown) {
+    } catch {
       toast('Failed to delete module', 'error');
     }
   };
@@ -163,7 +163,7 @@ const SyllabusPage: React.FC = () => {
       }
       loadModules();
       toast('Default curriculum loaded', 'success');
-    } catch (err: unknown) {
+    } catch {
       toast('Failed to load defaults', 'error');
     } finally {
       setSaving(false);
@@ -183,7 +183,7 @@ const SyllabusPage: React.FC = () => {
       });
       loadStudentProgress(selectedStudent.id);
       toast('Progress updated', 'success');
-    } catch (err: unknown) {
+    } catch {
       toast('Failed to update progress', 'error');
     }
   };

@@ -7,6 +7,7 @@ import { fetchWithAuth } from '../lib/api';
 import { getWhatsAppLink } from '../lib/utils';
 import SalesCallModal from './SalesCallModal';
 import FollowUpSchedulerModal from './FollowUpSchedulerModal';
+import ScheduleDemoModal from './ScheduleDemoModal';
 
 interface Props {
   isOpen: boolean;
@@ -51,6 +52,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
   // New modal states
   const [isSalesCallOpen, setIsSalesCallOpen] = useState(false);
   const [isFollowUpOpen, setIsFollowUpOpen] = useState(false);
+  const [isScheduleDemoOpen, setIsScheduleDemoOpen] = useState(false);
   const [followUps, setFollowUps] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<'note' | 'call'>('note');
 
@@ -206,8 +208,8 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
           notes: demoNotes
         })
       });
-      // Optionally update lead stage to Demo Scheduled
-      await updateLeadStage(lead.id, 'Demo Scheduled');
+      // Optionally update lead stage to Demo Scheduling
+      await updateLeadStage(lead.id, 'Demo Scheduling');
       setActiveAction(null);
       setDemoTime(''); setDemoCoachId(''); setDemoLink(''); setDemoNotes('');
       await refreshLeads();
@@ -223,7 +225,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
   const handleMarkLost = async () => {
     setActionLoading(true);
     try {
-      await updateLeadStage(lead.id, 'Lost');
+      await updateLeadStage(lead.id, 'Not Interested (Lost)');
       if (lostReason) await addNote(lead.id, `Marked lost: ${lostReason}`);
       setActiveAction(null);
       setLostReason('');
@@ -560,7 +562,13 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
             {/* 4-col action grid */}
             <div className="grid grid-cols-2 gap-2">
               <button
-                onClick={() => setActiveAction(activeAction === 'demo' ? null : 'demo')}
+                onClick={() => {
+                  if (linkedDemo) {
+                    setIsScheduleDemoOpen(true);
+                  } else {
+                    setActiveAction(activeAction === 'demo' ? null : 'demo');
+                  }
+                }}
                 className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border transition-all text-xs font-bold ${
                   activeAction === 'demo'
                     ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-200'
@@ -568,7 +576,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
                 }`}
               >
                 <CalendarPlus size={16} />
-                Demo Schedule
+                {linkedDemo ? 'Reschedule Demo' : 'Demo Schedule'}
               </button>
               <button
                 onClick={() => setActiveAction(activeAction === 'whatsapp' ? null : 'whatsapp')}
@@ -856,6 +864,23 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
         leadName={localLead?.studentName || ''}
         followUps={followUps}
         onRefresh={fetchFollowUps}
+      />
+      
+      <ScheduleDemoModal 
+        isOpen={isScheduleDemoOpen}
+        onClose={() => setIsScheduleDemoOpen(false)}
+        editingDemo={linkedDemo}
+        defaultLeadId={lead.id}
+        onSuccess={() => {
+          setLinkedLoading(true);
+          fetchWithAuth(`/demos?lead_id=${lead.id}`).then((demos) => {
+            const latestDemo = (demos || []).sort((a: any, b: any) =>
+              new Date(b.demo_time).getTime() - new Date(a.demo_time).getTime()
+            )[0] || null;
+            setLinkedDemo(latestDemo);
+          }).finally(() => setLinkedLoading(false));
+          fetchActivities();
+        }}
       />
     </>
   );

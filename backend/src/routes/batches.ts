@@ -122,7 +122,10 @@ router.get('/:id/members', requireAuth, async (req: AuthRequest, res) => {
 // CREATE batch
 router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res) => {
   try {
-    const { name, level, time_slot, capacity, coach_id, days, branch_id, schedule_description, max_students } = req.body;
+    const { 
+      name, level, time_slot, capacity, coach_id, days, branch_id, schedule_description, max_students,
+      billing_charges_mode, session_charge, carry_forward_policy
+    } = req.body;
     const { academyId } = req;
 
     if (!name) return sendError(res, 'Batch name is required', 400);
@@ -152,7 +155,10 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
           days: days || [],
           branch_id,
           schedule_description,
-          is_active: true
+          is_active: true,
+          billing_charges_mode: billing_charges_mode || 'RECURRING_SESSIONS',
+          session_charge: session_charge || 0,
+          carry_forward_policy: carry_forward_policy || 'NOT_ALLOWED'
       }])
       .select()
       .single();
@@ -170,7 +176,7 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
     const { id } = req.params;
     const { academyId } = req;
     // Whitelist allowed fields to prevent academy_id/id overwrite
-    const ALLOWED_FIELDS = ['name', 'level', 'time_slot', 'capacity', 'coach_id', 'days', 'is_active', 'branch_id', 'schedule_description'];
+    const ALLOWED_FIELDS = ['name', 'level', 'time_slot', 'capacity', 'coach_id', 'days', 'is_active', 'branch_id', 'schedule_description', 'billing_charges_mode', 'session_charge', 'carry_forward_policy'];
     const updates: Record<string, any> = {};
     ALLOWED_FIELDS.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f]; });
 

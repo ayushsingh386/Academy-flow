@@ -61,7 +61,7 @@ router.post('/', requireAuth, requireRole('COACH'), async (req: AuthRequest, res
 });
 
 // ── PATCH /extra-sessions/:id — update status ────────────────
-router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
+router.patch('/:id', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;

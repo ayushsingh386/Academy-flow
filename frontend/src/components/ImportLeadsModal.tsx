@@ -20,8 +20,8 @@ const ImportLeadsModal: React.FC<Props> = ({ isOpen, onClose, isPage }) => {
   
 
   const downloadTemplate = () => {
-    const headers = ['Student Name', 'Parent Name', 'Phone', 'Email', 'Age', 'Level', 'Source'];
-    const sampleRow = ['John Doe', 'Jane Doe', '9876543210', 'john@example.com', '12', 'Beginner', 'Website'];
+    const headers = ['Student Name', 'Parent Name', 'Phone', 'Email', 'Age', 'Level', 'Source', 'Country', 'Timezone'];
+    const sampleRow = ['John Doe', 'Jane Doe', '9876543210', 'john@example.com', '12', 'Beginner', 'Website', 'India', 'Asia/Kolkata'];
     const csvContent = [headers.join(','), sampleRow.join(',')].join('\n');
     
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -72,6 +72,8 @@ const ImportLeadsModal: React.FC<Props> = ({ isOpen, onClose, isPage }) => {
             else if (header.includes('source')) lead.source = values[index];
             else if (header.includes('age')) lead.student_age = values[index];
             else if (header.includes('level')) lead.student_level = values[index];
+            else if (header.includes('country')) lead.country = values[index];
+            else if (header.includes('time') || header.includes('zone')) lead.timezone = values[index];
           });
 
           return lead;
@@ -144,7 +146,7 @@ const ImportLeadsModal: React.FC<Props> = ({ isOpen, onClose, isPage }) => {
                 <Upload size={32} />
               </div>
               <h3 className="font-bold text-slate-900 uppercase tracking-widest text-sm mb-2">Drop your CSV here</h3>
-              <p className="text-xs text-slate-400 font-medium">Headers should include: Student Name, Parent Name, Phone, Email, Age, Level</p>
+              <p className="text-xs text-slate-400 font-medium">Headers should include: Student Name, Parent Name, Phone, Email, Age, Level, Country, Timezone</p>
             </div>
             <div className="text-center">
               <button 

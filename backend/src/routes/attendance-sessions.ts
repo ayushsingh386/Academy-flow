@@ -38,6 +38,52 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
   }
 });
 
+// ─── POST bulk create attendance sessions (recurrence scheduling) ─────────
+router.post('/bulk', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    const { sessions } = req.body as {
+      sessions: Array<{
+        batch_id: string;
+        coach_id?: string | null;
+        topic?: string;
+        session_pin: string;
+        is_active: boolean;
+        status: string;
+        started_at: string;
+        expires_at: string;
+      }>;
+    };
+
+    if (!sessions || !Array.isArray(sessions) || sessions.length === 0) {
+      return sendError(res, 'Sessions array is required', 400);
+    }
+
+    // Map sessions to include academy_id
+    const sessionsToInsert = sessions.map(s => ({
+      batch_id: s.batch_id,
+      coach_id: s.coach_id || null,
+      topic: s.topic?.trim().slice(0, 200) || null,
+      session_pin: s.session_pin,
+      is_active: s.is_active ?? false,
+      status: s.status || 'PENDING',
+      started_at: s.started_at,
+      expires_at: s.expires_at,
+      academy_id: academyId,
+    }));
+
+    const { data, error } = await req.supabase!
+      .from('attendance_sessions')
+      .insert(sessionsToInsert)
+      .select();
+
+    if (error) throw error;
+    sendSuccess(res, data, `Successfully scheduled ${sessions.length} sessions`);
+  } catch (err: unknown) {
+    sendError(res, err instanceof Error ? err.message : 'Failed to schedule sessions', 500);
+  }
+});
+
 // ─── POST create a new attendance session with PIN ─────────────────────────
 router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
@@ -111,6 +157,39 @@ router.patch('/:id/end', requireAuth, async (req: AuthRequest, res: Response) =>
     sendError(res, err instanceof Error ? err.message : 'Failed to end session', 500);
   }
 });
+
+// ─── PATCH update a session details / status ────────────────────────────────
+router.patch('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    const id = req.params.id as string;
+    const { status, coach_id, topic, is_active } = req.body as {
+      status?: string;
+      coach_id?: string | null;
+      topic?: string | null;
+      is_active?: boolean;
+    };
+
+    const updateData: any = {};
+    if (status !== undefined) updateData.status = status;
+    if (coach_id !== undefined) updateData.coach_id = coach_id;
+    if (topic !== undefined) updateData.topic = topic;
+    if (is_active !== undefined) updateData.is_active = is_active;
+
+    const { data, error } = await req.supabase!
+      .from('attendance_sessions')
+      .update(updateData)
+      .match({ id, academy_id: academyId })
+      .select()
+      .single();
+
+    if (error) throw error;
+    sendSuccess(res, data, 'Session updated');
+  } catch (err: unknown) {
+    sendError(res, err instanceof Error ? err.message : 'Failed to update session', 500);
+  }
+});
+
 
 // ─── GET session check-ins (who attended) ─────────────────────────────────
 router.get('/:id/checkins', requireAuth, async (req: AuthRequest, res: Response) => {

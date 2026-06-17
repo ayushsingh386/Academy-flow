@@ -95,7 +95,9 @@ const StudentProfile: React.FC = () => {
     try {
       const res = await fetchWithAuth(`/reports?student_id=${id}`);
       setReports(res);
-    } catch (err) {}
+    } catch {
+      // Ignore report loading error
+    }
   };
 
   const generateReport = async () => {
@@ -108,7 +110,7 @@ const StudentProfile: React.FC = () => {
       });
       setStudent(prev => prev ? { ...prev, last_ai_report: response.message, report_generated_at: new Date().toISOString() } : null);
       toast('AI Progress Report generated successfully!', 'success');
-    } catch (err: unknown) {
+    } catch {
       toast('Failed to generate AI report', 'error');
     } finally {
       setGeneratingReport(false);

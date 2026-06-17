@@ -151,7 +151,9 @@ async function logWhatsAppFailure(academyId: string, type: string, phone: string
       severity: 'MEDIUM',
       content: `Failed to send ${type} to ${phone}: ${error}`
     }]);
-  } catch {}
+  } catch {
+    // Ignore alert logging failures
+  }
 }
 
 // ═══════════════════════════════════════════════════

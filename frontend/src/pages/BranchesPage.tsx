@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { 
-  Building2, Plus, Edit2, Trash2, MapPin, Phone, CheckCircle, XCircle, Search
+  Building2, Plus, Edit, Archive, CheckCircle2, 
+  XCircle, Search, ChevronLeft, ChevronsUpDown, 
+  ChevronsLeft, ChevronsRight, Users, AlertTriangle, Check, X
 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
@@ -16,311 +18,538 @@ interface Branch {
   mode: 'offline' | 'online' | 'hybrid';
 }
 
+interface StaffMember {
+  id: string;
+  full_name: string | null;
+  username: string;
+  role: string;
+}
+
+interface DetailedAddress {
+  code?: string;
+  manager_id?: string;
+  address_line1?: string;
+  address_line2?: string;
+  country?: string;
+  province?: string;
+  city?: string;
+  postcode?: string;
+  latitude?: string;
+  longitude?: string;
+}
+
 const BranchesPage: React.FC = () => {
   const { academy } = useAuth();
   const { toast } = useToast();
+  const navigate = useNavigate();
+
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState<'all' | 'active' | 'archived'>('active');
 
-  const [showModal, setShowModal] = useState(false);
-  const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
-  const [formData, setFormData] = useState({
-    name: '',
-    address: '',
-    contact_number: '',
-    mode: 'offline' as 'offline' | 'online' | 'hybrid',
-    is_active: true
-  });
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
-  const loadBranches = useCallback(async () => {
+  // Archive modal state
+  const [archiveTarget, setArchiveTarget] = useState<{ id: string; name: string } | null>(null);
+
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await fetchWithAuth('/branches');
-      setBranches(data || []);
+      const [branchesData, staffData] = await Promise.all([
+        fetchWithAuth('/branches?include_inactive=true'),
+        fetchWithAuth('/staff').catch(() => [])
+      ]);
+      setBranches(branchesData || []);
+      setStaff(staffData || []);
     } catch (err: unknown) {
-      toast(err instanceof Error ? err.message : 'Failed to load branches', 'error');
+      toast(err instanceof Error ? err.message : 'Failed to load data', 'error');
     } finally {
       setLoading(false);
     }
   }, [toast]);
 
   useEffect(() => {
-    if (academy) loadBranches();
-  }, [academy, loadBranches]);
+    if (academy) loadData();
+  }, [academy, loadData]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      if (editingBranch) {
-        await fetchWithAuth(`/branches/${editingBranch.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify(formData),
-        });
-        toast('Branch updated successfully', 'success');
-      } else {
-        await fetchWithAuth('/branches', {
-          method: 'POST',
-          body: JSON.stringify(formData),
-        });
-        toast('Branch created successfully', 'success');
+  // Reset pagination when search or tab changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, activeTab]);
+
+  // Handle Escape key to close archive confirmation modal
+  useEffect(() => {
+    if (!archiveTarget) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setArchiveTarget(null);
       }
-      setShowModal(false);
-      loadBranches();
-    } catch (err: unknown) {
-      toast(err instanceof Error ? err.message : 'An error occurred', 'error');
-    }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [archiveTarget]);
+
+  const handleDeleteTrigger = (id: string, name: string) => {
+    setArchiveTarget({ id, name });
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!window.confirm(`Delete branch ${name}? This action cannot be undone.`)) return;
+  const handleArchiveConfirm = async () => {
+    if (!archiveTarget) return;
+    const { id } = archiveTarget;
     try {
-      await fetchWithAuth(`/branches/${id}`, { method: 'DELETE' });
-      toast('Branch deleted successfully', 'success');
-      loadBranches();
+      const found = branches.find(b => b.id === id);
+      if (!found) return;
+
+      const payload = {
+        name: found.name,
+        address: found.address,
+        contact_number: found.contact_number,
+        mode: found.mode,
+        is_active: false
+      };
+
+      await fetchWithAuth(`/branches/${id}`, { 
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      });
+      toast('Branch archived successfully', 'success');
+      loadData();
+    } catch (err: unknown) {
+      toast(err instanceof Error ? err.message : 'An error occurred', 'error');
+    } finally {
+      setArchiveTarget(null);
+    }
+  };
+
+  const handleActivate = async (id: string) => {
+    try {
+      const found = branches.find(b => b.id === id);
+      if (!found) return;
+
+      const payload = {
+        name: found.name,
+        address: found.address,
+        contact_number: found.contact_number,
+        mode: found.mode,
+        is_active: true
+      };
+
+      await fetchWithAuth(`/branches/${id}`, { 
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      });
+      toast('Branch activated successfully', 'success');
+      loadData();
     } catch (err: unknown) {
       toast(err instanceof Error ? err.message : 'An error occurred', 'error');
     }
   };
 
-  const openAddModal = () => {
-    setEditingBranch(null);
-    setFormData({ name: '', address: '', contact_number: '', mode: 'offline', is_active: true });
-    setShowModal(true);
+  const parseBranchAddress = (addressStr: string | null): DetailedAddress => {
+    if (!addressStr) return {};
+    try {
+      const parsed = JSON.parse(addressStr);
+      if (parsed && typeof parsed === 'object') {
+        return parsed;
+      }
+    } catch {
+      return { address_line1: addressStr };
+    }
+    return { address_line1: addressStr };
   };
 
-  const openEditModal = (branch: Branch) => {
-    setEditingBranch(branch);
-    setFormData({
-      name: branch.name,
-      address: branch.address || '',
-      contact_number: branch.contact_number || '',
-      mode: branch.mode || 'offline',
-      is_active: branch.is_active
-    });
-    setShowModal(true);
-  };
+  // Counts for tabs
+  const totalCount = branches.length;
+  const activeCount = branches.filter(b => b.is_active !== false).length;
+  const archivedCount = branches.filter(b => b.is_active === false).length;
 
-  const filteredBranches = branches.filter(b => 
-    b.name.toLowerCase().includes(searchTerm.toLowerCase())
+  // Filter based on tab
+  const tabFiltered = branches.filter(b => {
+    if (activeTab === 'active') return b.is_active !== false;
+    if (activeTab === 'archived') return b.is_active === false;
+    return true;
+  });
+
+  // Filter based on search term
+  const filteredBranches = tabFiltered.filter(b => {
+    if (!searchTerm.trim()) return true;
+
+    const term = searchTerm.toLowerCase();
+    const addrObj = parseBranchAddress(b.address);
+    const code = (addrObj.code || '').toLowerCase();
+    const name = b.name.toLowerCase();
+    const phone = (b.contact_number || '').toLowerCase();
+    const id = b.id.toLowerCase();
+    
+    // Find manager name
+    const manager = staff.find(s => s.id === addrObj.manager_id);
+    const managerName = manager ? (manager.full_name || manager.username || '').toLowerCase() : '';
+
+    return name.includes(term) || 
+           code.includes(term) || 
+           phone.includes(term) || 
+           managerName.includes(term) ||
+           id.includes(term);
+  });
+
+  // Pagination calculation
+  const totalPages = Math.ceil(filteredBranches.length / rowsPerPage) || 1;
+  const paginatedBranches = filteredBranches.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage
   );
 
+  const getBranchModeBadge = (mode: string) => {
+    let modeText = 'Offline';
+    if (mode === 'hybrid') modeText = 'Online + Offline';
+    else if (mode === 'online') modeText = 'Online';
+
+    return (
+      <span className="px-2.5 py-1 bg-[#ebf5ff] text-[#1e429f] border border-[#c3ddfd] rounded-lg text-xs font-semibold inline-block whitespace-nowrap">
+        {modeText}
+      </span>
+    );
+  };
+
   return (
-    <div className="space-y-4 max-w-7xl mx-auto px-4 py-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-blue-50 border border-blue-100 text-blue-600 mb-1">
-            <Building2 size={10} className="animate-pulse" />
-            <span className="text-[9px] font-extrabold uppercase tracking-wider">Multi-Branch Setup</span>
-          </div>
-          <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight italic">
-            ACADEMY <span className="text-blue-600">BRANCHES</span>
-          </h1>
-          <p className="text-[10px] md:text-xs text-slate-400 font-medium uppercase tracking-wider">
-            Manage your academy locations and centers
-          </p>
-        </div>
+    <div className="space-y-6">
+      {/* Back Button */}
+      <div>
         <button 
-          onClick={openAddModal}
-          className="group relative px-4 py-2 bg-blue-600 text-white rounded-xl font-extrabold text-[10px] uppercase tracking-wider overflow-hidden shadow-md shadow-blue-600/10 active:scale-95 transition-all w-full sm:w-auto"
+          onClick={() => navigate('/dashboard')}
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl font-bold text-xs text-slate-700 shadow-sm transition-all"
         >
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
-          <span className="relative flex items-center justify-center gap-2">
-            <Plus size={14} /> ADD NEW BRANCH
-          </span>
+          <ChevronLeft size={16} />
+          Back
         </button>
       </div>
 
-      {/* Control Bar */}
-      <div className="bg-white px-4 py-2.5 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-3">
-        <div className="flex-1 flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100 focus-within:bg-white focus-within:border-blue-200 focus-within:ring-2 focus-within:ring-blue-50 transition-all">
-          <Search size={14} className="text-slate-400" />
-          <input 
+      {/* Header Panel */}
+      <div className="bg-white rounded-3xl border border-slate-100 shadow-lg shadow-slate-100/40 relative overflow-hidden border-t-4 border-t-primary flex flex-col md:flex-row md:items-center md:justify-between p-6 sm:p-8 gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-primary tracking-tight">
+            Branches
+          </h1>
+          <p className="text-xs font-semibold text-slate-500 mt-1.5">
+            Manage academy branches, archive older locations, and keep operations tidy.
+          </p>
+        </div>
+        <button 
+          onClick={() => navigate('/branches/new')}
+          className="inline-flex items-center gap-2 px-5 py-3 bg-primary hover:bg-primary/95 text-white rounded-2xl font-bold text-xs shadow-md shadow-primary/20 transition-all w-full md:w-auto justify-center"
+        >
+          <Plus size={14} /> Add Branch
+        </button>
+      </div>
+
+      {/* Tabs Filter Panel */}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm px-6 flex gap-6 w-full md:w-fit">
+        {[
+          { key: 'all' as const, label: 'All', count: totalCount },
+          { key: 'active' as const, label: 'Active', count: activeCount },
+          { key: 'archived' as const, label: 'Archived', count: archivedCount }
+        ].map((tab) => {
+          const isActiveTab = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`py-3 px-1 text-sm font-bold transition-all relative flex items-center justify-center gap-1.5 border-b-2 cursor-pointer outline-none ${
+                isActiveTab
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className="text-xs font-bold">
+                ({tab.count})
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Control / Search Panel */}
+      <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-lg shadow-slate-100/40 space-y-4">
+        <div className="relative group">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors" size={18} />
+          <input
             type="text"
-            placeholder="Search branches..."
+            placeholder="Search branches by name, code, phone, manager, or ID..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="bg-transparent border-none outline-none text-xs font-semibold text-slate-900 w-full placeholder:text-slate-400"
+            className="w-full pl-11 pr-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/30 transition-all placeholder:text-slate-400"
           />
+        </div>
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 px-1">
+          <Users size={14} className="text-primary" />
+          <span>Showing <strong className="font-bold text-slate-900">{filteredBranches.length}</strong> of <strong className="font-bold text-slate-900">{tabFiltered.length}</strong> branches</span>
         </div>
       </div>
 
-      {/* Grid */}
-      {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="h-36 bg-slate-50 animate-pulse rounded-2xl border border-slate-100" />
-          ))}
-        </div>
-      ) : filteredBranches.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-100 p-8 text-center shadow-sm">
-          <div className="w-16 h-16 bg-blue-50 rounded-xl flex items-center justify-center mx-auto mb-4 text-blue-500">
-            <Building2 size={28} />
+      {/* Table Card Container */}
+      <div className="bg-white rounded-3xl border border-slate-100 shadow-lg shadow-slate-100/40 overflow-hidden">
+        {loading ? (
+          <div className="p-12 space-y-4">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="h-12 bg-slate-50 border border-slate-100 rounded-xl animate-pulse" />
+            ))}
           </div>
-          <h3 className="text-base font-extrabold text-slate-900 mb-1 italic">NO BRANCHES FOUND</h3>
-          <p className="text-slate-400 text-xs font-medium">Add a new branch to start expanding your academy footprint.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredBranches.map(branch => (
-            <motion.div 
-              key={branch.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all group"
+        ) : filteredBranches.length === 0 ? (
+          <div className="p-16 text-center">
+            <div className="w-16 h-16 bg-primary/5 rounded-2xl flex items-center justify-center mx-auto mb-4 text-primary">
+              <Building2 size={32} />
+            </div>
+            <h3 className="text-base font-extrabold text-slate-900 mb-1">NO BRANCHES FOUND</h3>
+            <p className="text-slate-400 text-xs font-medium max-w-sm mx-auto">
+              {searchTerm ? 'Try adjusting your filters or search terms.' : 'Add a new branch to start expanding your academy footprint.'}
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col">
+            {/* Table Horizontal Scroll Container */}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[800px] border-collapse text-left align-middle">
+                <thead>
+                  <tr className="bg-slate-50/50 border-b border-slate-100 text-xs font-bold text-slate-700">
+                    <th className="px-6 py-4.5 select-none whitespace-nowrap">
+                      <div className="flex items-center gap-1">
+                        Branch Name
+                        <ChevronsUpDown size={12} className="text-slate-400" />
+                      </div>
+                    </th>
+                    <th className="px-6 py-4.5 select-none whitespace-nowrap">
+                      <div className="flex items-center gap-1">
+                        Code
+                        <ChevronsUpDown size={12} className="text-slate-400" />
+                      </div>
+                    </th>
+                    <th className="px-6 py-4.5 select-none whitespace-nowrap">
+                      <div className="flex items-center gap-1">
+                        Phone
+                        <ChevronsUpDown size={12} className="text-slate-400" />
+                      </div>
+                    </th>
+                    <th className="px-6 py-4.5 select-none whitespace-nowrap">
+                      <div className="flex items-center gap-1">
+                        Mode
+                        <ChevronsUpDown size={12} className="text-slate-400" />
+                      </div>
+                    </th>
+                    <th className="px-6 py-4.5 select-none whitespace-nowrap">
+                      <div className="flex items-center gap-1">
+                        Managed by
+                        <ChevronsUpDown size={12} className="text-slate-400" />
+                      </div>
+                    </th>
+                    <th className="px-6 py-4.5 select-none whitespace-nowrap">
+                      <div className="flex items-center gap-1">
+                        Status
+                        <ChevronsUpDown size={12} className="text-slate-400" />
+                      </div>
+                    </th>
+                    <th className="px-6 py-4.5 select-none whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {paginatedBranches.map((branch) => {
+                    const addrObj = parseBranchAddress(branch.address);
+                    const manager = staff.find(s => s.id === addrObj.manager_id);
+                    const managerName = manager ? (manager.full_name || manager.username) : '—';
+
+                    return (
+                      <tr key={branch.id} className="hover:bg-slate-50/40 transition-colors">
+                        <td className="px-6 py-4.5 font-semibold text-slate-800 text-sm">
+                          {branch.name}
+                        </td>
+                        <td className="px-6 py-4.5 text-slate-500 font-semibold text-sm">
+                          {addrObj.code || '—'}
+                        </td>
+                        <td className="px-6 py-4.5 text-slate-500 font-semibold text-sm">
+                          {branch.contact_number || '—'}
+                        </td>
+                        <td className="px-6 py-4.5">
+                          {getBranchModeBadge(branch.mode)}
+                        </td>
+                        <td className="px-6 py-4.5 text-slate-500 font-semibold text-sm">
+                          {managerName}
+                        </td>
+                        <td className="px-6 py-4.5">
+                          {branch.is_active !== false ? (
+                            <span className="px-2.5 py-1 bg-[#def7ec] text-[#03543f] border border-[#bcf0da] rounded-full text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap">
+                              <CheckCircle2 size={12} /> Active
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-full text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap">
+                              <XCircle size={12} className="text-slate-500 fill-slate-200" /> Archived
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4.5 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => navigate(`/branches/${branch.id}/edit`)}
+                              className="px-3 py-1.5 bg-[#1a56db] hover:bg-[#1a56db]/90 text-white font-bold text-xs rounded-lg flex items-center gap-1.5 transition-all shadow-sm shadow-blue-500/10"
+                            >
+                              <Edit size={12} /> Edit
+                            </button>
+                            {branch.is_active !== false ? (
+                              <button
+                                onClick={() => handleDeleteTrigger(branch.id, branch.name)}
+                                className="px-3 py-1.5 bg-[#ff8a00] hover:bg-[#e07a00] text-white font-bold text-xs rounded-lg flex items-center gap-1.5 transition-all shadow-sm shadow-orange-500/10"
+                              >
+                                <Archive size={12} /> Archive
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => handleActivate(branch.id)}
+                                className="px-3 py-1.5 bg-[#0e9f6e] hover:bg-[#0b8a5c] text-white font-bold text-xs rounded-lg flex items-center gap-1.5 transition-all shadow-sm shadow-green-500/10 animate-in fade-in duration-200"
+                                title="Activate branch"
+                              >
+                                <Check size={12} /> Activate
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Controls Bar */}
+            <div className="px-6 py-4 bg-slate-50/30 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {/* Left count info */}
+              <div className="text-sm font-semibold text-slate-500 text-center md:text-left">
+                Showing {filteredBranches.length === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} to{' '}
+                {Math.min(currentPage * rowsPerPage, filteredBranches.length)} of {filteredBranches.length} results
+              </div>
+
+              {/* Rows Per Page in Center */}
+              <div className="flex items-center justify-center gap-2 text-sm font-semibold text-slate-500">
+                <span>Rows per page:</span>
+                <select
+                  value={rowsPerPage}
+                  onChange={(e) => {
+                    setRowsPerPage(Number(e.target.value));
+                    setCurrentPage(1); // Reset to page 1 on scale change
+                  }}
+                  className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg outline-none focus:border-primary transition-all font-semibold"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+
+              {/* Page Buttons on Right */}
+              <div className="flex items-center justify-center gap-1 text-sm font-semibold text-slate-500">
+                {/* First page button */}
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={currentPage === 1}
+                  className="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-slate-400 disabled:opacity-40 transition-all shadow-sm disabled:cursor-not-allowed font-semibold flex items-center justify-center"
+                  title="First Page"
+                >
+                  <ChevronsLeft size={14} />
+                </button>
+
+                {/* Prev page button */}
+                <button
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-slate-600 disabled:opacity-40 transition-all shadow-sm disabled:cursor-not-allowed font-semibold"
+                >
+                  Prev
+                </button>
+
+                {/* Page indicator */}
+                <span className="mx-2 text-slate-700 font-semibold text-sm select-none">
+                  Page {currentPage} of {totalPages}
+                </span>
+
+                {/* Next page button */}
+                <button
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-slate-600 disabled:opacity-40 transition-all shadow-sm disabled:cursor-not-allowed font-semibold"
+                >
+                  Next
+                </button>
+
+                {/* Last page button */}
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={currentPage === totalPages}
+                  className="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg text-slate-400 disabled:opacity-40 transition-all shadow-sm disabled:cursor-not-allowed font-semibold flex items-center justify-center"
+                  title="Last Page"
+                >
+                  <ChevronsRight size={14} />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      {/* Custom Archive Confirmation Dialog Modal */}
+      {archiveTarget && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-[2rem] shadow-xl w-full max-w-lg border-t-8 border-t-amber-500 overflow-hidden relative p-6 sm:p-8 animate-in zoom-in-95 duration-200">
+            {/* Close Button */}
+            <button 
+              onClick={() => setArchiveTarget(null)}
+              className="absolute top-6 right-6 text-slate-400 hover:text-slate-600 outline-none transition-colors cursor-pointer"
             >
-              <div className="flex justify-between items-start mb-4">
-                <div className="w-10 h-10 bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl flex items-center justify-center border border-slate-200 text-blue-600 shadow-inner group-hover:scale-105 transition-transform">
-                  <Building2 size={18} />
-                </div>
-                <div className="flex flex-col items-end gap-1.5">
-                  {branch.is_active ? (
-                    <span className="px-2 py-0.5 bg-green-50 text-green-600 rounded-md text-[9px] font-bold uppercase tracking-wider border border-green-100 flex items-center gap-1">
-                      <CheckCircle size={8} /> Active
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 bg-slate-50 text-slate-500 rounded-md text-[9px] font-bold uppercase tracking-wider border border-slate-200 flex items-center gap-1">
-                      <XCircle size={8} /> Inactive
-                    </span>
-                  )}
-                  <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${
-                    branch.mode === 'online' 
-                      ? 'bg-purple-50 text-purple-600 border-purple-100' 
-                      : branch.mode === 'hybrid'
-                      ? 'bg-amber-50 text-amber-600 border-amber-100'
-                      : 'bg-blue-50 text-blue-600 border-blue-100'
-                  }`}>
-                    {branch.mode || 'offline'}
+              <X size={20} />
+            </button>
+
+            {/* Header with Icon and CONFIRM Badge */}
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center text-amber-500 flex-shrink-0">
+                <AlertTriangle size={24} />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-0.5 bg-[#fffbeb] text-amber-800 text-[10px] font-extrabold tracking-wider rounded-full uppercase border border-[#fef3c7]">
+                    Confirm
                   </span>
                 </div>
+                <h3 className="text-xl font-extrabold text-slate-900">Please Confirm</h3>
               </div>
-              
-              <h3 className="text-base font-extrabold text-slate-900 mb-2">{branch.name}</h3>
-              
-              <div className="space-y-2 mb-4">
-                <div className="flex items-start gap-2">
-                  <MapPin size={12} className="text-slate-400 mt-0.5 shrink-0" />
-                  <p className="text-xs font-medium text-slate-500 leading-normal">{branch.address || 'No address provided'}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Phone size={12} className="text-slate-400 shrink-0" />
-                  <p className="text-xs font-medium text-slate-500">{branch.contact_number || 'N/A'}</p>
-                </div>
-              </div>
+            </div>
 
-              <div className="flex gap-2">
-                <button 
-                  onClick={() => openEditModal(branch)}
-                  className="flex-1 py-2 bg-slate-50 hover:bg-blue-50 text-slate-500 hover:text-blue-600 rounded-lg text-[9px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors border border-slate-100 hover:border-blue-100"
-                >
-                  <Edit2 size={12} /> Edit
-                </button>
-                <button 
-                  onClick={() => handleDelete(branch.id, branch.name)}
-                  className="py-2 px-3 bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-colors border border-slate-100 hover:border-rose-100"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-      )}
+            {/* Description Text Container */}
+            <div className="mt-6 bg-[#fffbeb] border border-[#fef3c7] rounded-2xl p-5 text-sm font-semibold text-[#78350f] leading-relaxed">
+              Archive this branch? This will deactivate it but keep its data.
+            </div>
 
-      {/* Add/Edit Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-white w-full max-w-lg rounded-[3rem] shadow-2xl overflow-hidden flex flex-col"
-          >
-            <div className="px-8 py-6 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-xl font-black uppercase tracking-tight italic">
-                {editingBranch ? 'Modify Branch' : 'Add New Branch'}
-              </h2>
-              <button 
-                onClick={() => setShowModal(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-full transition-colors"
+            {/* Action Buttons */}
+            <div className="mt-8 flex justify-end gap-3">
+              <button
+                onClick={() => setArchiveTarget(null)}
+                className="px-6 py-3 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-sm rounded-full transition-all cursor-pointer"
               >
-                <XCircle size={24} />
+                Cancel
+              </button>
+              <button
+                onClick={handleArchiveConfirm}
+                className="px-6 py-3 bg-[#e02424] hover:bg-[#c81e1e] text-white font-bold text-sm rounded-full transition-all shadow-md shadow-red-500/10 cursor-pointer"
+              >
+                Archive
               </button>
             </div>
-            
-            <form onSubmit={handleSubmit} className="p-8 space-y-6">
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Branch Name *</label>
-                <input 
-                  type="text" 
-                  required
-                  value={formData.name}
-                  onChange={e => setFormData({...formData, name: e.target.value})}
-                  className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none focus:bg-white focus:ring-4 focus:ring-blue-50 focus:border-blue-200 transition-all"
-                  placeholder="e.g. Downtown Center"
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Address</label>
-                <textarea 
-                  rows={3}
-                  value={formData.address}
-                  onChange={e => setFormData({...formData, address: e.target.value})}
-                  className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none focus:bg-white focus:ring-4 focus:ring-blue-50 focus:border-blue-200 transition-all resize-none"
-                  placeholder="Full physical address"
-                />
-              </div>
 
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Contact Number</label>
-                <input 
-                  type="text" 
-                  value={formData.contact_number}
-                  onChange={e => setFormData({...formData, contact_number: e.target.value})}
-                  className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none focus:bg-white focus:ring-4 focus:ring-blue-50 focus:border-blue-200 transition-all"
-                  placeholder="+1 234 567 8900"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Branch Mode</label>
-                <div className="grid grid-cols-3 gap-3">
-                  {(['offline', 'online', 'hybrid'] as const).map(m => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, mode: m })}
-                      className={`py-3 rounded-xl border text-[10px] font-black uppercase tracking-widest transition-all ${
-                        formData.mode === m
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-600/20'
-                          : 'bg-slate-50 text-slate-600 border-slate-100 hover:bg-slate-100'
-                      }`}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100 cursor-pointer" onClick={() => setFormData({...formData, is_active: !formData.is_active})}>
-                <div className={`w-12 h-6 rounded-full relative transition-colors ${formData.is_active ? 'bg-blue-600' : 'bg-slate-300'}`}>
-                  <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${formData.is_active ? 'right-1' : 'left-1'}`} />
-                </div>
-                <div>
-                  <p className="text-sm font-black text-slate-900">Branch Status</p>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{formData.is_active ? 'Active' : 'Inactive'}</p>
-                </div>
-              </div>
-
-              <div className="pt-4 flex gap-4">
-                <button type="button" onClick={() => setShowModal(false)} className="flex-1 py-4 bg-slate-50 text-slate-600 font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-slate-100 transition-all">Cancel</button>
-                <button type="submit" className="flex-[2] py-4 bg-blue-600 text-white font-black text-[11px] uppercase tracking-[0.2em] rounded-2xl hover:bg-blue-700 transition-all shadow-xl shadow-blue-600/20 active:scale-95">
-                  {editingBranch ? 'Update Branch' : 'Create Branch'}
-                </button>
-              </div>
-            </form>
-          </motion.div>
+            {/* Keyboard Hint */}
+            <p className="text-center text-[10px] font-bold text-slate-400 mt-4 select-none tracking-wide">
+              Press Esc to cancel
+            </p>
+          </div>
         </div>
       )}
     </div>

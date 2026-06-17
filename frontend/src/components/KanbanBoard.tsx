@@ -176,8 +176,8 @@ export const KanbanBoard: React.FC<{ statusFilter?: string; searchTerm?: string 
     const lead = leads.find(l => l.id === draggableId);
     if (!lead) return;
 
-    // ── Guard: DEMO_SCHEDULED → must have an active demo ──
-    if (destStage === 'Demo Scheduled') {
+    // ── Guard: DEMO_SCHEDULING → must have an active demo ──
+    if (destStage === 'Demo Scheduling') {
       try {
         const demos: any[] = await fetchWithAuth(`/demos?lead_id=${draggableId}`);
         const hasScheduled = (demos || []).some(d => d.status === 'SCHEDULED');
@@ -190,8 +190,8 @@ export const KanbanBoard: React.FC<{ statusFilter?: string; searchTerm?: string 
       }
     }
 
-    // ── Guard: DEMO_COMPLETED → demo must be 30+ min old ──
-    if (destStage === 'Demo Done') {
+    // ── Guard: DEMO_DONE_CLASS_LATER → demo must be 30+ min old ──
+    if (destStage === 'Demo Done - Class Later') {
       try {
         const demos: any[] = await fetchWithAuth(`/demos?lead_id=${draggableId}`);
         const scheduled = (demos || []).find(d => d.status === 'SCHEDULED');
