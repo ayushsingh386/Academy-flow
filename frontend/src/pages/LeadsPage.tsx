@@ -6,6 +6,8 @@ import ScrapeLeadsModal from '../components/ScrapeLeadsModal';
 import { Plus, Users, Search, AlertCircle, RefreshCcw, Upload, Filter, DownloadCloud, CheckSquare, Square } from 'lucide-react';
 import { useLeads } from '../hooks/useLeads';
 import { STAGES } from '../types';
+import { ImageWithLoader } from '../components/ImageWithLoader';
+
 
 const LeadsPage: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -154,10 +156,13 @@ const LeadsPage: React.FC = () => {
           </div>
         ) : leads.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
-             <img 
-               src="/illustrations/empty-leads.png" 
-               alt="No Inquiries" 
+             <ImageWithLoader
+               src="/illustrations/empty-leads.png"
+               alt="No Inquiries"
                className="w-64 h-64 object-contain opacity-80"
+               containerClassName="w-64 h-64 mx-auto"
+               spinnerClassName="text-blue-600 w-8 h-8"
+               fallbackTemplate={<div className="w-64 h-64 bg-slate-50 border border-slate-100 rounded-2xl flex items-center justify-center text-slate-300"><Users size={40} /></div>}
              />
              <div className="text-center -mt-4">
                <h3 className="text-xl font-bold text-slate-900 uppercase tracking-tight mb-2">No inquiries yet</h3>

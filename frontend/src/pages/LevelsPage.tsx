@@ -6,7 +6,7 @@ import {
   ChevronsLeft, ChevronsRight, Zap, Users,
   AlertTriangle, Check, X
 } from 'lucide-react';
-import { fetchWithAuth } from '../lib/api';
+import { fetchWithAuth, getCachedData } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 
@@ -26,8 +26,9 @@ const LevelsPage: React.FC = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const [levels, setLevels] = useState<Level[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedLevels = getCachedData<Level[]>('/levels?include_inactive=true');
+  const [levels, setLevels] = useState<Level[]>(cachedLevels || []);
+  const [loading, setLoading] = useState(!cachedLevels);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'archived'>('active');
 
@@ -52,7 +53,9 @@ const LevelsPage: React.FC = () => {
 
   const loadLevels = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!getCachedData('/levels?include_inactive=true')) {
+        setLoading(true);
+      }
       const res = await fetchWithAuth('/levels?include_inactive=true');
       setLevels(res || []);
     } catch (err: unknown) {

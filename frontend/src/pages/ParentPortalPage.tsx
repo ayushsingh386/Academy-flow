@@ -10,6 +10,8 @@ import { useAuth } from '../hooks/useAuth';
 import { cn } from '../lib/utils';
 import { useToast } from '../context/ToastContext';
 import QueryModal from '../components/QueryModal';
+import { ImageWithLoader } from '../components/ImageWithLoader';
+
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface Student {
@@ -187,7 +189,14 @@ const ParentPortalPage: React.FC = () => {
           </div>
         ) : students.length === 0 ? (
           <div className="bg-white rounded-3xl border border-slate-100 p-12 text-center">
-            <img src="/illustrations/empty_students_illustration_1777697196657.png" alt="No Students" className="w-48 h-48 mx-auto mb-3 opacity-60" />
+            <ImageWithLoader
+              src="/illustrations/empty_students_illustration_1777697196657.png"
+              alt="No Students"
+              className="w-48 h-48 mx-auto mb-3 opacity-60"
+              containerClassName="w-48 h-48 mx-auto mb-3"
+              spinnerClassName="text-blue-500 w-6 h-6"
+              fallbackTemplate={<div className="w-48 h-48 bg-slate-50 border border-slate-100 rounded-2xl flex items-center justify-center text-slate-300 mx-auto mb-3"><BookOpen size={32} /></div>}
+            />
             <p className="font-bold text-slate-400">No students found under your account.</p>
             <p className="text-xs text-slate-300 mt-1">Contact the academy to link your child's profile.</p>
           </div>

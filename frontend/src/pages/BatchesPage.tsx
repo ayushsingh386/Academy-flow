@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchWithAuth } from '../lib/api';
+import { fetchWithAuth, getCachedData } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { 
   Plus, Edit, XCircle, Search, ChevronLeft, 
@@ -50,10 +50,14 @@ const BatchesPage: React.FC = () => {
   const { role, academy } = useAuth();
   const { toast } = useToast();
 
-  const [batches, setBatches] = useState<Batch[]>([]);
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [levels, setLevels] = useState<Level[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const cachedBatches = getCachedData<Batch[]>('/batches');
+  const cachedBranches = getCachedData<Branch[]>('/branches?include_inactive=true');
+  const cachedLevels = getCachedData<Level[]>('/levels');
+
+  const [batches, setBatches] = useState<Batch[]>(cachedBatches || []);
+  const [branches, setBranches] = useState<Branch[]>(cachedBranches || []);
+  const [levels, setLevels] = useState<Level[]>(cachedLevels || []);
+  const [loading, setLoading] = useState<boolean>(!cachedBatches);
   
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [activeBranchId, setActiveBranchId] = useState<string>('all');
@@ -71,7 +75,9 @@ const BatchesPage: React.FC = () => {
   const loadData = useCallback(async () => {
     if (!academy) return;
     try {
-      setLoading(true); 
+      if (!getCachedData('/batches')) {
+        setLoading(true); 
+      }
       const [batchesData, branchesData, levelsData] = await Promise.all([
         fetchWithAuth('/batches'),
         fetchWithAuth('/branches?include_inactive=true'),

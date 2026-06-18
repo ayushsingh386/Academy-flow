@@ -8,6 +8,8 @@ import {
   Building2, Zap, FileText, CalendarDays
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { ImageWithLoader } from './ImageWithLoader';
+
 
 const NAV_ITEMS = [
   { to: '/dashboard',          icon: LayoutDashboard, label: 'Dashboard',      section: 'overview' },
@@ -170,18 +172,14 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           {/* Logo */}
           <div className={`flex items-center gap-2 ${collapsed ? 'flex-col' : ''}`}>
             <div className="w-7 h-7 rounded-lg overflow-hidden shadow-sm shadow-primary/20 shrink-0 bg-gradient-to-br from-primary to-primary/90 flex items-center justify-center">
-              {academy?.logo_url ? (
-                <img
-                  src={academy.logo_url}
-                  alt="Academy logo"
-                  className="w-full h-full object-cover"
-                  onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
-                    (e.target as HTMLImageElement).style.display = 'none';
-                  }}
-                />
-              ) : (
-                <span className="text-white font-bold text-xs">{academyInitial}</span>
-              )}
+              <ImageWithLoader
+                src={academy?.logo_url}
+                alt="Academy logo"
+                className="w-full h-full object-cover"
+                containerClassName="w-full h-full"
+                spinnerClassName="text-white w-3 h-3"
+                fallbackTemplate={<span className="text-white font-bold text-xs">{academyInitial}</span>}
+              />
             </div>
             {!collapsed && (
               <div className="min-w-0">

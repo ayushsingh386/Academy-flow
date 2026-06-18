@@ -6,7 +6,7 @@ import {
   RefreshCw, Archive
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { fetchWithAuth } from '../lib/api';
+import { fetchWithAuth, getCachedData } from '../lib/api';
 import { useNavigate } from 'react-router-dom';
 import AddStudentModal from '../components/AddStudentModal';
 import ImportStudentsModal from '../components/ImportStudentsModal';
@@ -34,6 +34,7 @@ interface Student {
   coach_id?: string | null;
   branch_id?: string | null;
   createdAt: string;
+  is_archived?: boolean;
 }
 
 // ── Edit Modal
@@ -237,6 +238,7 @@ const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, o
   );
 };
 
+// ── Quick Assign Modal
 const QuickAssignModal: React.FC<{
   student: Student;
   type: 'coach' | 'batch';
@@ -340,8 +342,17 @@ const QuickAssignModal: React.FC<{
 // ── Main StudentsPage
 const StudentsPage: React.FC = () => {
   const { academy, role } = useAuth();
-  const [students, setStudents] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(true);
+
+  const cachedActive = getCachedData<Student[]>('/students');
+  const cachedArchived = getCachedData<Student[]>('/students/archived');
+  
+  const initialStudents = cachedActive ? [
+    ...cachedActive.map((s: any) => ({ ...s, is_archived: false })),
+    ...(cachedArchived || []).map((s: any) => ({ ...s, is_archived: true }))
+  ] : [];
+
+  const [students, setStudents] = useState<Student[]>(initialStudents);
+  const [loading, setLoading] = useState(!cachedActive);
   const [viewMode, setViewMode] = useState<'active' | 'archived'>('active');
   const { toast } = useToast();
   
@@ -355,18 +366,26 @@ const StudentsPage: React.FC = () => {
 
   const loadStudents = useCallback(async () => {
     try {
-      setLoading(true); 
-      const endpoint = viewMode === 'active' ? '/students' : '/students/archived';
-      const data = await fetchWithAuth(endpoint);
-      setStudents(data || []);
+      if (!getCachedData('/students')) {
+        setLoading(true); 
+      }
+      const [activeData, archivedData] = await Promise.all([
+        fetchWithAuth('/students'),
+        fetchWithAuth('/students/archived').catch(() => [])
+      ]);
+      const combined = [
+        ...(activeData || []).map((s: any) => ({ ...s, is_archived: false })),
+        ...(archivedData || []).map((s: any) => ({ ...s, is_archived: true }))
+      ];
+      setStudents(combined);
     } catch (err: unknown) {
       toast(err instanceof Error ? err.message : 'An unknown error occurred', 'error');
     } finally {
       setLoading(false);
     }
-  }, [toast, viewMode]);
+  }, [toast]);
 
-  useEffect(() => { if (academy) loadStudents(); }, [academy, loadStudents, viewMode]);
+  useEffect(() => { if (academy) loadStudents(); }, [academy, loadStudents]);
 
   const handleDelete = async (student: Student) => {
     if (!window.confirm(`Delete ${student.name}'s record permanently?`)) return;
@@ -400,13 +419,18 @@ const StudentsPage: React.FC = () => {
   };
 
   const filteredStudents = useMemo(() => {
-    if (!searchTerm) return students;
+    const modeFiltered = students.filter(s => {
+      if (viewMode === 'active') return !s.is_archived;
+      if (viewMode === 'archived') return s.is_archived;
+      return true;
+    });
+    if (!searchTerm) return modeFiltered;
     const lower = searchTerm.toLowerCase();
-    return students.filter(s =>
+    return modeFiltered.filter(s =>
       s.name.toLowerCase().includes(lower) ||
       (s.batches?.name && s.batches.name.toLowerCase().includes(lower))
     );
-  }, [students, searchTerm]);
+  }, [students, searchTerm, viewMode]);
 
   const getLevelBadge = (level: string) => {
     switch(level) {
@@ -447,7 +471,7 @@ const StudentsPage: React.FC = () => {
           </h1>
           {!loading && (
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border border-blue-100 bg-blue-50 text-blue-600">
-              {students.length} Enrolled
+              {students.filter(s => !s.is_archived).length} Enrolled
             </div>
           )}
         </div>

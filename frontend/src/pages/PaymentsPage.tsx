@@ -7,7 +7,7 @@ import {
   AlertCircle, CheckCircle, Bell, Plus, Zap,
   Trash2, Calendar, Loader2, Edit
 } from 'lucide-react';
-import { fetchWithAuth } from '../lib/api';
+import { fetchWithAuth, getCachedData } from '../lib/api';
 import AutomatedBillingModal from '../components/AutomatedBillingModal';
 import InvoiceModal from '../components/InvoiceModal';
 import { useToast } from '../context/ToastContext';
@@ -29,8 +29,26 @@ interface Payment {
 const PaymentsPage: React.FC = () => {
   const navigate = useNavigate();
   const { academy } = useAuth();
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [loading, setLoading] = useState(false);
+  
+  const cachedPayments = getCachedData<any[]>('/payments');
+  const [payments, setPayments] = useState<Payment[]>(() => {
+    if (cachedPayments) {
+      return cachedPayments.map((p: any) => ({
+        id: p.id,
+        student_id: p.student_id,
+        studentName: p.students?.name || 'Unknown Student',
+        amount: Number(p.amount),
+        dueDate: p.due_date,
+        paymentDate: p.payment_date,
+        status: p.status === 'COMPLETED' ? 'PAID' : p.status,
+        reference_id: p.reference_id,
+        invoice_url: p.invoice_url,
+        notes: p.notes
+      }));
+    }
+    return [];
+  });
+  const [loading, setLoading] = useState(!cachedPayments);
   const { toast } = useToast();
   
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'PAID' | 'PENDING' | 'OVERDUE'>('ALL');
@@ -71,7 +89,9 @@ const PaymentsPage: React.FC = () => {
   const loadPayments = useCallback(async () => {
     if (!academy) return;
     try {
-      setLoading(true);
+      if (!getCachedData('/payments')) {
+        setLoading(true);
+      }
       const data = await fetchWithAuth('/payments');
       const mapped = (data || []).map((p: any) => ({
         id: p.id,

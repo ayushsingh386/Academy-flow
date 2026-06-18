@@ -13,6 +13,8 @@ import { useToast } from '../context/ToastContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { format } from 'date-fns';
 import ImageCropper from '../components/ImageCropper';
+import { ImageWithLoader } from '../components/ImageWithLoader';
+
 
 
 // Types
@@ -572,9 +574,31 @@ const SettingsPage: React.FC = () => {
                                onChange={(e) => onFileSelect(e, 'logo')}
                              />
                              {academyData.logo_url ? (
-                               <div className="relative group">
-                                 <img src={academyData.logo_url} alt="Logo" className="h-24 w-auto object-contain transition-transform group-hover:scale-105" />
-                                 <button type="button" onClick={() => setAcademyData({...academyData, logo_url: ''})} className="absolute -top-3 -right-3 p-2 bg-red-500 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-20"><Trash2 size={12} /></button>
+                               <div className="relative group z-10">
+                                 <ImageWithLoader
+                                   src={academyData.logo_url}
+                                   alt="Logo"
+                                   className="h-24 w-auto object-contain transition-transform group-hover:scale-105"
+                                   containerClassName="h-24 w-24 flex items-center justify-center"
+                                   spinnerClassName="text-primary w-5 h-5"
+                                   fallbackTemplate={
+                                     <div className="flex flex-col items-center gap-1">
+                                       <Upload className="text-gray-300 w-6 h-6" />
+                                       <span className="text-[10px] text-gray-400 font-bold uppercase">Load Failed</span>
+                                     </div>
+                                   }
+                                 />
+                                 <button 
+                                   type="button" 
+                                   onClick={(e) => {
+                                     e.preventDefault();
+                                     e.stopPropagation();
+                                     setAcademyData({...academyData, logo_url: ''});
+                                   }} 
+                                   className="absolute -top-3 -right-3 p-2 bg-red-500 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-20"
+                                 >
+                                   <Trash2 size={12} />
+                                 </button>
                                </div>
                              ) : (
                                <>

@@ -5,7 +5,7 @@ import {
   XCircle, Search, ChevronLeft, ChevronsUpDown, 
   ChevronsLeft, ChevronsRight, Users, AlertTriangle, Check, X
 } from 'lucide-react';
-import { fetchWithAuth } from '../lib/api';
+import { fetchWithAuth, getCachedData } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 
@@ -43,9 +43,12 @@ const BranchesPage: React.FC = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedBranches = getCachedData<Branch[]>('/branches?include_inactive=true');
+  const cachedStaff = getCachedData<StaffMember[]>('/staff');
+
+  const [branches, setBranches] = useState<Branch[]>(cachedBranches || []);
+  const [staff, setStaff] = useState<StaffMember[]>(cachedStaff || []);
+  const [loading, setLoading] = useState(!cachedBranches);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'archived'>('active');
 
@@ -58,7 +61,9 @@ const BranchesPage: React.FC = () => {
 
   const loadData = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!getCachedData('/branches?include_inactive=true')) {
+        setLoading(true);
+      }
       const [branchesData, staffData] = await Promise.all([
         fetchWithAuth('/branches?include_inactive=true'),
         fetchWithAuth('/staff').catch(() => [])

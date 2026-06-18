@@ -6,6 +6,8 @@ import { LogIn, Lock, UserCircle, Loader2 } from 'lucide-react';
 import { fetchPublic } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../hooks/useAuth';
+import { ImageWithLoader } from '../components/ImageWithLoader';
+
 
 const Login: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -80,11 +82,14 @@ const Login: React.FC = () => {
 
         <div className="relative">
           <div className="mx-auto flex items-center justify-center h-20 w-20 rounded-2xl bg-white shadow-xl shadow-gray-200 mb-6 overflow-hidden border border-gray-50 p-2">
-            {academy?.logo_url ? (
-              <img src={academy.logo_url} alt={academy.name} className="w-full h-full object-contain" />
-            ) : (
-              <LogIn className="h-10 w-10 text-blue-600" />
-            )}
+            <ImageWithLoader
+              src={academy?.logo_url}
+              alt={academy?.name || 'Academy logo'}
+              className="w-full h-full object-contain"
+              containerClassName="w-full h-full"
+              spinnerClassName="text-blue-600 w-5 h-5"
+              fallbackTemplate={<LogIn className="h-10 w-10 text-blue-600" />}
+            />
           </div>
           <h2 className="text-center text-3xl font-extrabold text-gray-900 tracking-tight">
             {academy?.name || 'Welcome Back'}

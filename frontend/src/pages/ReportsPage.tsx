@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { fetchWithAuth } from '../lib/api';
+import { fetchWithAuth, getCachedData } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 import { cn } from '../lib/utils';
@@ -105,19 +105,40 @@ const ReportsPage: React.FC = () => {
   const [exporting, setExporting] = useState<boolean>(false);
   const [emailSending, setEmailSending] = useState<boolean>(false);
 
+  // Retrieve cached datasets synchronously if available
+  const cachedLeads = getCachedData<Lead[]>('/leads');
+  const cachedStudents = getCachedData<Student[]>('/students');
+  const cachedPayments = getCachedData<Payment[]>('/payments');
+  const cachedAttendance = getCachedData<Attendance[]>('/attendance/all');
+  const cachedBatches = getCachedData<Batch[]>('/batches');
+  const cachedCoaches = getCachedData<Coach[]>('/coaches');
+  const cachedBranches = getCachedData<Branch[]>('/branches');
+  const cachedCoachPayments = getCachedData<CoachPayment[]>('/coach-payments');
+
+  const hasAllCache = !!(
+    cachedLeads &&
+    cachedStudents &&
+    cachedPayments &&
+    cachedAttendance &&
+    cachedBatches &&
+    cachedCoaches &&
+    cachedBranches &&
+    cachedCoachPayments
+  );
+
   // Data Loading & Stores
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!hasAllCache);
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState(false);
 
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [students, setStudents] = useState<Student[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [attendance, setAttendance] = useState<Attendance[]>([]);
-  const [batches, setBatches] = useState<Batch[]>([]);
-  const [coaches, setCoaches] = useState<Coach[]>([]);
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [coachPayments, setCoachPayments] = useState<CoachPayment[]>([]);
+  const [leads, setLeads] = useState<Lead[]>(cachedLeads || []);
+  const [students, setStudents] = useState<Student[]>(cachedStudents || []);
+  const [payments, setPayments] = useState<Payment[]>(cachedPayments || []);
+  const [attendance, setAttendance] = useState<Attendance[]>(cachedAttendance || []);
+  const [batches, setBatches] = useState<Batch[]>(cachedBatches || []);
+  const [coaches, setCoaches] = useState<Coach[]>(cachedCoaches || []);
+  const [branches, setBranches] = useState<Branch[]>(cachedBranches || []);
+  const [coachPayments, setCoachPayments] = useState<CoachPayment[]>(cachedCoachPayments || []);
 
   // Dynamic Data Export tab configuration
   const [exportEntity, setExportEntity] = useState<'leads' | 'students' | 'batches' | 'payments' | 'attendance'>('students');
@@ -126,7 +147,23 @@ const ReportsPage: React.FC = () => {
   // Load options & raw records
   const loadAllData = useCallback(async () => {
     if (!academy) return;
-    setLoading(true);
+
+    // Check if everything is already in cache to avoid setting loading to true (which flashes the spinner)
+    const hasCache = !!(
+      getCachedData('/leads') &&
+      getCachedData('/students') &&
+      getCachedData('/payments') &&
+      getCachedData('/attendance/all') &&
+      getCachedData('/batches') &&
+      getCachedData('/coaches') &&
+      getCachedData('/branches') &&
+      getCachedData('/coach-payments')
+    );
+
+    if (!hasCache) {
+      setLoading(true);
+    }
+
     try {
       const [l, s, p, a, b, c, br, cp] = await Promise.all([
         fetchWithAuth<Lead[]>('/leads').catch(() => []),

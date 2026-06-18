@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronsUpDown, ChevronsLeft, ChevronsRight, 
   Users, AlertTriangle, Check, X, MoreVertical, Key, UserPlus, Shield, Calendar
 } from 'lucide-react';
-import { fetchWithAuth } from '../lib/api';
+import { fetchWithAuth, getCachedData } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 
@@ -41,8 +41,16 @@ const CoachesPage: React.FC = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const [coaches, setCoaches] = useState<Coach[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedActive = getCachedData<Coach[]>('/coaches');
+  const cachedArchived = getCachedData<Coach[]>('/coaches/archived');
+  
+  const initialCoaches = cachedActive ? [
+    ...cachedActive.map((c: any) => ({ ...c, is_archived: false })),
+    ...(cachedArchived || []).map((c: any) => ({ ...c, is_archived: true }))
+  ] : [];
+
+  const [coaches, setCoaches] = useState<Coach[]>(initialCoaches);
+  const [loading, setLoading] = useState(!cachedActive);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'archived'>('active');
 
@@ -85,7 +93,9 @@ const CoachesPage: React.FC = () => {
 
   const loadData = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!getCachedData('/coaches')) {
+        setLoading(true);
+      }
       const [activeCoaches, archivedCoaches] = await Promise.all([
         fetchWithAuth('/coaches'),
         fetchWithAuth('/coaches/archived').catch(() => [])

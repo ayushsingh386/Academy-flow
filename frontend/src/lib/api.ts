@@ -15,6 +15,46 @@ export const API_URL = rawApiUrl.replace(/\/$/, '').endsWith('/api')
   ? rawApiUrl.replace(/\/$/, '') 
   : `${rawApiUrl.replace(/\/$/, '')}/api`;
 
+// Simple in-memory cache for API GET responses
+export const apiCache = new Map<string, { data: any; timestamp: number }>();
+
+// Synchronously check the cache for initializing state
+export const getCachedData = <T = any>(endpoint: string): T | null => {
+  const cached = apiCache.get(endpoint);
+  if (cached && Date.now() - cached.timestamp < 5 * 60 * 1000) { // 5 minutes TTL
+    return cached.data as T;
+  }
+  return null;
+};
+
+// Invalidate prefix-based cache entries on writes
+const invalidateCache = (endpoint: string) => {
+  const match = endpoint.match(/^\/([^/?]+)/);
+  if (match) {
+    const resource = match[1];
+    const relatedResources = new Set([resource]);
+    
+    // Group related resources that share dependencies
+    if (['coaches', 'managers', 'staff'].includes(resource)) {
+      relatedResources.add('coaches');
+      relatedResources.add('managers');
+      relatedResources.add('staff');
+    }
+    if (['students', 'batches', 'attendance'].includes(resource)) {
+      relatedResources.add('students');
+      relatedResources.add('batches');
+      relatedResources.add('attendance');
+    }
+    
+    for (const key of apiCache.keys()) {
+      const keyMatch = key.match(/^\/([^/?]+)/);
+      if (keyMatch && relatedResources.has(keyMatch[1])) {
+        apiCache.delete(key);
+      }
+    }
+  }
+};
+
 /**
  * Fetch Public (No Authentication)
  * Use this for login, signup, and public check-in pages.
@@ -41,8 +81,22 @@ export const fetchPublic = async <T = any>(endpoint: string, options: RequestIni
  * Fetch with Authentication
  * Automatically attaches Supabase or Staff tokens.
  */
-export const fetchWithAuth = async <T = any>(endpoint: string, options: RequestInit & { isBlob?: boolean } = {}): Promise<T> => {
-  // 1. Get current session or staff token
+export const fetchWithAuth = async <T = any>(
+  endpoint: string, 
+  options: RequestInit & { isBlob?: boolean; bypassCache?: boolean } = {}
+): Promise<T> => {
+  const method = options.method || 'GET';
+  const isGet = method === 'GET';
+
+  // 1. Check cache for GET requests
+  if (isGet && !options.bypassCache) {
+    const cached = apiCache.get(endpoint);
+    if (cached && Date.now() - cached.timestamp < 5 * 60 * 1000) {
+      return cached.data as T;
+    }
+  }
+
+  // 2. Get current session or staff token
   const { data: { session } } = await supabase.auth.getSession();
   let token = session?.access_token;
   let academyId = session?.user?.user_metadata?.academy_id;
@@ -105,5 +159,14 @@ export const fetchWithAuth = async <T = any>(endpoint: string, options: RequestI
   }
 
   const json = await response.json();
-  return json.success ? json.data : json;
+  const data = json.success ? json.data : json;
+
+  // 6. Update cache or invalidate
+  if (isGet) {
+    apiCache.set(endpoint, { data, timestamp: Date.now() });
+  } else {
+    invalidateCache(endpoint);
+  }
+
+  return data;
 };
