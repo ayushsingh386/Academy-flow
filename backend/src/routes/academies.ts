@@ -10,6 +10,14 @@ import multer from 'multer';
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024 }, // 2MB limit
+  fileFilter: (req, file, cb) => {
+    const allowedMimeTypes = ['image/png', 'image/jpeg', 'image/webp'];
+    if (allowedMimeTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only PNG, JPEG, and WEBP images are allowed'));
+    }
+  }
 });
 
 
@@ -18,7 +26,7 @@ const AcademySettingsSchema = z.object({
   logo_url: z.string().url().or(z.literal('')).optional().nullable(),
   contact_number: z.string().optional(),
   academy_address: z.string().optional(),
-  academy_website: z.string().regex(/^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/).or(z.literal('')).optional().nullable(),
+  academy_website: z.string().regex(/^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})[\/\w .-]*\/?$/).or(z.literal('')).optional().nullable(),
   description: z.string().optional(),
   primary_color: z.string().regex(/^#[0-9A-F]{6}$/i).optional(),
   secondary_color: z.string().regex(/^#[0-9A-F]{6}$/i).optional(),
@@ -35,7 +43,7 @@ const AcademySettingsSchema = z.object({
 
 const ProvisionAcademySchema = z.object({
   name: z.string().min(2),
-  website: z.string().regex(/^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/).or(z.literal('')).optional().nullable(),
+  website: z.string().regex(/^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})[\/\w .-]*\/?$/).or(z.literal('')).optional().nullable(),
   address: z.string().optional(),
 });
 

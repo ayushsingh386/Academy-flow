@@ -133,10 +133,12 @@ const pinLimiter = rateLimit({
 });
 app.use('/api/attendance-sessions/pin-checkin', pinLimiter);
 
-// Raw body for Stripe
+// Raw body for Stripe and Razorpay webhooks (required for signature verification)
 app.use('/api/stripe/webhook', express.raw({ type: 'application/json' }));
+app.use('/api/webhook/razorpay', express.raw({ type: 'application/json' }));
 
-app.use(express.json());
+// Limit JSON payload size to prevent LP-DoS attacks
+app.use(express.json({ limit: '50kb' }));
 
 // ── TENANT CONTEXT RESOLUTION ──
 app.use('/api', tenantGuard); 

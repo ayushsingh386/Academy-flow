@@ -14,16 +14,16 @@ const SmoothScroll: React.FC<SmoothScrollProps> = ({ children }) => {
     let lenis: Lenis | null = null;
     
     try {
-      // Initialize Lenis
+      // Initialize Lenis with optimized settings for smooth and non-blocking experience
       lenis = new Lenis({
-        lerp: 0.1,
+        lerp: 0.05, // Lower lerp for smoother scrolling
         orientation: 'vertical',
         gestureOrientation: 'vertical',
         smoothWheel: true,
-        wheelMultiplier: 1,
-        touchMultiplier: 2,
+        wheelMultiplier: 1.2, // Slightly faster wheel for responsiveness
+        touchMultiplier: 1.5,
         infinite: false,
-        syncTouch: true,
+        syncTouch: false, // Set to false to avoid blocking clicks and causing stickiness on touchpads
       });
 
       lenisRef.current = lenis;

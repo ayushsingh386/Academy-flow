@@ -5,6 +5,7 @@ import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 import { generateMonthlyReport } from '../services/reportGenerationService';
 import { generatePDFBuffer, uploadToSupabase } from '../services/pdfService';
+import { cacheMiddleware, clearCache } from '../utils/cache';
 
 const router = express.Router();
 
@@ -81,7 +82,7 @@ router.post('/generate-batch', requireAuth, requireRole('ADMIN'), async (req: Au
  * @desc    List monthly reports for the academy
  * @access  Private
  */
-router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/', requireAuth, cacheMiddleware(900), async (req: AuthRequest, res: Response) => {
   const { month, status, student_id } = req.query;
   
   let query = supabaseAdmin
@@ -98,7 +99,7 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
   
   if (error) {
     console.error('[Reports GET Error]', error);
-    return sendError(res, error.message);
+    return sendError(res, 'Unable to load reports. Please try again.', 500);
   }
 
   // Map to match frontend expected 'student' property if it expects singular
@@ -127,7 +128,11 @@ router.patch('/:id/approve', requireAuth, requireRole('COACH'), async (req: Auth
     .eq('id', req.params.id)
     .eq('academy_id', req.academyId);
     
-  if (error) return sendError(res, error.message);
+  if (error) {
+    console.error('[Report Approve Error]', error);
+    return sendError(res, 'Failed to approve the report. Please try again.', 500);
+  }
+  await clearCache(req.academyId as string, '/api/reports');
   sendSuccess(res, { success: true });
 });
 
@@ -203,10 +208,11 @@ router.post('/:id/publish', requireAuth, requireRole('COACH'), async (req: AuthR
 
     if (updateError) throw updateError;
 
+    await clearCache(req.academyId as string, '/api/reports');
     sendSuccess(res, { pdf_url: publicUrl }, 'Report published successfully');
   } catch (err: any) {
-    console.error('[Publish] Failed:', err.message);
-    sendError(res, err.message);
+    console.error('[Publish Report Error]', err);
+    sendError(res, 'Failed to publish the report. Please try again.', 500);
   }
 });
 

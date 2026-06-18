@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { sendSuccess, sendError } from '../utils/response';
 import { z } from 'zod';
 import { fromZodError } from 'zod-validation-error';
+import { cacheMiddleware, clearCache } from '../utils/cache';
 
 const router = Router();
 
@@ -72,7 +73,7 @@ function generate30MinSlotsHelper(academyId: string, coachId: string, dayOfWeek:
 }
 
 
-router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
     const { data: coaches, error } = await req.supabase!
@@ -167,12 +168,13 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
 
     sendSuccess(res, enrichedCoaches);
   } catch (err: any) {
-    sendError(res, err.message);
+    console.error('[Coaches GET Error]', err);
+    sendError(res, 'Unable to load coaches. Please try again.', 500);
   }
 });
 
 // GET all archived coaches
-router.get('/archived', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/archived', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
     const { data: coaches, error } = await req.supabase!
@@ -195,7 +197,8 @@ router.get('/archived', requireAuth, async (req: AuthRequest, res: Response) => 
 
     sendSuccess(res, mappedCoaches);
   } catch (err: any) {
-    sendError(res, err.message);
+    console.error('[Archived Coaches GET Error]', err);
+    sendError(res, 'Unable to load archived coaches. Please try again.', 500);
   }
 });
 
@@ -267,9 +270,11 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
       is_active: true
     });
 
+    await clearCache(academyId as string, '/api/coaches');
     sendSuccess(res, { ...data, role: finalRole }, 'Coach created', 201);
   } catch (err: any) {
-    sendError(res, err.message);
+    console.error('[Create Coach Error]', err);
+    sendError(res, 'Failed to create the coach. Please check details and try again.', 500);
   }
 });
 
@@ -336,9 +341,12 @@ router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
       );
       await req.supabase!.from('coach_availability').insert(avails);
     }
+    
+    await clearCache(academyId as string, '/api/coaches');
     sendSuccess(res, { ...data, role: role || 'Coach' });
   } catch (err: any) {
-    sendError(res, err.message);
+    console.error('[Update Coach Error]', err);
+    sendError(res, 'Failed to update coach details. Please try again.', 500);
   }
 });
 
@@ -413,9 +421,11 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
       await req.supabase!.from('coach_availability').insert(avails);
     }
 
+    await clearCache(academyId as string, '/api/coaches');
     sendSuccess(res, { ...data, role: role || 'Coach' });
   } catch (err: any) {
-    sendError(res, err.message);
+    console.error('[Update Coach Error]', err);
+    sendError(res, 'Failed to update coach details. Please try again.', 500);
   }
 });
 
@@ -445,10 +455,11 @@ router.patch('/:id/archive', requireAuth, requireRole('ADMIN'), async (req: Auth
       .update({ is_active: false })
       .match({ username: data.username, academy_id: academyId });
 
+    await clearCache(academyId as string, '/api/coaches');
     sendSuccess(res, data, 'Coach archived successfully');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Archive Coach Error]', err);
+    sendError(res, 'Failed to archive the coach. Please try again.', 500);
   }
 });
 
@@ -478,10 +489,11 @@ router.patch('/:id/restore', requireAuth, requireRole('ADMIN'), async (req: Auth
       .update({ is_active: true })
       .match({ username: data.username, academy_id: academyId });
 
+    await clearCache(academyId as string, '/api/coaches');
     sendSuccess(res, data, 'Coach restored successfully');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Restore Coach Error]', err);
+    sendError(res, 'Failed to restore the coach. Please try again.', 500);
   }
 });
 
@@ -519,10 +531,12 @@ router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest
       await req.supabase!.from('staff').delete().match({ username: coach.username, academy_id: academyId });
     }
     await req.supabase!.from('coaches').delete().match({ id, academy_id: academyId });
+    
+    await clearCache(academyId as string, '/api/coaches');
     sendSuccess(res, null, 'Deleted');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message);
+    console.error('[Delete Coach Error]', err);
+    sendError(res, 'Failed to delete the coach. Please try again.', 500);
   }
 });
 
@@ -725,7 +739,7 @@ async function checkCoachAvailability(
   return { available: true };
 }
 
-router.get('/:id/availability-check', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/:id/availability-check', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { time } = req.query;
@@ -739,12 +753,12 @@ router.get('/:id/availability-check', requireAuth, async (req: AuthRequest, res:
     const result = await checkCoachAvailability(req.supabase!, id as string, academyIdStr as string, timeStr as string, roleStr as string);
     sendSuccess(res, result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message);
+    console.error('[Availability Check Error]', err);
+    sendError(res, 'Unable to check availability at this time.', 500);
   }
 });
 
-router.get('/available-at-time', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/available-at-time', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { time } = req.query;
     const { academyId } = req;
@@ -793,12 +807,13 @@ router.get('/available-at-time', requireAuth, async (req: AuthRequest, res: Resp
 
     sendSuccess(res, availableCoaches);
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Available At Time Error]', err);
+    sendError(res, 'Unable to load available coaches.', 500);
   }
 });
 
 // Move GET /:id/stats before the generic /:id to ensure it matches first
-router.get('/:id/stats', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/:id/stats', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId, role } = req;
@@ -829,12 +844,12 @@ router.get('/:id/stats', requireAuth, async (req: AuthRequest, res: Response) =>
       demos_completed: (demosRes.data || []).filter(d => d.status === 'COMPLETED').length
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message);
+    console.error('[Coach Stats Error]', err);
+    sendError(res, 'Unable to load coach statistics.', 500);
   }
 });
 
-router.get('/:id/suggestions', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/:id/suggestions', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId, role } = req;
@@ -933,8 +948,8 @@ router.get('/:id/suggestions', requireAuth, async (req: AuthRequest, res: Respon
 
     sendSuccess(res, suggestions);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message);
+    console.error('[Suggestions Error]', err);
+    sendError(res, 'Unable to generate suggestions at this time.', 500);
   }
 });
 
@@ -1008,7 +1023,7 @@ async function enrichCoachObject(supabase: any, coach: any, academyId: string) {
 }
 
 
-router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/:id', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId, role } = req;
@@ -1062,7 +1077,7 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     return sendError(res, 'Coach not found', 404);
   } catch (err: any) {
     console.error('[Coach GET by ID]', err);
-    sendError(res, err.message);
+    sendError(res, 'Unable to load coach details. Please try again.', 500);
   }
 });
 

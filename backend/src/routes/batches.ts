@@ -2,11 +2,12 @@ import { Router } from 'express';
 import { AuthRequest, requireAuth } from '../middleware/auth';
 import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
+import { cacheMiddleware, clearCache } from '../utils/cache';
 
 const router = Router();
 
 // GET all batches
-router.get('/', requireAuth, async (req: AuthRequest, res) => {
+router.get('/', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res) => {
   try {
     const { academyId } = req;
     
@@ -66,12 +67,13 @@ router.get('/', requireAuth, async (req: AuthRequest, res) => {
 
     sendSuccess(res, enrichedBatches, 'Batches retrieved successfully');
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Batches GET Error]', err);
+    sendError(res, 'Unable to load batches. Please try again.', 500);
   }
 });
 
 // GET one batch
-router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
+router.get('/:id', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -85,12 +87,13 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res) => {
     if (!data) return sendError(res, 'Batch not found', 404);
     sendSuccess(res, data, 'Batch retrieved successfully');
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Batch GET Error]', err);
+    sendError(res, 'Unable to load batch details.', 500);
   }
 });
 
 // GET members of a batch (students enrolled + session info)
-router.get('/:id/members', requireAuth, async (req: AuthRequest, res) => {
+router.get('/:id/members', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -115,7 +118,8 @@ router.get('/:id/members', requireAuth, async (req: AuthRequest, res) => {
 
     sendSuccess(res, enriched, 'Batch members retrieved successfully');
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Batch Members GET Error]', err);
+    sendError(res, 'Unable to load batch members.', 500);
   }
 });
 
@@ -164,9 +168,11 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
       .single();
 
     if (error) throw error;
+    await clearCache(academyId as string, '/api/batches');
     sendSuccess(res, data, 'Batch created successfully', 201);
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Create Batch Error]', err);
+    sendError(res, 'Failed to create batch. Please check details and try again.', 500);
   }
 });
 
@@ -192,9 +198,11 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
       .single();
 
     if (error) throw error;
+    await clearCache(academyId as string, '/api/batches');
     sendSuccess(res, data, 'Batch updated successfully');
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Update Batch Error]', err);
+    sendError(res, 'Failed to update batch. Please try again.', 500);
   }
 });
 
@@ -221,9 +229,11 @@ router.patch('/:id/toggle', requireAuth, requireRole('ADMIN'), async (req: AuthR
       .single();
 
     if (error) throw error;
+    await clearCache(academyId as string, '/api/batches');
     sendSuccess(res, data, `Batch ${data.is_active ? 'activated' : 'deactivated'} successfully`);
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Toggle Batch Error]', err);
+    sendError(res, 'Failed to change batch status. Please try again.', 500);
   }
 });
 
@@ -245,15 +255,17 @@ router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest
       .match({ id, academy_id: academyId });
 
     if (error) throw error;
+    await clearCache(academyId as string, '/api/batches');
     sendSuccess(res, null, 'Batch deleted successfully');
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Delete Batch Error]', err);
+    sendError(res, 'Failed to delete batch. Please try again.', 500);
   }
 });
 // ── SYLLABUS MANAGEMENT ──
 
 // GET syllabus for a batch
-router.get('/:id/syllabus', requireAuth, async (req: AuthRequest, res) => {
+router.get('/:id/syllabus', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -266,7 +278,8 @@ router.get('/:id/syllabus', requireAuth, async (req: AuthRequest, res) => {
     if (error) throw error;
     sendSuccess(res, data, 'Batch syllabus retrieved');
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Batch Syllabus GET Error]', err);
+    sendError(res, 'Unable to load syllabus.', 500);
   }
 });
 
@@ -292,9 +305,11 @@ router.post('/:id/syllabus', requireAuth, requireRole('COACH'), async (req: Auth
       .single();
 
     if (error) throw error;
+    await clearCache(academyId as string, '/api/batches');
     sendSuccess(res, data, 'Syllabus topic added', 201);
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Add Syllabus Error]', err);
+    sendError(res, 'Failed to add syllabus topic. Please try again.', 500);
   }
 });
 
@@ -320,9 +335,11 @@ router.patch('/syllabus/:syllabusId', requireAuth, requireRole('COACH'), async (
       .single();
 
     if (error) throw error;
+    await clearCache(academyId as string, '/api/batches');
     sendSuccess(res, data, 'Syllabus status updated');
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Update Syllabus Error]', err);
+    sendError(res, 'Failed to update topic status. Please try again.', 500);
   }
 });
 
@@ -338,9 +355,11 @@ router.delete('/syllabus/:syllabusId', requireAuth, requireRole('ADMIN'), async 
       .match({ id: syllabusId, academy_id: academyId });
 
     if (error) throw error;
+    await clearCache(academyId as string, '/api/batches');
     sendSuccess(res, null, 'Topic removed from syllabus');
   } catch (err: any) {
-    sendError(res, err.message, 500);
+    console.error('[Delete Syllabus Error]', err);
+    sendError(res, 'Failed to remove topic. Please try again.', 500);
   }
 });
 

@@ -162,7 +162,7 @@ router.post('/razorpay', async (req: Request, res: Response) => {
         return;
       }
       const shasum = crypto.createHmac('sha256', secret);
-      shasum.update(JSON.stringify(req.body));
+      shasum.update(req.body as Buffer);
       const digest = shasum.digest('hex');
       if (digest !== signature) {
         res.status(401).json({ error: 'Invalid Razorpay signature' });
@@ -170,7 +170,13 @@ router.post('/razorpay', async (req: Request, res: Response) => {
       }
     }
 
-    const payload = req.body;
+    let payload;
+    try {
+      payload = JSON.parse(req.body.toString('utf8'));
+    } catch (e) {
+      // In case the body isn't a Buffer or isn't valid JSON
+      payload = req.body;
+    }
     const event = payload?.event;
 
     if (event === 'payment.captured' || event === 'invoice.paid' || event === 'payment.link.paid') {

@@ -4,6 +4,7 @@ import { AuthRequest, requireAuth } from '../middleware/auth';
 import { requireRole } from '../middleware/require-role';
 import { sendSuccess, sendError } from '../utils/response';
 import { messagingService } from '../services/messaging';
+import { cacheMiddleware, clearCache } from '../utils/cache';
 
 const router = Router();
 
@@ -41,7 +42,7 @@ const BulkStudentSchema = z.object({
 
 
 // GET all students (Tenant isolated via RLS)
-router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
     const { lead_id } = req.query;
@@ -91,13 +92,13 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     if (error) throw error;
     sendSuccess(res, data, 'Students retrieved successfully');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Students GET Error]', err);
+    sendError(res, 'Unable to load students. Please try again.', 500);
   }
 });
 
 // GET all archived students
-router.get('/archived', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/archived', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
     
@@ -146,13 +147,13 @@ router.get('/archived', requireAuth, async (req: AuthRequest, res: Response) => 
     if (error) throw error;
     sendSuccess(res, data, 'Archived students retrieved successfully');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Archived Students GET Error]', err);
+    sendError(res, 'Unable to load archived students. Please try again.', 500);
   }
 });
 
 // GET at-risk students based on attendance (Last 30 Days)
-router.get('/at-risk', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/at-risk', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
     
@@ -206,13 +207,13 @@ router.get('/at-risk', requireAuth, async (req: AuthRequest, res: Response) => {
 
     sendSuccess(res, { threshold, atRiskStudents }, 'At-risk students retrieved');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[At-Risk Students GET Error]', err);
+    sendError(res, 'Unable to fetch at-risk students. Please try again later.', 500);
   }
 });
 
 // GET one student (Tenant isolated via RLS)
-router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/:id', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -223,11 +224,11 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
       .single();
 
     if (error) throw error;
-    if (!data) return sendError(res, 'Student not found or access denied', 404);
+    if (!data) return sendError(res, 'Student not found', 404);
     sendSuccess(res, data, 'Student retrieved successfully');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Student GET Error]', err);
+    sendError(res, 'Unable to load the student details. Please try again.', 500);
   }
 });
 
@@ -274,10 +275,11 @@ router.post('/', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res
       }).catch(e => console.error('[Student Creation Alert Error]', e.message));
     }
 
+    await clearCache(academyId as string, '/api/students');
     sendSuccess(res, data, 'Student created successfully', 201);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Student Create Error]', err);
+    sendError(res, 'Failed to create the student. Please check the provided details and try again.', 500);
   }
 });
 
@@ -322,10 +324,12 @@ router.post('/convert', requireAuth, requireRole('ADMIN'), async (req: AuthReque
       .update({ stage: 'CONVERTED' })
       .match({ id: validation.data.lead_id, academy_id: academyId });
 
+    await clearCache(academyId as string, '/api/students');
+    await clearCache(academyId as string, '/api/leads');
     sendSuccess(res, data, 'Lead converted to student successfully', 201);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Student Convert Error]', err);
+    sendError(res, 'Could not convert the lead into a student. Please try again.', 500);
   }
 });
 
@@ -352,12 +356,13 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
           .single();
 
       if (error) throw error;
-      if (!data) return sendError(res, 'Student not found or access denied', 404);
+      if (!data) return sendError(res, 'Student not found', 404);
 
+      await clearCache(academyId as string, '/api/students');
       sendSuccess(res, data, 'Student profile updated successfully');
   } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unknown error';
-      sendError(res, message, 500);
+      console.error('[Student Update Error]', err);
+      sendError(res, 'Failed to update student details. Please try again.', 500);
   }
 });
 
@@ -420,12 +425,13 @@ router.post('/bulk', requireAuth, async (req: AuthRequest, res: Response) => {
           }).catch((e: Error) => console.error('[Bulk Student Alert Error]', e.message));
         }
       });
+      await clearCache(academyId as string, '/api/students');
     }
 
     sendSuccess(res, data, `${data.length} students imported successfully`, 201);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error during bulk import';
-    sendError(res, message, 500);
+    console.error('[Bulk Student Import Error]', err);
+    sendError(res, 'We encountered an error while importing students. Please verify the format and try again.', 500);
   }
 });
 
@@ -441,10 +447,12 @@ router.delete('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest
       .match({ id, academy_id: academyId });
 
     if (error) throw error;
+    
+    await clearCache(academyId as string, '/api/students');
     sendSuccess(res, null, 'Student deleted successfully');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Student Delete Error]', err);
+    sendError(res, 'Could not delete the student. Please try again.', 500);
   }
 });
 
@@ -460,9 +468,11 @@ router.patch('/:id/archive', requireAuth, requireRole('ADMIN'), async (req: Auth
       .update({ is_archived: true, batch_id: null })
       .match({ id, academy_id: academyId });
 
+    await clearCache(academyId as string, '/api/students');
     sendSuccess(res, null, 'Student archived successfully');
   } catch (err: unknown) {
-    sendError(res, err instanceof Error ? err.message : 'Unknown error', 500);
+    console.error('[Student Archive Error]', err);
+    sendError(res, 'Failed to archive student. Please try again.', 500);
   }
 });
 
@@ -477,9 +487,11 @@ router.patch('/:id/restore', requireAuth, requireRole('ADMIN'), async (req: Auth
       .update({ is_archived: false })
       .match({ id, academy_id: academyId });
 
+    await clearCache(academyId as string, '/api/students');
     sendSuccess(res, null, 'Student restored successfully');
   } catch (err: unknown) {
-    sendError(res, err instanceof Error ? err.message : 'Unknown error', 500);
+    console.error('[Student Restore Error]', err);
+    sendError(res, 'Failed to restore student. Please try again.', 500);
   }
 });
 

@@ -14,6 +14,7 @@ import { callGemini, truncateText } from '../utils/gemini';
 import { z } from 'zod';
 import { AutomationService } from '../services/automation-service';
 import { supabase as serviceSupabase } from '../config/supabase';
+import { cacheMiddleware, clearCache } from '../utils/cache';
 
 const router = express.Router();
 // AutomationService is now instantiated per request to ensure correct Supabase client/tenant context
@@ -137,13 +138,12 @@ router.post('/scrape-pdf', requireAuth, (req: AuthRequest, res: Response, next: 
 
       sendSuccess(res, extractedData, 'Lead data extracted from PDF successfully using AI');
     } catch (aiError: unknown) {
-      const message = aiError instanceof Error ? aiError.message : 'AI parsing failed';
       console.error('[Gemini API Error]', aiError);
-      sendError(res, message, 500);
+      sendError(res, 'We could not analyze this PDF right now. Please try again later.', 500);
     }
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to parse PDF';
-    sendError(res, message, 500);
+    console.error('[PDF Scrape Error]', err);
+    sendError(res, 'Unable to read the uploaded PDF file. Make sure it is a valid document.', 500);
   }
 });
 
@@ -224,17 +224,18 @@ router.post('/sync-sheet', requireAuth, requireRole('ADMIN'), async (req: AuthRe
       data.forEach(l => {
         triggerNewLeadWhatsApp(l.id).catch((e: Error) => console.error('[Bulk Automation Error]', e.message));
       });
+      await clearCache(academyId as string, '/api/leads');
     }
 
     sendSuccess(res, data, `${data.length} new leads synced successfully`, 201);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error during sheet sync';
-    sendError(res, message, 500);
+    console.error('[Sync Sheet Error]', err);
+    sendError(res, 'We encountered an issue syncing leads from the sheet. Please try again.', 500);
   }
 });
 
 // Get all leads (Tenant isolated via RLS)
-router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { academyId } = req;
     const { data: leads, error } = await req.supabase!
@@ -253,13 +254,12 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     sendSuccess(res, leads, 'Leads retrieved successfully');
   } catch (err: unknown) {
     console.error('[Leads GET Error]', err);
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    sendError(res, 'Unable to load leads at this moment. Please refresh the page.', 500);
   }
 });
 
 // Get a single lead (Tenant isolated via RLS)
-router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
+router.get('/:id', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { academyId } = req;
@@ -276,9 +276,9 @@ router.get('/:id', requireAuth, async (req: AuthRequest, res: Response) => {
     
     sendSuccess(res, lead, 'Lead details retrieved');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
+    console.error('[Lead GET Error]', err);
     const status = (err as any)?.code === 'PGRST116' ? 404 : 500;
-    sendError(res, message, status);
+    sendError(res, status === 404 ? 'Lead not found.' : 'Unable to load lead details.', status);
   }
 });
 
@@ -363,10 +363,11 @@ router.post('/', requireAuth, requireRole('SALES'), requirePlanLimit('leads'), a
       console.error('[Automation Error] Lead WhatsApp trigger failed:', err.message);
     });
 
+    await clearCache(academyId as string, '/api/leads');
     sendSuccess(res, data, 'Lead created successfully', 201);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Create Lead Error]', err);
+    sendError(res, 'We could not save the new lead. Please ensure all details are correct and try again.', 500);
   }
 });
 
@@ -410,12 +411,13 @@ router.post('/bulk', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
       data.forEach(l => {
         triggerNewLeadWhatsApp(l.id).catch((e: Error) => console.error('[Bulk Automation Error]', e.message));
       });
+      await clearCache(academyId as string, '/api/leads');
     }
 
     sendSuccess(res, data, `${data.length} leads imported successfully`, 201);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error during bulk import';
-    sendError(res, message, 500);
+    console.error('[Bulk Import Error]', err);
+    sendError(res, 'Failed to import leads. Please verify the format and try again.', 500);
   }
 });
 
@@ -467,10 +469,11 @@ const updateLead = async (req: AuthRequest, res: Response) => {
     if (error) throw error;
     if (!lead) return sendError(res, 'Lead not found or access denied', 404);
 
+    await clearCache(academyId as string, '/api/leads');
     sendSuccess(res, lead, 'Lead updated successfully');
   } catch (err: any) {
-    const message = err?.message || err?.details || JSON.stringify(err) || 'Unknown error during lead update';
-    sendError(res, `Lead Update Error: ${message}`, 500);
+    console.error('[Lead Update Error]', err);
+    sendError(res, 'Unable to update the lead details right now. Please try again.', 500);
   }
 };
 
@@ -512,10 +515,12 @@ router.post('/:id/callback', requireAuth, async (req: AuthRequest, res: Response
     }]);
 
     await trackActivity(serviceSupabase, academyId as string, id as string, 'CALLBACK_SCHEDULED', `Callback scheduled for ${cbDate.toLocaleString('en-IN')}. ${note || ''}`, req.user?.id);
+    
+    await clearCache(academyId as string, '/api/leads');
     sendSuccess(res, lead, 'Callback scheduled successfully');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Schedule Callback Error]', err);
+    sendError(res, 'Failed to schedule the callback. Please try again.', 500);
   }
 });
 
@@ -546,10 +551,11 @@ router.post('/:id/mark-lost', requireAuth, async (req: AuthRequest, res: Respons
       .in('status', ['pending', 'overdue']);
 
     await trackActivity(serviceSupabase, academyId as string, id as string, 'STAGE_CHANGE', `Lead marked as LOST. Reason: ${reason || 'Not specified'}`, req.user?.id);
+    await clearCache(academyId as string, '/api/leads');
     sendSuccess(res, lead, 'Lead marked as lost');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Mark Lost Error]', err);
+    sendError(res, 'Could not update lead status. Please try again.', 500);
   }
 });
 
@@ -589,17 +595,11 @@ router.post('/:id/call-outcome', requireAuth, async (req: AuthRequest, res: Resp
     if (!data) return sendError(res, 'Lead not found', 404);
 
     await trackActivity(serviceSupabase, academyId as string, id as string, 'CALL_LOGGED', `Call Outcome: ${outcome}. ${notes || ''}`, req.user?.id);
+    await clearCache(academyId as string, '/api/leads');
     sendSuccess(res, data, 'Call outcome logged');
   } catch (err: unknown) {
-    console.error('[Call Outcome Route Error Details]', { 
-      id: req.params.id, 
-      academyId: req.academyId, 
-      outcome: req.body.outcome, 
-      error: err instanceof Error ? err.message : err,
-      stack: err instanceof Error ? err.stack : undefined
-    });
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Call Outcome Route Error]', err);
+    sendError(res, 'Failed to log the call outcome. Please try again.', 500);
   }
 });
 
@@ -626,10 +626,11 @@ router.post('/:id/mark-not-interested', requireAuth, async (req: AuthRequest, re
     if (!data) return sendError(res, 'Lead not found', 404);
 
     await trackActivity(serviceSupabase, academyId as string, id as string, 'STAGE_CHANGE', `Lead marked as NOT INTERESTED. Reason: ${reason}. ${notes || ''}`, req.user?.id);
+    await clearCache(academyId as string, '/api/leads');
     sendSuccess(res, data, 'Lead marked as not interested');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Not Interested Error]', err);
+    sendError(res, 'Failed to update lead status. Please try again.', 500);
   }
 });
 
@@ -655,10 +656,11 @@ router.post('/:id/other-options', requireAuth, async (req: AuthRequest, res: Res
     if (!data) return sendError(res, 'Lead not found', 404);
 
     await trackActivity(serviceSupabase, academyId as string, id as string, 'FOLLOW_UP_SCHEDULED', `Lead exploring other options (${competitor_notes}). Follow-up set for ${follow_up_after || 'none'}`, req.user?.id);
+    await clearCache(academyId as string, '/api/leads');
     sendSuccess(res, data, 'Other options logged');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[Other Options Error]', err);
+    sendError(res, 'Failed to save notes. Please try again.', 500);
   }
 });
 
@@ -688,10 +690,11 @@ router.post('/:id/whatsapp', requireAuth, async (req: AuthRequest, res: Response
     await serviceSupabase.from('leads').update({ last_contacted_at: new Date().toISOString() }).match({ id, academy_id: academyId });
     await trackActivity(serviceSupabase, academyId as string, id as string, 'WHATSAPP_SENT', `Manual WhatsApp sent: ${message.substring(0, 100)}...`, req.user?.id);
 
+    await clearCache(academyId as string, '/api/leads');
     sendSuccess(res, result, 'WhatsApp sent successfully');
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    sendError(res, message, 500);
+    console.error('[WhatsApp Error]', err);
+    sendError(res, 'Failed to send WhatsApp message. Please try again later.', 500);
   }
 });
 
