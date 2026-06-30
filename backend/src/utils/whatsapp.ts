@@ -14,6 +14,48 @@ const ADMIN_WHATSAPP_NUMBER = process.env.ADMIN_WHATSAPP_NUMBER || '';
 const META_API_VERSION = 'v21.0';
 const META_API_BASE = `https://graph.facebook.com/${META_API_VERSION}/${WHATSAPP_PHONE_NUMBER_ID}`;
 
+// ─── Interakt API Config ───
+const INTERAKT_API_KEY = process.env.INTERAKT_API_KEY || '';
+const INTERAKT_GENERIC_TEMPLATE = process.env.INTERAKT_GENERIC_TEMPLATE || 'generic_message';
+
+/**
+ * Parses a phone number to separate the country code and number for Interakt API
+ */
+function parseRecipientPhone(phone: string): { countryCode: string; phoneNumber: string } {
+  const cleaned = phone.replace(/[\s\-()]/g, '');
+  if (cleaned.startsWith('+')) {
+    if (cleaned.startsWith('+91')) return { countryCode: '+91', phoneNumber: cleaned.slice(3) };
+    if (cleaned.startsWith('+1')) return { countryCode: '+1', phoneNumber: cleaned.slice(2) };
+    if (cleaned.startsWith('+44')) return { countryCode: '+44', phoneNumber: cleaned.slice(3) };
+    if (cleaned.startsWith('+971')) return { countryCode: '+971', phoneNumber: cleaned.slice(4) };
+    
+    if (cleaned.length > 11) {
+      return {
+        countryCode: cleaned.slice(0, cleaned.length - 10),
+        phoneNumber: cleaned.slice(cleaned.length - 10)
+      };
+    }
+    return { countryCode: '+91', phoneNumber: cleaned.slice(1) };
+  }
+  
+  const digits = cleaned.replace(/\+/g, '');
+  if (digits.length === 10) {
+    return { countryCode: '+91', phoneNumber: digits };
+  }
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return { countryCode: '+91', phoneNumber: digits.slice(2) };
+  }
+  if (digits.length === 11 && digits.startsWith('1')) {
+    return { countryCode: '+1', phoneNumber: digits.slice(1) };
+  }
+  
+  if (digits.length > 10) {
+    const ccLen = digits.length - 10;
+    return { countryCode: `+${digits.slice(0, ccLen)}`, phoneNumber: digits.slice(ccLen) };
+  }
+  return { countryCode: '+91', phoneNumber: digits };
+}
+
 /**
  * Formats phone number to international format (required by Meta API)
  * Strips +, spaces, dashes. Prepends 91 (India) if only 10 digits.
@@ -25,13 +67,49 @@ function formatPhone(phone: string): string {
 }
 
 /**
- * Core: Send a WhatsApp text message via Meta Cloud API
- * Falls back to console mock if credentials are missing
+ * Core: Send a WhatsApp text message
+ * Uses Interakt API if configured, otherwise falls back to Meta Cloud API / Mock.
  */
 export async function sendWhatsAppMessage(to: string, message: string): Promise<{ success: boolean; messageId?: string; error?: string }> {
-  const phone = formatPhone(to);
+  // 1. Interakt API Flow
+  if (INTERAKT_API_KEY) {
+    const { countryCode, phoneNumber } = parseRecipientPhone(to);
+    try {
+      const response = await fetch('https://api.interakt.ai/v1/public/message/', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Basic ${Buffer.from(INTERAKT_API_KEY + ':').toString('base64')}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          countryCode,
+          phoneNumber,
+          type: 'Template',
+          template: {
+            name: INTERAKT_GENERIC_TEMPLATE,
+            languageCode: 'en',
+            bodyValues: [message]
+          }
+        })
+      });
 
-  // Mock mode if no credentials configured
+      const data = await response.json() as any;
+
+      if (!response.ok || (data && data.result === false)) {
+        console.error('[Interakt API Error]', JSON.stringify(data));
+        return { success: false, error: data?.message || `Interakt returned HTTP ${response.status}` };
+      }
+
+      console.log(`[Interakt SENT] To: ${countryCode}${phoneNumber}, ID: ${data.id}`);
+      return { success: true, messageId: data.id };
+    } catch (err: any) {
+      console.error('[Interakt Network Error]', err.message);
+      return { success: false, error: err.message };
+    }
+  }
+
+  // 2. Meta Cloud API Flow (or Mock fallback)
+  const phone = formatPhone(to);
   if (!WHATSAPP_ACCESS_TOKEN || !WHATSAPP_PHONE_NUMBER_ID) {
     console.log(`[WhatsApp MOCK] To: ${phone}`);
     console.log(`[WhatsApp MOCK] Message: ${message}`);
@@ -71,8 +149,8 @@ export async function sendWhatsAppMessage(to: string, message: string): Promise<
 }
 
 /**
- * Core: Send a WhatsApp template message via Meta Cloud API
- * Template messages are required for first-time / outside-24hr-window contacts
+ * Core: Send a WhatsApp template message
+ * Uses Interakt API if configured, otherwise falls back to Meta Cloud API / Mock.
  */
 export async function sendWhatsAppTemplate(
   to: string, 
@@ -80,8 +158,66 @@ export async function sendWhatsAppTemplate(
   languageCode: string = 'en',
   components: any[] = []
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
-  const phone = formatPhone(to);
+  // 1. Interakt API Flow
+  if (INTERAKT_API_KEY) {
+    const { countryCode, phoneNumber } = parseRecipientPhone(to);
 
+    // Map Meta-style components to Interakt bodyValues and headerValues
+    let bodyValues: string[] = [];
+    let headerValues: string[] = [];
+    if (components && Array.isArray(components)) {
+      const bodyComp = components.find(c => c.type === 'body');
+      if (bodyComp && Array.isArray(bodyComp.parameters)) {
+        bodyValues = bodyComp.parameters.map((p: any) => String(p.text || ''));
+      }
+      const headerComp = components.find(c => c.type === 'header');
+      if (headerComp && Array.isArray(headerComp.parameters)) {
+        headerValues = headerComp.parameters.map((p: any) => String(p.text || p.image?.link || p.document?.link || ''));
+      }
+    }
+
+    try {
+      const payload: any = {
+        countryCode,
+        phoneNumber,
+        type: 'Template',
+        template: {
+          name: templateName,
+          languageCode,
+          bodyValues
+        }
+      };
+
+      if (headerValues.length > 0) {
+        payload.template.headerValues = headerValues;
+      }
+
+      const response = await fetch('https://api.interakt.ai/v1/public/message/', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Basic ${Buffer.from(INTERAKT_API_KEY + ':').toString('base64')}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await response.json() as any;
+
+      if (!response.ok || (data && data.result === false)) {
+        console.error('[Interakt Template API Error]', JSON.stringify(data));
+        return { success: false, error: data?.message || `Interakt Template returned HTTP ${response.status}` };
+      }
+
+      console.log(`[Interakt Template SENT] To: ${countryCode}${phoneNumber}, Template: ${templateName}, ID: ${data.id}`);
+      return { success: true, messageId: data.id };
+    } catch (err: any) {
+      console.error('[Interakt Template Network Error]', err.message);
+      return { success: false, error: err.message };
+    }
+  }
+
+  // 2. Meta Cloud API Flow (or Mock fallback)
+  const phone = formatPhone(to);
   if (!WHATSAPP_ACCESS_TOKEN || !WHATSAPP_PHONE_NUMBER_ID) {
     console.log(`[WhatsApp Template MOCK] To: ${phone}, Template: ${templateName}`);
     console.log(`[WhatsApp Template MOCK] Components:`, JSON.stringify(components));

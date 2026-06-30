@@ -11,9 +11,62 @@ const router = Router();
  * Does NOT send any message — just validates configuration.
  */
 router.get('/status', requireAuth, async (_req: TenantRequest, res) => {
+  const interaktApiKey = process.env.INTERAKT_API_KEY || '';
+  const adminNumber = process.env.ADMIN_WHATSAPP_NUMBER || '';
+
+  if (interaktApiKey) {
+    try {
+      const pingRes = await fetch(
+        `https://api.interakt.ai/v1/public/track/templates`,
+        {
+          headers: { 
+            'Authorization': `Basic ${Buffer.from(interaktApiKey + ':').toString('base64')}` 
+          }
+        }
+      );
+
+      if (!pingRes.ok) {
+        return sendSuccess(res, {
+          configured: true,
+          connected: false,
+          mockMode: false,
+          provider: 'interakt',
+          adminNumberSet: !!adminNumber,
+          error: `Interakt API returned HTTP ${pingRes.status}`,
+          phoneNumber: null,
+          businessName: null,
+          qualityRating: null,
+        }, 'WhatsApp status: Interakt configuration error');
+      }
+
+      return sendSuccess(res, {
+        configured: true,
+        connected: true,
+        mockMode: false,
+        provider: 'interakt',
+        adminNumberSet: !!adminNumber,
+        error: null,
+        phoneNumber: adminNumber || null,
+        businessName: 'Interakt Integration',
+        qualityRating: 'High',
+      }, 'WhatsApp connected (Interakt)');
+    } catch (err: unknown) {
+      return sendSuccess(res, {
+        configured: true,
+        connected: false,
+        mockMode: false,
+        provider: 'interakt',
+        adminNumberSet: !!adminNumber,
+        error: err instanceof Error ? err.message : 'Network error reaching Interakt API',
+        phoneNumber: null,
+        businessName: null,
+        qualityRating: null,
+      }, 'WhatsApp status: network error');
+    }
+  }
+
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN || '';
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
-  const adminNumber = process.env.ADMIN_WHATSAPP_NUMBER || '';
 
   const isConfigured = !!(accessToken && phoneNumberId);
   const isMockMode = !isConfigured;
@@ -39,6 +92,7 @@ router.get('/status', requireAuth, async (_req: TenantRequest, res) => {
           configured: true,
           connected: false,
           mockMode: false,
+          provider: 'meta',
           adminNumberSet: !!adminNumber,
           error: data.error?.message || `Meta API returned ${pingRes.status}`,
           phoneNumber: null,
@@ -51,6 +105,7 @@ router.get('/status', requireAuth, async (_req: TenantRequest, res) => {
         configured: true,
         connected: true,
         mockMode: false,
+        provider: 'meta',
         adminNumberSet: !!adminNumber,
         error: null,
         phoneNumber: data.display_phone_number || null,
@@ -62,6 +117,7 @@ router.get('/status', requireAuth, async (_req: TenantRequest, res) => {
         configured: true,
         connected: false,
         mockMode: false,
+        provider: 'meta',
         adminNumberSet: !!adminNumber,
         error: err instanceof Error ? err.message : 'Network error reaching Meta API',
         phoneNumber: null,
@@ -82,10 +138,9 @@ router.get('/status', requireAuth, async (_req: TenantRequest, res) => {
     businessName: null,
     qualityRating: null,
     setupGuide: {
-      step1: 'Go to https://developers.facebook.com → Create App → WhatsApp',
-      step2: 'Add WHATSAPP_ACCESS_TOKEN to backend/.env',
-      step3: 'Add WHATSAPP_PHONE_NUMBER_ID to backend/.env',
-      step4: 'Add ADMIN_WHATSAPP_NUMBER to backend/.env (your number with country code)',
+      step1: 'Go to https://developers.facebook.com → Create App → WhatsApp (Meta) OR get an Interakt account',
+      step2: 'Add INTERAKT_API_KEY to backend/.env',
+      step3: 'Add ADMIN_WHATSAPP_NUMBER to backend/.env (your number with country code)',
     }
   }, 'WhatsApp not configured — running in mock mode');
 });
@@ -96,15 +151,32 @@ router.get('/status', requireAuth, async (_req: TenantRequest, res) => {
  */
 router.post('/test', requireAuth, async (_req: TenantRequest, res) => {
   const adminNumber = process.env.ADMIN_WHATSAPP_NUMBER || '';
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN || '';
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
+  const interaktApiKey = process.env.INTERAKT_API_KEY || '';
 
   if (!adminNumber) {
     return sendError(res, 'ADMIN_WHATSAPP_NUMBER is not set in backend/.env', 400);
   }
 
+  if (interaktApiKey) {
+    try {
+      const { sendWhatsAppMessage } = require('../utils/whatsapp');
+      const testMsg = `✅ *AcademyFlow — WhatsApp Interakt Test*\n\nYour WhatsApp integration via Interakt is working correctly!\n\n📅 ${new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}\n\n🚀 AcademyFlow`;
+      
+      const result = await sendWhatsAppMessage(adminNumber, testMsg);
+      if (!result.success) {
+        return sendError(res, result.error || 'Failed to send Interakt test message', 400);
+      }
+      return sendSuccess(res, { messageId: result.messageId, sentTo: adminNumber, provider: 'interakt' }, 'Test message sent successfully via Interakt!');
+    } catch (err: unknown) {
+      return sendError(res, err instanceof Error ? err.message : 'Failed to send Interakt test message', 500);
+    }
+  }
+
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN || '';
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
+
   if (!accessToken || !phoneNumberId) {
-    return sendError(res, 'WhatsApp is not configured. Add WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID to .env', 503);
+    return sendError(res, 'WhatsApp is not configured. Add INTERAKT_API_KEY or Meta Graph tokens to .env', 503);
   }
 
   try {
@@ -141,7 +213,7 @@ router.post('/test', requireAuth, async (_req: TenantRequest, res) => {
       return sendError(res, data.error?.message || `Meta API returned ${response.status}`, 400);
     }
 
-    sendSuccess(res, { messageId: data.messages?.[0]?.id, sentTo: phone }, 'Test message sent successfully!');
+    sendSuccess(res, { messageId: data.messages?.[0]?.id, sentTo: phone, provider: 'meta' }, 'Test message sent successfully!');
   } catch (err: unknown) {
     sendError(res, err instanceof Error ? err.message : 'Failed to send test message', 500);
   }
