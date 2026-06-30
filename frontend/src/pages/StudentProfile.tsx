@@ -3,12 +3,13 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   User, ChevronLeft, Clock, Mail, Phone, Award,
   Swords, Sparkles, BookOpen, CheckCircle, Activity,
-  RefreshCw, Shield, X, ChevronRight, Zap, Calendar, FileText, MessageSquare
+  RefreshCw, Shield, X, ChevronRight, Zap, Calendar, FileText, MessageSquare, Edit2, ExternalLink
 } from 'lucide-react';
 import StudentLichessPanel from '../components/StudentLichessPanel';
 import AiInsightsPanel from '../components/AiInsightsPanel';
 import ChessIntelligencePanel from '../components/ChessIntelligencePanel';
 import ParentAccessModal from '../components/ParentAccessModal';
+import EditStudentModal from '../components/EditStudentModal';
 import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
@@ -61,6 +62,7 @@ const StudentProfile: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'syllabus' | 'lichess' | 'ai' | 'attendance' | 'intelligence' | 'reports'>(initialTab);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [showPortalModal, setShowPortalModal] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   
   const [showAssignModal, setShowAssignModal] = useState<'batch' | 'coach' | null>(null);
   const [options, setOptions] = useState<{ id: string; name: string }[]>([]);
@@ -163,6 +165,14 @@ const StudentProfile: React.FC = () => {
     <div className="max-w-6xl mx-auto space-y-8 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
       {showPortalModal && <ParentAccessModal studentId={id!} studentName={student.name} currentEmail={student.email} onClose={() => setShowPortalModal(false)} />}
       
+      {isEditing && (
+        <EditStudentModal
+          student={student}
+          onClose={() => setIsEditing(false)}
+          onSuccess={loadData}
+        />
+      )}
+      
       {/* Assignment Modal */}
       {showAssignModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-300" onClick={() => setShowAssignModal(null)}>
@@ -214,6 +224,9 @@ const StudentProfile: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3 relative">
+          <button onClick={() => setIsEditing(true)} className="flex items-center gap-2 px-5 py-2.5 bg-purple-600 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-purple-700 transition-all shadow-lg active:scale-95">
+            <Edit2 size={14}/> Edit Profile
+          </button>
           <button onClick={() => setShowPortalModal(true)} className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95">
             <Shield size={14}/> Access
           </button>
@@ -306,6 +319,53 @@ const StudentProfile: React.FC = () => {
               </div>
               <div className="flex items-center gap-4 px-4 py-3 border border-slate-100 rounded-2xl text-sm font-bold text-slate-600 hover:border-blue-200 transition-colors truncate">
                 <Mail size={14} className="text-slate-400"/> <span className="truncate">{student.email}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-xl shadow-slate-200/40 space-y-6">
+            <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Chess Credentials</h3>
+            <div className="space-y-3">
+              <div className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-slate-400 shadow-sm shrink-0"><Swords size={18}/></div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1">Lichess ID</p>
+                    <p className="font-bold text-slate-900 truncate">{student.lichess_username || 'Not Set'}</p>
+                  </div>
+                </div>
+                {student.lichess_username && (
+                  <a 
+                    href={`https://lichess.org/@/${student.lichess_username}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition-all shrink-0 cursor-pointer"
+                    title="Open Lichess Profile"
+                  >
+                    <ExternalLink size={16} />
+                  </a>
+                )}
+              </div>
+
+              <div className="p-4 bg-slate-50 rounded-2xl flex items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-slate-400 shadow-sm shrink-0"><Award size={18}/></div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1">FIDE Chess ID</p>
+                    <p className="font-bold text-slate-900 truncate">{student.fide_id || 'Not Set'}</p>
+                  </div>
+                </div>
+                {student.fide_id && (
+                  <a 
+                    href={`https://ratings.fide.com/profile/${student.fide_id}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-100 transition-all shrink-0 cursor-pointer"
+                    title="Open FIDE Profile"
+                  >
+                    <ExternalLink size={16} />
+                  </a>
+                )}
               </div>
             </div>
           </div>

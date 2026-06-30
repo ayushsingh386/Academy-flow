@@ -11,6 +11,7 @@ import { fetchWithAuth, getCachedData } from '../lib/api';
 import { useNavigate, useLocation } from 'react-router-dom';
 import AddStudentModal from '../components/AddStudentModal';
 import ImportStudentsModal from '../components/ImportStudentsModal';
+import EditStudentModal from '../components/EditStudentModal';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 
@@ -37,112 +38,6 @@ interface Student {
   createdAt: string;
   is_archived?: boolean;
 }
-
-// ── Edit Modal
-interface EditStudentModalProps {
-  student: Student | null;
-  onClose: () => void;
-  onSuccess: () => void;
-}
-const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, onSuccess }) => {
-  const [form, setForm] = useState({
-    name: '', age: '', rating: '', level: 'Beginner',
-    parent_name: '', phone: '', email: '', lichess_username: '', fide_id: '',
-    batch_id: '', coach_id: '', branch_id: '', scholarship_amount: '0', discount_type: 'NONE'
-  });
-  const [saving, setSaving] = useState(false);
-  const { toast } = useToast();
-
-  useEffect(() => {
-    if (student) {
-      setForm({
-        name: student.name || '',
-        age: String(student.age || ''),
-        rating: String(student.rating || '800'),
-        level: student.level || 'Beginner',
-        parent_name: student.parent_name || '',
-        phone: student.phone || '',
-        email: student.email || '',
-        lichess_username: student.lichess_username || '',
-        fide_id: student.fide_id || '',
-        batch_id: student.batch_id || '',
-        coach_id: student.coach_id || '',
-        branch_id: student.branch_id || '',
-        scholarship_amount: String(student.scholarship_amount || '0'),
-        discount_type: student.discount_type || 'NONE',
-      });
-    }
-  }, [student]);
-
-  if (!student) return null;
-
-  const handleSave = async () => {
-    if (!form.name.trim()) { toast('Name required', 'error'); return; }
-    setSaving(true); 
-    try {
-      await fetchWithAuth(`/students/${student.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          ...form,
-          age: form.age ? parseInt(form.age) : null,
-          rating: form.rating ? parseInt(form.rating) : 800,
-          batch_id: form.batch_id || null,
-          coach_id: form.coach_id || null,
-          branch_id: form.branch_id || null,
-          scholarship_amount: parseFloat(form.scholarship_amount || '0'),
-        }),
-      });
-      onSuccess(); onClose();
-    } catch (e: unknown) {
-      toast(e instanceof Error ? e.message : 'An unknown error occurred', 'error');
-    }
-    finally { setSaving(false); }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-300" onClick={onClose}>
-      <div className="bg-white rounded-[3rem] shadow-2xl w-full max-w-lg flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300 overflow-hidden border border-slate-100" onClick={e => e.stopPropagation()}>
-        <div className="px-10 py-8 bg-slate-900 flex justify-between items-center text-white shrink-0">
-          <div>
-            <h3 className="text-xl font-bold italic uppercase tracking-tight">Edit Information</h3>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">Details</p>
-          </div>
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors cursor-pointer"><X size={24} /></motion.button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-8 space-y-6 bg-white custom-scrollbar" data-lenis-prevent>
-          <div className="grid grid-cols-1 gap-5">
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Student Name</label>
-              <input type="text" value={form.name} onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
-                className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none focus:bg-white focus:ring-4 focus:ring-blue-50 transition-all" />
-            </div>
-
-            <div className="grid grid-cols-2 gap-5">
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Age</label>
-                <input type="number" value={form.age} onChange={e => setForm(prev => ({ ...prev, age: e.target.value }))}
-                  className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Level</label>
-                <select value={form.level} onChange={e => setForm(prev => ({ ...prev, level: e.target.value }))}
-                  className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none">
-                  {['Beginner', 'Adv Beginner', 'Intermediate', 'Semi-Advance', 'Advance-A', 'Advance-B', 'Expert', 'Master'].map(l => <option key={l}>{l}</option>)}
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="px-10 py-8 bg-slate-50 flex gap-4 shrink-0">
-          <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={onClose} className="flex-1 py-4 bg-white border border-slate-200 text-slate-500 rounded-2xl font-bold text-[10px] uppercase tracking-widest hover:bg-slate-100 transition-all cursor-pointer">Cancel</motion.button>
-          <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleSave} disabled={saving} className="flex-1 py-4 bg-purple-600 text-white rounded-2xl font-bold text-[10px] uppercase tracking-widest shadow-xl shadow-purple-600/20 hover:bg-purple-700 disabled:opacity-50 transition-all cursor-pointer">
-            {saving ? 'Saving...' : 'Save Changes'}
-          </motion.button>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 // ── Quick Assign Modal
 const QuickAssignModal: React.FC<{
