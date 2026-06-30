@@ -53,6 +53,20 @@ router.get('/', requireAuth, async (req: AuthRequest, res: Response) => {
     const { data, error } = await query.order('name');
 
     if (error) throw error;
+
+    if (req.role === 'Manager' && req.user) {
+      const filtered = (data || []).filter((b: any) => {
+        if (!b.address) return false;
+        try {
+          const addr = typeof b.address === 'string' ? JSON.parse(b.address) : b.address;
+          return addr.manager_id === req.user.id;
+        } catch {
+          return false;
+        }
+      });
+      return sendSuccess(res, filtered, 'Branches retrieved successfully');
+    }
+
     sendSuccess(res, data, 'Branches retrieved successfully');
   } catch (err: any) {
     console.error('[Branch GET]', err);

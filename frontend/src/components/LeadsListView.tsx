@@ -5,26 +5,28 @@ import { STAGES } from '../types';
 import { Phone, Edit3, Calendar, Mail } from 'lucide-react';
 import LeadProfileModal from './LeadProfileModal';
 import AddLeadModal from './AddLeadModal';
+import ScheduleDemoModal from './ScheduleDemoModal';
+import { fetchWithAuth } from '../lib/api';
 import { type Lead } from '../types';
 
 // Row background colors keyed by stage — softer tints for a spreadsheet feel
 const ROW_BG: Record<string, string> = {
-  'New':                    'bg-blue-50/60 hover:bg-blue-100/60',
-  'Demo Scheduling':        'bg-purple-50/60 hover:bg-purple-100/60',
-  'Follow Up Needed':       'bg-amber-50/60 hover:bg-amber-100/60',
+  'New':                    'bg-white hover:bg-slate-50/50',
+  'Demo Scheduling':        'bg-sky-50/60 hover:bg-sky-100/60',
+  'Follow Up Needed':       'bg-yellow-50/60 hover:bg-yellow-100/60',
   'Talk Later':             'bg-orange-50/60 hover:bg-orange-100/60',
-  'Demo Done - Class Later':'bg-indigo-50/60 hover:bg-indigo-100/60',
+  'Demo Done - Class Later':'bg-blue-50/80 hover:bg-blue-100/80',
   'Converted':              'bg-emerald-50/50 hover:bg-emerald-100/50',
   'Not Interested (Lost)':  'bg-rose-50/50 hover:bg-rose-100/50',
 };
 
 // Left border accent per stage
 const ROW_BORDER: Record<string, string> = {
-  'New':                    'border-l-4 border-l-blue-400',
-  'Demo Scheduling':        'border-l-4 border-l-purple-400',
-  'Follow Up Needed':       'border-l-4 border-l-amber-400',
+  'New':                    'border-l-4 border-l-slate-200',
+  'Demo Scheduling':        'border-l-4 border-l-sky-400',
+  'Follow Up Needed':       'border-l-4 border-l-yellow-400',
   'Talk Later':             'border-l-4 border-l-orange-400',
-  'Demo Done - Class Later':'border-l-4 border-l-indigo-400',
+  'Demo Done - Class Later':'border-l-4 border-l-blue-600',
   'Converted':              'border-l-4 border-l-emerald-400',
   'Not Interested (Lost)':  'border-l-4 border-l-rose-400',
 };
@@ -37,11 +39,16 @@ interface LeadsListViewProps {
 
 export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, statusFilter, onToggleFilter }) => {
   const navigate = useNavigate();
-  const { leads } = useLeads();
+  const { leads, refreshLeads } = useLeads();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
+
+  // States for direct rescheduling modal
+  const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
+  const [demoModalLeadId, setDemoModalLeadId] = useState<string | null>(null);
+  const [editingDemoForModal, setEditingDemoForModal] = useState<any>(null);
 
   // Filter and sort leads
   const filteredLeads = leads.filter(lead => {
@@ -81,10 +88,21 @@ export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, status
     setIsEditOpen(true);
   };
 
-  const handleRescheduleDemo = (leadId: string) => {
-    // Open the lead profile modal which has the demo scheduling panel
-    setSelectedLeadId(leadId);
-    setIsProfileOpen(true);
+  const handleRescheduleDemo = async (leadId: string) => {
+    try {
+      const demos: any[] = await fetchWithAuth(`/demos?lead_id=${leadId}`);
+      const latestDemo = (demos || []).sort((a: any, b: any) =>
+        new Date(b.demo_time).getTime() - new Date(a.demo_time).getTime()
+      )[0] || null;
+
+      setDemoModalLeadId(leadId);
+      setEditingDemoForModal(latestDemo);
+      setIsDemoModalOpen(true);
+    } catch {
+      setDemoModalLeadId(leadId);
+      setEditingDemoForModal(null);
+      setIsDemoModalOpen(true);
+    }
   };
 
   return (
@@ -133,9 +151,9 @@ export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, status
                 return (
                   <tr
                     key={lead.id}
-                    className={`transition-all group ${rowBg} ${rowBorder} ${isBottom ? 'opacity-60 hover:opacity-100' : ''}`}
+                    className={`transition-all group ${isBottom ? 'opacity-60 hover:opacity-100' : ''}`}
                   >
-                    <td className="py-3.5 px-4">
+                    <td className={`py-3.5 px-4 ${rowBg} ${rowBorder}`}>
                       <div className="flex items-center gap-1.5">
                         <button 
                           onClick={() => handleLogCall(lead.id)}
@@ -160,19 +178,19 @@ export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, status
                         </button>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 cursor-pointer" onClick={() => { setSelectedLeadId(lead.id); setIsProfileOpen(true); }}>
+                    <td className={`py-3.5 px-4 ${rowBg} cursor-pointer`} onClick={() => { setSelectedLeadId(lead.id); setIsProfileOpen(true); }}>
                       <div className="font-bold text-sm text-blue-600 hover:underline">{lead.studentName}</div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className={`py-3.5 px-4 ${rowBg}`}>
                       <div className="text-xs font-medium text-gray-600">
                         {lead.student_age ? `${lead.student_age} yrs` : '-'}
                         {lead.student_level ? ` • ${lead.student_level}` : ''}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className={`py-3.5 px-4 ${rowBg}`}>
                       <div className="font-medium text-sm text-gray-600">{lead.parentName}</div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className={`py-3.5 px-4 ${rowBg}`}>
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-1.5 text-xs font-medium text-gray-600">
                           <Phone size={10} className="text-gray-400" />
@@ -186,12 +204,12 @@ export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, status
                         )}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className={`py-3.5 px-4 ${rowBg}`}>
                       <span className={`px-3 py-1.5 text-[10px] font-bold rounded-lg uppercase tracking-wider whitespace-nowrap ${getStageColor(lead.stage)}`}>
                         {lead.stage}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className={`py-3.5 px-4 ${rowBg}`}>
                       <div className="text-xs font-medium text-gray-400">
                         {new Date(lead.createdAt).toLocaleDateString()}
                       </div>
@@ -224,6 +242,18 @@ export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, status
           isOpen={isEditOpen}
           onClose={() => { setIsEditOpen(false); setEditingLead(null); }}
           editingLead={editingLead}
+        />
+      )}
+
+      {isDemoModalOpen && (
+        <ScheduleDemoModal
+          isOpen={isDemoModalOpen}
+          onClose={() => { setIsDemoModalOpen(false); setDemoModalLeadId(null); setEditingDemoForModal(null); }}
+          editingDemo={editingDemoForModal}
+          defaultLeadId={demoModalLeadId || undefined}
+          onSuccess={async () => {
+            await refreshLeads();
+          }}
         />
       )}
     </div>

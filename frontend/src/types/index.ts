@@ -56,13 +56,13 @@ export interface Stage {
 }
 
 export const STAGES: { id: LeadStage; title: string; color: string }[] = [
-  { id: 'New', title: 'New', color: 'bg-blue-50 text-blue-600 border border-blue-100' },
-  { id: 'Demo Scheduling', title: 'Demo Scheduling', color: 'bg-purple-50 text-purple-600 border border-purple-100' },
-  { id: 'Follow Up Needed', title: 'Follow Up Needed', color: 'bg-amber-50 text-amber-600 border border-amber-100' },
-  { id: 'Talk Later', title: 'Talk Later', color: 'bg-orange-50 text-orange-600 border border-orange-100' },
-  { id: 'Demo Done - Class Later', title: 'Demo Done - Class Later', color: 'bg-indigo-50 text-indigo-600 border border-indigo-100' },
-  { id: 'Converted', title: 'Converted', color: 'bg-emerald-50 text-emerald-600 border border-emerald-100' },
-  { id: 'Not Interested (Lost)', title: 'Not Interested (Lost)', color: 'bg-rose-50 text-rose-600 border border-rose-100' },
+  { id: 'New', title: 'New', color: 'bg-slate-50 text-slate-700 border border-slate-200' },
+  { id: 'Demo Scheduling', title: 'Demo Scheduling', color: 'bg-sky-50 text-sky-700 border border-sky-100' },
+  { id: 'Follow Up Needed', title: 'Follow Up Needed', color: 'bg-yellow-50 text-yellow-800 border border-yellow-100' },
+  { id: 'Talk Later', title: 'Talk Later', color: 'bg-orange-50 text-orange-700 border border-orange-100' },
+  { id: 'Demo Done - Class Later', title: 'Demo Done - Class Later', color: 'bg-blue-50 text-blue-800 border border-blue-100' },
+  { id: 'Converted', title: 'Converted', color: 'bg-emerald-50 text-emerald-700 border border-emerald-100' },
+  { id: 'Not Interested (Lost)', title: 'Not Interested (Lost)', color: 'bg-rose-50 text-rose-700 border border-rose-100' },
 ];
 
 export interface Student {
@@ -208,7 +208,7 @@ export interface Staff {
   id: string;
   username: string;
   full_name: string;
-  role: 'Admin' | 'Coach' | 'Sales Person' | 'Owner';
+  role: 'Admin' | 'Coach' | 'Sales Person' | 'Manager' | 'Owner';
   is_active: boolean;
   email?: string;
   phone?: string;

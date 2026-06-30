@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  ChevronLeft, Plus, Search, MoreVertical, 
-  Edit, Trash2, CheckCircle, Clock, AlertCircle, 
+import {
+  ChevronLeft, Plus, Search, MoreVertical,
+  Edit, Trash2, CheckCircle, Clock, AlertCircle,
   Phone, Mail, User, HelpCircle, FileSpreadsheet
 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
@@ -43,6 +43,7 @@ const EnrollmentsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'archived'>('active');
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
 
   const loadEnrollments = useCallback(async () => {
     try {
@@ -85,7 +86,7 @@ const EnrollmentsPage: React.FC = () => {
       const levelMatch = e.level ? e.level.toLowerCase().includes(lower) : false;
       const branchMatch = e.branch?.name ? e.branch.name.toLowerCase().includes(lower) : false;
       const coachMatch = e.coach?.name ? e.coach.name.toLowerCase().includes(lower) : false;
-      
+
       return idMatch || nameMatch || programMatch || levelMatch || branchMatch || coachMatch;
     });
   }, [tabFilteredEnrollments, searchTerm]);
@@ -145,9 +146,9 @@ const EnrollmentsPage: React.FC = () => {
       e.fee_paid ? 'Paid' : (e.fee_due_date < new Date().toISOString().split('T')[0] ? 'Overdue' : 'Unpaid')
     ]);
 
-    const csvContent = "data:text/csv;charset=utf-8," 
+    const csvContent = "data:text/csv;charset=utf-8,"
       + [headers.join(','), ...rows.map(r => r.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))].join('\n');
-    
+
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
@@ -176,7 +177,7 @@ const EnrollmentsPage: React.FC = () => {
     <div className="space-y-6">
       {/* Back Button */}
       <div>
-        <button 
+        <button
           onClick={() => navigate('/dashboard')}
           className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl font-bold text-xs text-slate-700 shadow-sm transition-all"
         >
@@ -195,14 +196,14 @@ const EnrollmentsPage: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <button 
+            <button
               onClick={handleExport}
               className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-teal-50 border border-teal-100 hover:bg-teal-100 text-teal-600 text-xs font-bold transition-all shadow-sm shadow-teal-50"
             >
               <FileSpreadsheet size={16} />
               Download Excel
             </button>
-            <button 
+            <button
               onClick={() => navigate('/enrollments/new')}
               className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-primary hover:bg-primary/90 text-white text-xs font-bold transition-all shadow-lg shadow-primary/10"
             >
@@ -240,9 +241,9 @@ const EnrollmentsPage: React.FC = () => {
         {/* Search Input Box */}
         <div className="relative group max-w-2xl">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors" size={18} />
-          <input 
-            type="text" 
-            placeholder="Search enrollments by ID, student name, batch, or level..." 
+          <input
+            type="text"
+            placeholder="Search enrollments by ID, student name, batch, or level..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-11 pr-5 py-3.5 bg-slate-50/60 border border-slate-100 rounded-2xl text-sm font-semibold outline-none focus:bg-white focus:ring-4 focus:ring-primary/10 focus:border-primary/30 transition-all placeholder:text-slate-400"
@@ -293,10 +294,9 @@ const EnrollmentsPage: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredEnrollments.map((enrollment, idx) => {
+                filteredEnrollments.map((enrollment) => {
                   const today = new Date().toISOString().split('T')[0];
                   const isOverdue = !enrollment.fee_paid && enrollment.fee_due_date < today;
-                  const isLastRow = idx >= filteredEnrollments.length - 2 && filteredEnrollments.length > 2;
 
                   return (
                     <tr key={enrollment.id} className="hover:bg-slate-50/40 transition-colors group">
@@ -380,27 +380,44 @@ const EnrollmentsPage: React.FC = () => {
                       {/* Actions */}
                       <td className="px-6 py-4.5 text-right relative">
                         <button
-                          onClick={() => setActiveMenuId(activeMenuId === enrollment.id ? null : enrollment.id)}
+                          onClick={(e) => {
+                            console.log("ACTIONS button clicked for enrollment id:", enrollment.id);
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            console.log("Button rect coordinates:", rect);
+                            if (activeMenuId === enrollment.id) {
+                              setActiveMenuId(null);
+                              setMenuRect(null);
+                            } else {
+                              setActiveMenuId(enrollment.id);
+                              setMenuRect(rect);
+                            }
+                          }}
                           className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100/50 rounded-xl transition-all border border-transparent hover:border-slate-100"
                         >
                           <MoreVertical size={16} />
                         </button>
 
-                        {activeMenuId === enrollment.id && (
+                        {activeMenuId === enrollment.id && menuRect && (
                           <>
-                            <div className="fixed inset-0 z-40" onClick={() => setActiveMenuId(null)} />
-                            <div className={cn(
-                              "absolute right-6 w-36 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150 text-left",
-                              isLastRow ? "bottom-full mb-1 origin-bottom-right" : "top-full mt-1 origin-top-right"
-                            )}>
-                              <button 
-                                onClick={() => { navigate(`/enrollments/${enrollment.id}/edit`); setActiveMenuId(null); }}
+                            <div className="fixed inset-0 z-40" onClick={() => { setActiveMenuId(null); setMenuRect(null); }} />
+                            <div
+                              style={{
+                                position: 'fixed',
+                                top: `${menuRect.bottom + 4 + 100 > window.innerHeight
+                                  ? menuRect.top - 100 - 4
+                                  : menuRect.bottom + 4}px`,
+                                left: `${Math.min(window.innerWidth - 160, Math.max(16, menuRect.right - 144))}px`,
+                              }}
+                              className="w-36 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150 text-left"
+                            >
+                              <button
+                                onClick={() => { navigate(`/enrollments/${enrollment.id}/edit`); setActiveMenuId(null); setMenuRect(null); }}
                                 className="w-full text-left px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2"
                               >
                                 <Edit size={14} className="text-slate-400" /> Edit Details
                               </button>
-                              <button 
-                                onClick={() => handleDelete(enrollment.id, enrollment.student_name)}
+                              <button
+                                onClick={() => { handleDelete(enrollment.id, enrollment.student_name); setActiveMenuId(null); setMenuRect(null); }}
                                 className="w-full text-left px-3.5 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50/60 flex items-center gap-2"
                               >
                                 <Trash2 size={14} /> Delete Record
@@ -414,7 +431,7 @@ const EnrollmentsPage: React.FC = () => {
                 })
               )}
             </tbody>
-          </table>
+          </table>  
         </div>
       </div>
     </div>

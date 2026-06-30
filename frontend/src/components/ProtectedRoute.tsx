@@ -3,7 +3,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 interface ProtectedRouteProps {
-  allowedRoles?: ('Owner' | 'Admin' | 'Sales Person' | 'Coach' | 'Parent' | 'super_admin')[];
+  allowedRoles?: ('Owner' | 'Admin' | 'Sales Person' | 'Coach' | 'Manager' | 'Student' | 'Parent' | 'super_admin')[];
   requiredPermission?: string;
 }
 
@@ -15,8 +15,13 @@ const ROLE_DEFAULTS: Record<string, string[]> = {
     'Staff Members', 'Fees & Payments', 'Academy Plan', 'Syllabus', 'Reports', 
     'Extra Sessions', 'Availability', 'Enrollments', 'Managers'
   ],
+  'Manager': [
+    'Dashboard', 'Dashboard: Stats', 'Dashboard: Operations', 'Dashboard: Analytics', 'Dashboard: Tasks',
+    'Branches', 'Levels', 'Batches', 'Coaches', 'Students', 'Fees & Payments', 'Enrollments', 'Sessions', 'Calendar', 'Reports'
+  ],
   'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard', 'Enrollments', 'Managers'],
   'Coach': ['Students', 'Batches', 'Attendance', 'Sessions', 'Homework', 'Syllabus', 'Extra Sessions', 'Coach Intelligence', 'Availability', 'Enrollments'],
+  'Student': ['Dashboard', 'Sessions', 'Calendar', 'Enrollments', 'Reports', 'Payments', 'Wallet', 'Homework', 'Attendance', 'Syllabus'],
   'Parent': ['Homework', 'Attendance', 'Syllabus']
 };
 

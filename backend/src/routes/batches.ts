@@ -40,6 +40,26 @@ router.get('/', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res)
       }
     }
 
+    if (req.role === 'Manager' && req.user) {
+      const { data: allBranches } = await req.supabase!
+        .from('branches')
+        .select('id, address')
+        .eq('academy_id', academyId);
+      
+      const managerBranchIds = (allBranches || []).filter((b: any) => {
+        if (!b.address) return false;
+        try {
+          const addr = typeof b.address === 'string' ? JSON.parse(b.address) : b.address;
+          return addr.manager_id === req.user.id;
+        } catch { return false; }
+      }).map((b: any) => b.id);
+
+      if (managerBranchIds.length === 0) {
+        return sendSuccess(res, [], 'No batches found for this manager');
+      }
+      query = query.in('branch_id', managerBranchIds);
+    }
+
     // Get batches and their coach names
     const { data: batches, error } = await query.order('created_at', { ascending: false });
 

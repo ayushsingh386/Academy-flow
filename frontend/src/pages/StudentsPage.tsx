@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import { 
   Search, Users, Plus, Edit2, 
   Trash2, X,
   MoreVertical, ExternalLink, Upload, 
-  RefreshCw, Archive
+  RefreshCw, Archive, ChevronLeft, Inbox
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { fetchWithAuth, getCachedData } from '../lib/api';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import AddStudentModal from '../components/AddStudentModal';
 import ImportStudentsModal from '../components/ImportStudentsModal';
 import { useAuth } from '../hooks/useAuth';
@@ -49,9 +50,6 @@ const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, o
     parent_name: '', phone: '', email: '', lichess_username: '', fide_id: '',
     batch_id: '', coach_id: '', branch_id: '', scholarship_amount: '0', discount_type: 'NONE'
   });
-  const [batches, setBatches] = useState<{ id: string; name: string }[]>([]);
-  const [coaches, setCoaches] = useState<{ id: string; name: string }[]>([]);
-  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
@@ -73,11 +71,6 @@ const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, o
         scholarship_amount: String(student.scholarship_amount || '0'),
         discount_type: student.discount_type || 'NONE',
       });
-
-      // Fetch batches and coaches and branches
-      fetchWithAuth('/batches').then(data => setBatches(data || [])).catch(console.error);
-      fetchWithAuth('/coaches').then(data => setCoaches(data || [])).catch(console.error);
-      fetchWithAuth('/branches').then(data => setBranches(data || [])).catch(console.error);
     }
   }, [student]);
 
@@ -114,7 +107,7 @@ const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, o
             <h3 className="text-xl font-bold italic uppercase tracking-tight">Edit Information</h3>
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">Details</p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
+          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors cursor-pointer"><X size={24} /></motion.button>
         </div>
         <div className="flex-1 overflow-y-auto p-8 space-y-6 bg-white custom-scrollbar" data-lenis-prevent>
           <div className="grid grid-cols-1 gap-5">
@@ -138,100 +131,13 @@ const EditStudentModal: React.FC<EditStudentModalProps> = ({ student, onClose, o
                 </select>
               </div>
             </div>
-
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Parent Name</label>
-              <input type="text" value={form.parent_name} onChange={e => setForm(prev => ({ ...prev, parent_name: e.target.value }))}
-                className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none" />
-            </div>
-
-            <div className="grid grid-cols-2 gap-5">
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Phone / WhatsApp</label>
-                <input type="tel" value={form.phone} onChange={e => setForm(prev => ({ ...prev, phone: e.target.value }))}
-                  className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Email</label>
-                <input type="email" value={form.email} onChange={e => setForm(prev => ({ ...prev, email: e.target.value }))}
-                  className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none" />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-5">
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Lichess Username</label>
-                <input type="text" value={form.lichess_username} onChange={e => setForm(prev => ({ ...prev, lichess_username: e.target.value }))}
-                  className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">FIDE Rating</label>
-                <input type="number" value={form.rating} onChange={e => setForm(prev => ({ ...prev, rating: e.target.value }))}
-                  className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none" />
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-slate-50 space-y-5">
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest ml-1">Assign Branch</label>
-                <select value={form.branch_id} onChange={e => setForm(prev => ({ ...prev, branch_id: e.target.value }))}
-                  className="w-full px-5 py-3.5 bg-blue-50/50 border border-blue-100/50 rounded-2xl font-bold text-sm outline-none">
-                  <option value="">No Branch Assigned</option>
-                  {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-5">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest ml-1">Assign Batch</label>
-                  <select value={form.batch_id} onChange={e => setForm(prev => ({ ...prev, batch_id: e.target.value }))}
-                    className="w-full px-5 py-3.5 bg-blue-50/50 border border-blue-100/50 rounded-2xl font-bold text-sm outline-none">
-                    <option value="">No Batch Assigned</option>
-                    {batches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest ml-1">Assign Coach</label>
-                  <select value={form.coach_id} onChange={e => setForm(prev => ({ ...prev, coach_id: e.target.value }))}
-                    className="w-full px-5 py-3.5 bg-blue-50/50 border border-blue-100/50 rounded-2xl font-bold text-sm outline-none">
-                    <option value="">No Coach Assigned</option>
-                    {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-5 p-5 bg-blue-50/30 rounded-2xl border border-blue-100/30">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest ml-1">Fees Discount</label>
-                  <input type="number" value={form.scholarship_amount} onChange={e => setForm(prev => ({ ...prev, scholarship_amount: e.target.value }))}
-                    className="w-full px-5 py-3.5 bg-white border border-blue-100 rounded-2xl font-bold text-sm outline-none" />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest ml-1">Discount Type</label>
-                  <select value={form.discount_type} onChange={e => setForm(prev => ({ ...prev, discount_type: e.target.value }))}
-                    className="w-full px-5 py-3.5 bg-white border border-blue-100 rounded-2xl font-bold text-sm outline-none">
-                    <option value="NONE">None</option>
-                    <option value="PERCENTAGE">Percentage (%)</option>
-                    <option value="FIXED">Fixed Amount (₹)</option>
-                    <option value="SCHOLARSHIP">Full Scholarship</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">FIDE ID</label>
-                <input type="text" value={form.fide_id} onChange={e => setForm(prev => ({ ...prev, fide_id: e.target.value }))}
-                  placeholder="FIDE ID Number"
-                  className="w-full px-5 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none" />
-              </div>
-            </div>
           </div>
         </div>
         <div className="px-10 py-8 bg-slate-50 flex gap-4 shrink-0">
-          <button onClick={onClose} className="flex-1 py-4 bg-white border border-slate-200 text-slate-500 rounded-2xl font-bold text-[10px] uppercase tracking-widest hover:bg-slate-100 transition-all">Cancel</button>
-          <button onClick={handleSave} disabled={saving} className="flex-1 py-4 bg-blue-600 text-white rounded-2xl font-bold text-[10px] uppercase tracking-widest shadow-xl shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-50 transition-all active:scale-95">
+          <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={onClose} className="flex-1 py-4 bg-white border border-slate-200 text-slate-500 rounded-2xl font-bold text-[10px] uppercase tracking-widest hover:bg-slate-100 transition-all cursor-pointer">Cancel</motion.button>
+          <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={handleSave} disabled={saving} className="flex-1 py-4 bg-purple-600 text-white rounded-2xl font-bold text-[10px] uppercase tracking-widest shadow-xl shadow-purple-600/20 hover:bg-purple-700 disabled:opacity-50 transition-all cursor-pointer">
             {saving ? 'Saving...' : 'Save Changes'}
-          </button>
+          </motion.button>
         </div>
       </div>
     </div>
@@ -286,12 +192,12 @@ const QuickAssignModal: React.FC<{
             <h3 className="text-lg font-bold uppercase tracking-tight italic">Quick Assign</h3>
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">{type}</p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={20} /></button>
+          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors cursor-pointer"><X size={20} /></motion.button>
         </div>
         
         <div className="p-8 space-y-6">
           <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-100">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold text-lg">
+            <div className="w-10 h-10 rounded-xl bg-purple-600 flex items-center justify-center text-white font-bold text-lg">
               {student.name[0]}
             </div>
             <div>
@@ -305,34 +211,30 @@ const QuickAssignModal: React.FC<{
             {loading ? (
               <div className="h-12 bg-slate-50 rounded-2xl animate-pulse" />
             ) : (
-              <div className="relative group">
-                 <select 
-                  value={selectedId} 
-                  onChange={e => setSelectedId(e.target.value)}
-                  className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none focus:ring-4 focus:ring-blue-50 transition-all appearance-none cursor-pointer"
-                >
-                  <option value="">No {type === 'coach' ? 'Coach' : 'Batch'} Assigned</option>
-                  {items.map(item => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
-                  ))}
-                </select>
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-hover:text-blue-600 transition-colors">
-                  <Plus size={14} />
-                </div>
-              </div>
+              <select 
+                value={selectedId} 
+                onChange={e => setSelectedId(e.target.value)}
+                className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none focus:ring-4 focus:ring-purple-50 transition-all appearance-none cursor-pointer"
+              >
+                <option value="">No {type === 'coach' ? 'Coach' : 'Batch'} Assigned</option>
+                {items.map(item => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </select>
             )}
           </div>
         </div>
 
         <div className="p-8 pt-0 flex gap-3">
-          <button onClick={onClose} className="flex-1 py-3.5 px-4 rounded-2xl font-bold text-sm text-slate-600 hover:bg-slate-50 transition-all">Cancel</button>
-          <button 
+          <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={onClose} className="flex-1 py-3.5 px-4 rounded-2xl font-bold text-sm text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">Cancel</motion.button>
+          <motion.button 
+            whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
             onClick={handleAssign}
             disabled={saving}
-            className="flex-[1.5] py-3.5 px-4 bg-blue-600 text-white rounded-2xl font-bold text-sm hover:bg-blue-700 shadow-lg shadow-blue-200 disabled:opacity-50 transition-all"
+            className="flex-[1.5] py-3.5 px-4 bg-purple-600 text-white rounded-2xl font-bold text-sm hover:bg-purple-700 shadow-lg shadow-purple-200 disabled:opacity-50 transition-all cursor-pointer"
           >
             {saving ? 'Updating...' : `Assign ${type === 'coach' ? 'Coach' : 'Batch'}`}
-          </button>
+          </motion.button>
         </div>
       </div>
     </div>
@@ -342,13 +244,14 @@ const QuickAssignModal: React.FC<{
 // ── Main StudentsPage
 const StudentsPage: React.FC = () => {
   const { academy, role } = useAuth();
+  const location = useLocation();
 
   const cachedActive = getCachedData<Student[]>('/students');
   const cachedArchived = getCachedData<Student[]>('/students/archived');
   
-  const initialStudents = cachedActive ? [
+  const initialStudents = Array.isArray(cachedActive) ? [
     ...cachedActive.map((s: any) => ({ ...s, is_archived: false })),
-    ...(cachedArchived || []).map((s: any) => ({ ...s, is_archived: true }))
+    ...(Array.isArray(cachedArchived) ? cachedArchived : []).map((s: any) => ({ ...s, is_archived: true }))
   ] : [];
 
   const [students, setStudents] = useState<Student[]>(initialStudents);
@@ -364,18 +267,22 @@ const StudentsPage: React.FC = () => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const navigate = useNavigate();
 
+  const isCoachRole = role === 'Coach' || location.pathname.startsWith('/coach');
+
   const loadStudents = useCallback(async () => {
     try {
       if (!getCachedData('/students')) {
         setLoading(true); 
       }
       const [activeData, archivedData] = await Promise.all([
-        fetchWithAuth('/students'),
+        fetchWithAuth('/students').catch(() => []),
         fetchWithAuth('/students/archived').catch(() => [])
       ]);
+      const activeList = Array.isArray(activeData) ? activeData : [];
+      const archivedList = Array.isArray(archivedData) ? archivedData : [];
       const combined = [
-        ...(activeData || []).map((s: any) => ({ ...s, is_archived: false })),
-        ...(archivedData || []).map((s: any) => ({ ...s, is_archived: true }))
+        ...activeList.map((s: any) => ({ ...s, is_archived: false })),
+        ...archivedList.map((s: any) => ({ ...s, is_archived: true }))
       ];
       setStudents(combined);
     } catch (err: unknown) {
@@ -428,6 +335,8 @@ const StudentsPage: React.FC = () => {
     const lower = searchTerm.toLowerCase();
     return modeFiltered.filter(s =>
       s.name.toLowerCase().includes(lower) ||
+      (s.email && s.email.toLowerCase().includes(lower)) ||
+      (s.phone && s.phone.includes(lower)) ||
       (s.batches?.name && s.batches.name.toLowerCase().includes(lower))
     );
   }, [students, searchTerm, viewMode]);
@@ -443,7 +352,7 @@ const StudentsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-700 pb-12">
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-700 pb-12 font-sans max-w-6xl mx-auto">
       {editingStudent && (
         <EditStudentModal
           student={editingStudent}
@@ -460,239 +369,262 @@ const StudentsPage: React.FC = () => {
           onSuccess={loadStudents}
         />
       )}
-      
-      <header className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 z-10">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-3">
-            <div className="p-2 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-lg shadow-md">
-              <Users size={20} strokeWidth={2.5} />
-            </div>
-            Student Directory
-          </h1>
-          {!loading && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border border-blue-100 bg-blue-50 text-blue-600">
-              {students.filter(s => !s.is_archived).length} Enrolled
-            </div>
-          )}
-        </div>
 
-        <div className="flex items-center gap-2">
-          {(role === 'Admin' || role === 'Owner') && (
-            <>
-              <button 
-                onClick={() => setIsImportModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-2 text-xs bg-indigo-50 text-indigo-600 rounded-lg font-bold hover:bg-indigo-100 transition-all border border-indigo-100 shadow-sm"
-              >
-                <Upload size={14} /> 
-                Import CSV
-              </button>
-              <button 
-                onClick={() => setIsAddModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-2 text-xs bg-slate-900 text-white rounded-lg font-bold hover:bg-slate-800 transition-all shadow-md"
-              >
-                <Plus size={14} /> 
-                Add Student
-              </button>
-            </>
-          )}
-          <button 
-            onClick={loadStudents}
-            className="p-2 bg-white text-slate-400 hover:text-blue-600 rounded-lg border border-slate-200 shadow-sm transition-all"
-            aria-label="Refresh students"
+      {/* Coach Role Specific Back Button & Header matching Screenshot 1 */}
+      {isCoachRole ? (
+        <div className="space-y-6">
+          <motion.button
+            whileHover={{ x: -3 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => navigate('/dashboard')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl font-bold text-xs text-slate-700 shadow-sm transition-all cursor-pointer"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-          </button>
+            <ChevronLeft size={16} /> Back
+          </motion.button>
+
+          <div className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm border-t-4 border-t-purple-600">
+            <h1 className="text-3xl font-extrabold text-purple-600 tracking-tight">Students</h1>
+            <p className="text-xs font-semibold text-slate-500 mt-2">
+              Students on your roster — from your sessions and admin assignments
+            </p>
+          </div>
         </div>
-      </header>
+      ) : (
+        <header className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 z-10">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-3">
+              <div className="p-2 bg-gradient-to-br from-purple-500 to-indigo-600 text-white rounded-lg shadow-md">
+                <Users size={20} strokeWidth={2.5} />
+              </div>
+              Student Directory
+            </h1>
+            {!loading && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border border-purple-100 bg-purple-50 text-purple-600">
+                {students.filter(s => !s.is_archived).length} Enrolled
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {(role === 'Admin' || role === 'Owner') && (
+              <>
+                <motion.button 
+                  whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+                  onClick={() => setIsImportModalOpen(true)}
+                  className="flex items-center gap-2 px-4 py-2 text-xs bg-indigo-50 text-indigo-600 rounded-lg font-bold hover:bg-indigo-100 transition-all border border-indigo-100 shadow-sm cursor-pointer"
+                >
+                  <Upload size={14} /> Import CSV
+                </motion.button>
+                <motion.button 
+                  whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+                  onClick={() => setIsAddModalOpen(true)}
+                  className="flex items-center gap-2 px-4 py-2 text-xs bg-purple-600 text-white rounded-lg font-bold hover:bg-purple-700 transition-all shadow-md cursor-pointer"
+                >
+                  <Plus size={14} /> Add Student
+                </motion.button>
+              </>
+            )}
+            <motion.button 
+              whileHover={{ rotate: 90 }} whileTap={{ scale: 0.9 }}
+              onClick={loadStudents}
+              className="p-2 bg-white text-slate-400 hover:text-purple-600 rounded-lg border border-slate-200 shadow-sm transition-all cursor-pointer"
+              aria-label="Refresh students"
+            >
+              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            </motion.button>
+          </div>
+        </header>
+      )}
 
       <AddStudentModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onSuccess={() => { loadStudents(); setIsAddModalOpen(false); }} />
       {isImportModalOpen && <ImportStudentsModal isOpen onClose={() => setIsImportModalOpen(false)} onSuccess={() => { loadStudents(); setIsImportModalOpen(false); }} />}
 
-      {/* Main Container for List Grid */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm relative z-10 overflow-hidden flex flex-col">
-        {/* Compact Control Bar: View Mode and Search */}
-        <div className="p-3 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex gap-1 p-1 bg-slate-200/50 rounded-lg w-full sm:w-auto">
+      {/* Main Container for Search & List matching Screenshot 1 */}
+      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-8 space-y-6">
+        {/* Search Bar Container matching Screenshot 1 */}
+        <div className="relative group">
+          <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-purple-500" size={20} />
+          <input 
+            type="text" 
+            placeholder={isCoachRole ? "Search students by name, username, email, phone, or ID..." : "Search student..."} 
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-14 pr-5 py-4 bg-slate-50/70 border border-slate-200/80 rounded-2xl text-sm font-semibold outline-none focus:bg-white focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all placeholder:text-slate-400"
+          />
+          {isCoachRole && (
+            <div className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-500 ml-1">
+              <Users size={14} className="text-purple-600" />
+              <span>Showing <span className="font-extrabold text-slate-900">{filteredStudents.length}</span> of <span className="font-extrabold text-slate-900">{students.length}</span> students</span>
+            </div>
+          )}
+        </div>
+
+        {!isCoachRole && (
+          <div className="flex gap-1 p-1 bg-slate-100 rounded-xl w-fit">
              {(['active', 'archived'] as const).map(mode => (
-                <button 
+                <motion.button 
+                  whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
                   key={mode}
                   onClick={() => setViewMode(mode)}
                   className={cn(
-                    "px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all flex-1 sm:flex-none text-center",
+                    "px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer",
                     viewMode === mode 
-                      ? "bg-white text-blue-600 shadow-sm" 
-                      : "text-slate-500 hover:text-slate-700 hover:bg-slate-200/50"
+                      ? "bg-white text-purple-600 shadow-sm" 
+                      : "text-slate-500 hover:text-slate-700"
                   )}
                 >
                   {mode}
-                </button>
+                </motion.button>
              ))}
           </div>
+        )}
 
-          <div className="relative w-full sm:w-64 group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500" size={14} />
-            <input 
-              type="text" 
-              placeholder="Search student..." 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all font-medium placeholder:text-slate-400"
-            />
-          </div>
-        </div>
-
-        {/* Table Data */}
-        <div className="overflow-x-auto min-h-[300px]" data-lenis-prevent>
-          <table className="w-full text-left border-collapse whitespace-nowrap">
-            <thead>
-              <tr className="bg-white border-b border-slate-200">
-                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Student Name</th>
-                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Level</th>
-                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Batch</th>
-                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Coach</th>
-                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status</th>
-                <th className="px-5 py-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                [...Array(5)].map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-32" /></td>
-                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-16" /></td>
-                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-20" /></td>
-                    <td className="px-5 py-3"><div className="h-4 bg-slate-100 rounded w-20" /></td>
-                    <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-full w-16" /></td>
-                    <td className="px-5 py-3"><div className="h-6 bg-slate-100 rounded-md w-8 ml-auto" /></td>
-                  </tr>
-                ))
-              ) : filteredStudents.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center">
-                    <div className="inline-flex items-center justify-center w-12 h-12 mb-3 rounded-full bg-slate-50">
-                      <Users size={20} className="text-slate-300" />
-                    </div>
-                    <p className="text-sm font-semibold text-slate-900">No Students Found</p>
-                    <p className="text-xs text-slate-500 mt-1">Adjust filters or create a new student record.</p>
-                  </td>
+        {/* List Grid / Empty State matching Screenshot 1 */}
+        <div className="overflow-x-auto min-h-[250px]" data-lenis-prevent>
+          {loading ? (
+            <div className="space-y-4 py-8">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="h-16 bg-slate-50 rounded-2xl animate-pulse" />
+              ))}
+            </div>
+          ) : filteredStudents.length === 0 ? (
+            /* Empty State Container matching Screenshot 1 */
+            <div className="py-16 text-center flex flex-col items-center justify-center space-y-3">
+              <div className="w-16 h-16 rounded-3xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-300 shadow-inner">
+                <Inbox size={32} />
+              </div>
+              <p className="text-base font-extrabold text-slate-700">No students found.</p>
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse whitespace-nowrap">
+              <thead>
+                <tr className="border-b border-slate-100 text-slate-400 text-[10px] font-extrabold uppercase tracking-widest">
+                  <th className="px-4 py-3">Student Name</th>
+                  <th className="px-4 py-3">Level</th>
+                  <th className="px-4 py-3">Batch</th>
+                  <th className="px-4 py-3">Coach</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
-              ) : (
-                filteredStudents.map((student, idx) => {
-                  const isLastRows = idx >= filteredStudents.length - 2 && filteredStudents.length > 3;
-                  return (
-                    <tr key={student.id} className="hover:bg-slate-50/80 transition-colors group">
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(`/students/${student.id}`)}>
-                          <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 font-bold text-xs shrink-0">
-                            {student.name.charAt(0).toUpperCase()}
-                          </div>
-                          <div>
-                            <span className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors">{student.name}</span>
-                            <span className="text-[10px] text-slate-400 block font-medium">Age: {student.age || 'N/A'}</span>
-                          </div>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {filteredStudents.map((student) => (
+                  <motion.tr 
+                    whileHover={{ scale: 1.005, backgroundColor: 'rgba(248, 250, 252, 1)' }}
+                    key={student.id} 
+                    className="transition-colors group"
+                  >
+                    <td className="px-4 py-4">
+                      <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(`/students/${student.id}`)}>
+                        <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-extrabold text-sm shrink-0 shadow-xs">
+                          {student.name.charAt(0).toUpperCase()}
                         </div>
-                      </td>
-                      <td className="px-5 py-3">
-                        <span className={cn("inline-flex items-center px-2 py-0.5 rounded-lg text-[9px] font-bold uppercase tracking-wider border", getLevelBadge(student.level))}>
-                          {student.level}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3">
-                        <button 
-                          onClick={() => role !== 'Coach' && setAssigningMode({ student, type: 'batch' })}
-                          className={cn(
-                            "group flex items-center gap-1 hover:bg-slate-50 px-2 py-1 rounded-lg border border-transparent hover:border-slate-100 transition-all",
-                            role === 'Coach' && "cursor-default hover:bg-transparent hover:border-transparent"
-                          )}
-                        >
-                          {student.batches?.name ? (
-                            <span className="text-xs font-semibold text-slate-700">{student.batches.name}</span>
-                          ) : (
-                            <span className="text-[10px] font-bold text-rose-400 uppercase tracking-widest">{role === 'Coach' ? 'No Batch' : '+ Batch'}</span>
-                          )}
-                        </button>
-                      </td>
-                      <td className="px-5 py-3">
-                        <button 
-                          onClick={() => role !== 'Coach' && setAssigningMode({ student, type: 'coach' })}
-                          className={cn(
-                            "group flex items-center gap-1 hover:bg-slate-50 px-2 py-1 rounded-lg border border-transparent hover:border-slate-100 transition-all",
-                            role === 'Coach' && "cursor-default hover:bg-transparent hover:border-transparent"
-                          )}
-                        >
-                          {student.coaches?.name ? (
-                            <span className="text-xs font-semibold text-slate-700">{student.coaches.name}</span>
-                          ) : (
-                            <span className="text-[10px] font-bold text-amber-500 uppercase tracking-widest">{role === 'Coach' ? 'No Coach' : '+ Coach'}</span>
-                          )}
-                        </button>
-                      </td>
-                      <td className="px-5 py-3">
-                        {viewMode === 'active' ? (
-                          <span className="inline-flex items-center px-2 py-0.5 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-md text-[9px] font-bold uppercase tracking-widest">
-                            Active
-                          </span>
+                        <div>
+                          <span className="text-sm font-extrabold text-slate-900 group-hover:text-purple-600 transition-colors">{student.name}</span>
+                          <span className="text-[11px] text-slate-400 block font-medium">Age: {student.age || 'N/A'}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className={cn("inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase tracking-wider border", getLevelBadge(student.level))}>
+                        {student.level}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <motion.button 
+                        whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
+                        onClick={() => role !== 'Coach' && setAssigningMode({ student, type: 'batch' })}
+                        className={cn(
+                          "group flex items-center gap-1 px-2.5 py-1 rounded-lg border border-transparent transition-all",
+                          role === 'Coach' ? "cursor-default" : "hover:bg-purple-50 cursor-pointer"
+                        )}
+                      >
+                        {student.batches?.name ? (
+                          <span className="text-xs font-bold text-slate-700">{student.batches.name}</span>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 bg-slate-50 text-slate-500 border border-slate-200 rounded-md text-[9px] font-bold uppercase tracking-widest">
-                            Archived
-                          </span>
+                          <span className="text-[10px] font-extrabold text-rose-500 uppercase tracking-widest">{role === 'Coach' ? 'No Batch' : '+ Batch'}</span>
                         )}
-                      </td>
-                      <td className="px-5 py-3 text-right relative">
-                        <button 
-                          onClick={() => setActiveMenu(activeMenu === student.id ? null : student.id)}
-                          className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-50 border border-slate-100 rounded-md transition-all"
-                        >
-                          <MoreVertical size={16} />
-                        </button>
- 
-                        {activeMenu === student.id && (
-                          <>
-                            <div className="fixed inset-0 z-40" onClick={() => setActiveMenu(null)} />
-                            <div className={cn(
-                              "absolute right-8 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 duration-150 text-left",
-                              isLastRows ? "bottom-0 mb-8 origin-bottom-right" : "top-2 mt-0 origin-top-right"
-                            )}>
-                              <button onClick={() => { navigate(`/students/${student.id}`); setActiveMenu(null); }}
-                                className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-                                <ExternalLink size={14} className="text-slate-400" /> Open Profile
-                              </button>
-                              {(role === 'Admin' || role === 'Owner') && (
-                                <>
-                                  {viewMode === 'active' ? (
-                                    <>
-                                      <button onClick={() => { setEditingStudent(student); setActiveMenu(null); }}
-                                        className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2">
-                                        <Edit2 size={14} className="text-slate-400" /> Edit
-                                      </button>
-                                      <button onClick={() => handleArchive(student)}
-                                        className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-orange-600 hover:bg-orange-50 flex items-center gap-2">
-                                        <Archive size={14} className="text-orange-400" /> Archive
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <button onClick={() => handleRestore(student)}
-                                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-green-600 hover:bg-green-50 flex items-center gap-2">
-                                      <RefreshCw size={14} className="text-green-500" /> Restore
-                                    </button>
-                                  )}
-                                  <div className="h-px bg-slate-100 my-1 mx-2" />
-                                  <button onClick={() => handleDelete(student)}
-                                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 flex items-center gap-2">
-                                    <Trash2 size={14} /> Delete
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </>
+                      </motion.button>
+                    </td>
+                    <td className="px-4 py-4">
+                      <motion.button 
+                        whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
+                        onClick={() => role !== 'Coach' && setAssigningMode({ student, type: 'coach' })}
+                        className={cn(
+                          "group flex items-center gap-1 px-2.5 py-1 rounded-lg border border-transparent transition-all",
+                          role === 'Coach' ? "cursor-default" : "hover:bg-purple-50 cursor-pointer"
                         )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                      >
+                        {student.coaches?.name ? (
+                          <span className="text-xs font-bold text-slate-700">{student.coaches.name}</span>
+                        ) : (
+                          <span className="text-[10px] font-extrabold text-amber-600 uppercase tracking-widest">{role === 'Coach' ? 'No Coach' : '+ Coach'}</span>
+                        )}
+                      </motion.button>
+                    </td>
+                    <td className="px-4 py-4">
+                      {viewMode === 'active' ? (
+                        <span className="inline-flex items-center px-2.5 py-1 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-lg text-[10px] font-extrabold uppercase tracking-widest">
+                          Active
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-1 bg-slate-50 text-slate-500 border border-slate-200 rounded-lg text-[10px] font-extrabold uppercase tracking-widest">
+                          Archived
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-4 text-right relative">
+                      <motion.button 
+                        whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
+                        onClick={() => setActiveMenu(activeMenu === student.id ? null : student.id)}
+                        className="p-2 text-slate-400 hover:text-slate-900 hover:bg-slate-50 border border-slate-100 rounded-xl transition-all cursor-pointer"
+                      >
+                        <MoreVertical size={16} />
+                      </motion.button>
+
+                      {activeMenu === student.id && (
+                        <>
+                          <div className="fixed inset-0 z-40" onClick={() => setActiveMenu(null)} />
+                          <div className="absolute right-8 w-48 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-2 text-left space-y-1">
+                            <motion.button whileHover={{ x: 3 }} onClick={() => { navigate(`/students/${student.id}`); setActiveMenu(null); }}
+                              className="w-full text-left px-3 py-2 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-purple-50 hover:text-purple-600 flex items-center gap-2 cursor-pointer">
+                              <ExternalLink size={14} /> Open Profile
+                            </motion.button>
+                            {(role === 'Admin' || role === 'Owner') && (
+                              <>
+                                {viewMode === 'active' ? (
+                                  <>
+                                    <motion.button whileHover={{ x: 3 }} onClick={() => { setEditingStudent(student); setActiveMenu(null); }}
+                                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-purple-50 hover:text-purple-600 flex items-center gap-2 cursor-pointer">
+                                      <Edit2 size={14} /> Edit
+                                    </motion.button>
+                                    <motion.button whileHover={{ x: 3 }} onClick={() => handleArchive(student)}
+                                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-extrabold text-orange-600 hover:bg-orange-50 flex items-center gap-2 cursor-pointer">
+                                      <Archive size={14} /> Archive
+                                    </motion.button>
+                                  </>
+                                ) : (
+                                  <motion.button whileHover={{ x: 3 }} onClick={() => handleRestore(student)}
+                                    className="w-full text-left px-3 py-2 rounded-xl text-xs font-extrabold text-green-600 hover:bg-green-50 flex items-center gap-2 cursor-pointer">
+                                    <RefreshCw size={14} /> Restore
+                                  </motion.button>
+                                )}
+                                <div className="h-px bg-slate-100 my-1 mx-2" />
+                                <motion.button whileHover={{ x: 3 }} onClick={() => handleDelete(student)}
+                                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-extrabold text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer">
+                                  <Trash2 size={14} /> Delete
+                                </motion.button>
+                              </>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </td>
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
     </div>

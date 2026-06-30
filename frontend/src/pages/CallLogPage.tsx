@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Phone, Calendar, ThumbsDown, Clock, CheckCircle, Loader2, MessageSquare, Video } from 'lucide-react';
+import { ArrowLeft, Phone, Calendar, ThumbsDown, Clock, CheckCircle, Loader2, MessageSquare, Video, Users } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { useLeads } from '../hooks/useLeads';
@@ -8,12 +8,12 @@ import { STAGES } from '../types';
 
 type Outcome = 'DEMO_SCHEDULING' | 'FOLLOW_UP_NEEDED' | 'NOT_INTERESTED' | 'TALK_LATER' | 'DEMO_DONE_CLASS_LATER';
 
-const OUTCOME_CONFIG: Record<Outcome, { label: string; desc: string; color: string; bg: string; borderColor: string; icon: React.ElementType }> = {
-  DEMO_SCHEDULING:       { label: 'Demo Scheduling',          desc: 'Lead agreed — schedule a demo class',            color: 'text-purple-700', bg: 'bg-purple-50',  borderColor: 'border-purple-200', icon: Calendar },
-  FOLLOW_UP_NEEDED:      { label: 'Follow Up Needed',         desc: 'No answer or requested follow up',               color: 'text-amber-700',  bg: 'bg-amber-50',   borderColor: 'border-amber-200',  icon: Phone },
-  NOT_INTERESTED:        { label: 'Not Interested (Lost)',    desc: 'Lead declined — capture reason & close',         color: 'text-red-700',    bg: 'bg-red-50',     borderColor: 'border-red-200',    icon: ThumbsDown },
-  TALK_LATER:            { label: 'Talk Later',               desc: 'Evaluating — schedule re-contact',               color: 'text-orange-700', bg: 'bg-orange-50',  borderColor: 'border-orange-200', icon: Clock },
-  DEMO_DONE_CLASS_LATER: { label: 'Demo Done - Class Later',  desc: 'Demo done but want class after some duration',   color: 'text-indigo-700', bg: 'bg-indigo-50',  borderColor: 'border-indigo-200', icon: CheckCircle },
+const OUTCOME_CONFIG: Record<Outcome, { label: string; desc: string; color: string; bg: string; borderColor: string; ringColor: string; icon: React.ElementType }> = {
+  DEMO_SCHEDULING:       { label: 'Demo Scheduling',          desc: 'Lead agreed — schedule a demo class',            color: 'text-purple-700', bg: 'bg-purple-50',  borderColor: 'border-purple-200', ringColor: 'ring-purple-200', icon: Calendar },
+  FOLLOW_UP_NEEDED:      { label: 'Follow Up Needed',         desc: 'No answer or requested follow up',               color: 'text-amber-700',  bg: 'bg-amber-50',   borderColor: 'border-amber-200',  ringColor: 'ring-amber-200',  icon: Phone },
+  NOT_INTERESTED:        { label: 'Not Interested (Lost)',    desc: 'Lead declined — capture reason & close',         color: 'text-red-700',    bg: 'bg-red-50',     borderColor: 'border-red-200',    ringColor: 'ring-red-200',    icon: ThumbsDown },
+  TALK_LATER:            { label: 'Talk Later',               desc: 'Evaluating — schedule re-contact',               color: 'text-orange-700', bg: 'bg-orange-50',  borderColor: 'border-orange-200', ringColor: 'ring-orange-200', icon: Clock },
+  DEMO_DONE_CLASS_LATER: { label: 'Demo Done - Class Later',  desc: 'Demo done but want class after some duration',   color: 'text-indigo-700', bg: 'bg-indigo-50',  borderColor: 'border-indigo-200', ringColor: 'ring-indigo-200', icon: CheckCircle },
 };
 
 const NOT_INTERESTED_REASONS = [
@@ -81,6 +81,39 @@ const CallLogPage: React.FC = () => {
     }
   }, [leadId]);
 
+  const matchActivityToStage = (content: string, stage: string) => {
+    const text = content.toLowerCase();
+    
+    // Map stage to corresponding outcome config labels or db tags
+    if (stage === 'New') {
+      return text.includes('new') || text.includes('stage changed to new');
+    }
+    if (stage === 'Demo Scheduling') {
+      return text.includes('demo scheduling') || text.includes('demo_scheduling');
+    }
+    if (stage === 'Follow Up Needed') {
+      return text.includes('follow up') || text.includes('follow_up_needed');
+    }
+    if (stage === 'Talk Later') {
+      return text.includes('talk later') || text.includes('talk_later');
+    }
+    if (stage === 'Demo Done - Class Later') {
+      return text.includes('demo done') || text.includes('class later') || text.includes('demo_done_class_later');
+    }
+    if (stage === 'Not Interested (Lost)') {
+      return text.includes('lost') || text.includes('not interested') || text.includes('mark-lost');
+    }
+    if (stage === 'Converted') {
+      return text.includes('converted');
+    }
+    return false;
+  };
+
+  const filteredActivities = activities.filter((activity) => {
+    if (activeTab === 'all') return true;
+    return matchActivityToStage(activity.content, activeTab);
+  });
+
   useEffect(() => {
     fetchActivities();
   }, [fetchActivities]);
@@ -119,6 +152,11 @@ const CallLogPage: React.FC = () => {
             re_engage_after: formattedFollowUpDate,
             re_engage_possible: !!followUpDate
           })
+        });
+
+        await fetchWithAuth('/activities/call', {
+          method: 'POST',
+          body: JSON.stringify({ lead_id: leadId, call_notes: `${OUTCOME_CONFIG[selectedOutcome].label}. Reason: ${reason}. ${notes}` })
         });
       } else if (selectedOutcome === 'DEMO_SCHEDULING') {
         // Schedule Demo First
@@ -266,7 +304,7 @@ const CallLogPage: React.FC = () => {
                   onClick={() => { setSelectedOutcome(key); setNotes(''); setReason(''); setFollowUpDate(''); }}
                   className={`w-full flex items-center gap-3 p-3.5 rounded-xl border-2 text-left transition-all hover:shadow-sm active:scale-[0.99] ${
                     selectedOutcome === key
-                      ? `${conf.bg} ${conf.borderColor} ring-2 ring-offset-1 ring-${conf.borderColor.replace('border-', '')}`
+                      ? `${conf.bg} ${conf.borderColor} ring-2 ring-offset-1 ${conf.ringColor}`
                       : `bg-white border-slate-100 hover:${conf.bg}`
                   }`}
                 >
@@ -424,7 +462,11 @@ const CallLogPage: React.FC = () => {
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-bold text-slate-900 uppercase tracking-widest">Call & Activity History</h2>
-              <p className="text-[10px] text-slate-400 font-medium mt-0.5">{activities.length} entries logged</p>
+              <p className="text-[10px] text-slate-400 font-medium mt-0.5">
+                {activeTab === 'all' 
+                  ? `${activities.length} entries logged` 
+                  : `${filteredActivities.length} of ${activities.length} entries matching`}
+              </p>
             </div>
             <button onClick={fetchActivities} className="p-2 hover:bg-slate-200 rounded-lg transition-colors text-slate-400">
               <Loader2 size={14} className={activitiesLoading ? 'animate-spin' : ''} />
@@ -442,13 +484,20 @@ const CallLogPage: React.FC = () => {
                 <p className="text-sm font-bold text-slate-400">No activities logged yet</p>
                 <p className="text-[10px] text-slate-300 mt-1">Use the panel on the left to log call outcomes</p>
               </div>
+            ) : filteredActivities.length === 0 ? (
+              <div className="text-center py-12">
+                <MessageSquare size={32} className="text-slate-200 mx-auto mb-3" />
+                <p className="text-sm font-bold text-slate-400">No activities match this filter</p>
+                <p className="text-[10px] text-slate-300 mt-1">Try selecting "All States" or another tab</p>
+              </div>
             ) : (
-              activities
+              filteredActivities
                 .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
                 .map((activity) => {
                   const isCall = activity.activity_type === 'CALL';
                   const isNote = activity.activity_type === 'NOTE';
                   const isWhatsApp = activity.activity_type === 'WHATSAPP_SENT';
+                  const isStageChange = activity.activity_type === 'STAGE_CHANGE' || activity.activity_type === 'STAGE_CHANGED';
 
                   return (
                     <div key={activity.id} className="flex gap-3 group">
@@ -457,10 +506,12 @@ const CallLogPage: React.FC = () => {
                           isCall ? 'bg-blue-100 text-blue-600' :
                           isWhatsApp ? 'bg-emerald-100 text-emerald-600' :
                           isNote ? 'bg-amber-100 text-amber-600' :
+                          isStageChange ? 'bg-purple-100 text-purple-600' :
                           'bg-slate-100 text-slate-400'
                         }`}>
                           {isCall ? <Phone size={14} /> :
                            isWhatsApp ? <MessageSquare size={14} /> :
+                           isStageChange ? <Users size={14} /> :
                            <MessageSquare size={14} />}
                         </div>
                         <div className="w-px flex-1 bg-slate-100 mt-1" />
@@ -468,7 +519,10 @@ const CallLogPage: React.FC = () => {
                       <div className="pb-4 flex-1 min-w-0">
                         <div className="flex items-center justify-between">
                           <span className={`text-[10px] font-bold uppercase tracking-widest ${
-                            isCall ? 'text-blue-600' : isWhatsApp ? 'text-emerald-600' : 'text-slate-400'
+                            isCall ? 'text-blue-600' : 
+                            isWhatsApp ? 'text-emerald-600' : 
+                            isStageChange ? 'text-purple-600' : 
+                            'text-slate-400'
                           }`}>
                             {activity.activity_type.replace(/_/g, ' ')}
                           </span>
@@ -476,7 +530,7 @@ const CallLogPage: React.FC = () => {
                             {new Date(activity.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
-                        <p className="text-sm text-slate-700 font-medium mt-1 leading-relaxed">
+                        <p className={`text-sm font-medium mt-1 leading-relaxed ${isStageChange ? 'text-purple-900 italic bg-purple-50/40 p-2 rounded-lg border border-purple-100/50' : 'text-slate-700'}`}>
                           {activity.content}
                         </p>
                       </div>

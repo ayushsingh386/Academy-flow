@@ -58,14 +58,21 @@ const SalesCallModal: React.FC<Props> = ({ isOpen, onClose, leadId, leadName, on
     setLoading(true);
 
     try {
+      const formattedFollowUpDate = followUpDate ? new Date(followUpDate).toISOString() : null;
+
       if (selectedOutcome === 'NOT_INTERESTED') {
         await fetchWithAuth(`/leads/${leadId}/mark-not-interested`, {
           method: 'POST',
           body: JSON.stringify({
             reason: reason, notes: notes,
-            re_engage_after: followUpDate || null,
+            re_engage_after: formattedFollowUpDate,
             re_engage_possible: !!followUpDate
           })
+        });
+
+        await fetchWithAuth('/activities/call', {
+          method: 'POST',
+          body: JSON.stringify({ lead_id: leadId, call_notes: `${OUTCOME_CONFIG[selectedOutcome].label}. Reason: ${reason}. ${notes}` })
         });
       } else {
         // Generic call outcome update that updates stage
@@ -74,7 +81,7 @@ const SalesCallModal: React.FC<Props> = ({ isOpen, onClose, leadId, leadName, on
           body: JSON.stringify({
             stage: selectedOutcome,
             follow_up_note: notes,
-            next_follow_up_at: followUpDate || null,
+            next_follow_up_at: formattedFollowUpDate,
             last_contacted_at: new Date().toISOString()
           })
         });

@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
-import { X, AlertCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ChevronLeft, ChevronDown } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
+import { useToast } from '../context/ToastContext';
+import { useNavigate } from 'react-router-dom';
 
 interface Props {
   isOpen: boolean;
@@ -9,286 +12,492 @@ interface Props {
   isPage?: boolean;
 }
 
-const sanitizeText = (val: string) => val.replace(/<[^>]*>/g, '').trim();
-
-const VALID_LEVELS = ['Beginner', 'Adv Beginner', 'Intermediate', 'Semi-Advance', 'Advance-A', 'Advance-B', 'Expert', 'Master'];
-
 const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess, isPage }) => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+
   const [formData, setFormData] = useState({
-    name: '', age: '', parent_name: '', phone: '', email: '',
-    level: 'Beginner', rating: '800', lichess_username: '', batch_id: '', coach_id: '', branch_id: '',
-    fide_id: '', scholarship_amount: '0', discount_type: 'NONE'
+    firstName: '',
+    middleName: '',
+    lastName: '',
+    dob: '',
+    gender: 'Male',
+    username: '',
+    email: '',
+    phoneCode: '+91',
+    phone: '',
+    isActive: true,
+    role: 'STUDENT',
+    useEmailLink: true,
+    password: '',
+    confirmPassword: '',
+    addressLine1: '',
+    addressLine2: '',
+    country: 'India',
+    province: '',
+    city: '',
+    postcode: '',
+    latitude: '',
+    longitude: ''
   });
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [batches, setBatches] = useState<{ id: string; name: string }[]>([]);
-  const [coaches, setCoaches] = useState<{ id: string; name: string }[]>([]);
-  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
 
-  const [render, setRender] = useState(isOpen);
+  if (!isOpen && !isPage) return null;
 
-  React.useEffect(() => {
-    if (isOpen) {
-      setRender(true);
-      fetchWithAuth('/batches')
-        .then((data: unknown) => setBatches(Array.isArray(data) ? (data as { id: string; name: string }[]) : []))
-        .catch(console.error);
-      fetchWithAuth('/coaches')
-        .then((data: unknown) => setCoaches(Array.isArray(data) ? (data as { id: string; name: string }[]) : []))
-        .catch(console.error);
-      fetchWithAuth('/branches')
-        .then((data: unknown) => setBranches(Array.isArray(data) ? (data as { id: string; name: string }[]) : []))
-        .catch(console.error);
-      setErrors({});
-    } else {
-      const t = setTimeout(() => setRender(false), 700);
-      return () => clearTimeout(t);
-    }
-  }, [isOpen]);
+  const handleChange = (field: string, value: any) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
 
-  if (!render) return null;
-
-  const validateForm = () => {
-    const newErrors: Record<string, string> = {};
-    const name = sanitizeText(formData.name);
-    const phone = formData.phone.trim();
-    const email = formData.email.trim();
-    const ageVal = formData.age ? parseInt(formData.age) : null;
-    const ratingVal = formData.rating ? parseInt(formData.rating) : null;
-
-    if (!name) newErrors.name = 'Student name is required';
-    else if (name.length > 80) newErrors.name = 'Name must be under 80 characters';
-
-    if (!phone) newErrors.phone = 'Phone number is required';
-    else if (!/^\+?[\d\s\-()]{10,15}$/.test(phone)) newErrors.phone = 'Enter a valid 10–15 digit phone number';
-
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) newErrors.email = 'Enter a valid email address';
-    if (email && email.length > 120) newErrors.email = 'Email must be under 120 characters';
-
-    if (ageVal !== null && (ageVal < 3 || ageVal > 120)) newErrors.age = 'Age must be between 3 and 120';
-
-    if (!VALID_LEVELS.includes(formData.level)) newErrors.level = 'Invalid level selection';
-
-    if (ratingVal !== null && (ratingVal < 100 || ratingVal > 3500)) newErrors.rating = 'Rating must be between 100 and 3500';
-
-    if (formData.lichess_username && !/^[a-zA-Z0-9_-]{2,20}$/.test(formData.lichess_username)) {
-      newErrors.lichess_username = 'Invalid Lichess username (2–20 alphanumeric chars)';
-    }
-
-    if (formData.fide_id && !/^\d{1,8}$/.test(formData.fide_id)) {
-      newErrors.fide_id = 'FIDE ID must be 1–8 digits only';
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+  const handleClose = () => {
+    if (isPage) navigate('/students');
+    else onClose();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    if (!formData.firstName.trim() || !formData.lastName.trim()) {
+      toast('First and Last name are required.', 'error');
+      return;
+    }
+    if (!formData.phone.trim()) {
+      toast('Phone number is required.', 'error');
+      return;
+    }
+    if (!formData.useEmailLink && formData.password !== formData.confirmPassword) {
+      toast('Passwords do not match.', 'error');
+      return;
+    }
 
+    setIsSubmitting(true);
     try {
-      setIsSubmitting(true);
+      const fullName = [formData.firstName, formData.middleName, formData.lastName].filter(Boolean).join(' ');
+      const fullPhone = `${formData.phoneCode}${formData.phone.replace(/\D/g, '')}`;
+
       await fetchWithAuth('/students', {
         method: 'POST',
         body: JSON.stringify({
-          name: sanitizeText(formData.name),
-          parent_name: sanitizeText(formData.parent_name),
-          phone: formData.phone.trim(),
+          name: fullName,
+          parent_name: 'Parent',
+          phone: fullPhone,
           email: formData.email.trim().toLowerCase() || undefined,
-          age: formData.age ? parseInt(formData.age) : null,
-          level: formData.level,
-          rating: formData.rating ? parseInt(formData.rating) : 800,
-          lichess_username: formData.lichess_username.trim() || undefined,
-          fide_id: formData.fide_id.trim() || undefined,
-          batch_id: formData.batch_id || null,
-          coach_id: formData.coach_id || null,
-          branch_id: formData.branch_id || null,
-          scholarship_amount: formData.scholarship_amount ? parseFloat(formData.scholarship_amount) : 0,
-          discount_type: formData.discount_type
+          age: 10,
+          level: 'Beginner',
+          rating: 800,
+          username: formData.username || undefined,
+          password: !formData.useEmailLink ? formData.password : undefined,
+          is_active: formData.isActive,
+          address: {
+            line1: formData.addressLine1,
+            line2: formData.addressLine2,
+            country: formData.country,
+            province: formData.province,
+            city: formData.city,
+            postcode: formData.postcode,
+            lat: formData.latitude,
+            lng: formData.longitude
+          }
         })
       });
+
+      toast('Student created successfully!', 'success');
       onSuccess();
-      onClose();
+      handleClose();
     } catch (err: unknown) {
-      setErrors({ submit: err instanceof Error ? err.message : 'Failed to add student' });
+      toast(err instanceof Error ? err.message : 'Failed to create student.', 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-    if (errors[field]) setErrors(prev => { const n = { ...prev }; delete n[field]; return n; });
-  };
-
-  const containerClass = isPage
-    ? "relative w-full max-w-2xl bg-white rounded-[2.5rem] shadow-sm flex flex-col border border-slate-200 overflow-hidden mx-auto my-4"
-    : "relative w-full max-w-lg bg-white rounded-t-[2.5rem] sm:rounded-[2.5rem] shadow-2xl flex flex-col h-[90vh] sm:h-auto sm:max-h-[90vh] animate-in slide-in-from-bottom sm:zoom-in-95 duration-300 overflow-hidden border border-slate-100 mt-auto sm:mt-0";
-
-  const formContentClass = isPage
-    ? "p-6 sm:p-8 space-y-5 bg-white"
-    : "p-6 sm:p-8 space-y-5 overflow-y-auto flex-1 custom-scrollbar bg-white";
-
   const formMarkup = (
-    <div className={containerClass}>
-      {/* Header */}
-      <div className="flex justify-between items-center px-8 sm:px-10 py-6 sm:py-8 bg-slate-900 text-white shrink-0">
-        <div>
-          <h2 className="text-xl font-bold italic uppercase tracking-tight">Add Student</h2>
-          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em] mt-1">New Enrollment</p>
-        </div>
-        <button type="button" onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors"><X size={24} /></button>
+    <div className="space-y-6 pb-16 font-sans max-w-6xl mx-auto">
+      {/* Top Back Button matching Screenshot 1 */}
+      <motion.button
+        whileHover={{ x: -3 }}
+        whileTap={{ scale: 0.95 }}
+        type="button"
+        onClick={handleClose}
+        className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl font-bold text-xs text-slate-700 shadow-sm transition-all cursor-pointer"
+      >
+        <ChevronLeft size={16} /> Back
+      </motion.button>
+
+      {/* Header Card matching Screenshot 1 */}
+      <div className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm border-t-4 border-t-purple-600">
+        <h1 className="text-3xl font-extrabold text-purple-600 tracking-tight">Add Student</h1>
+        <p className="text-xs font-semibold text-slate-500 mt-2">
+          Capture student information, access details, and address data in one clean workflow.
+        </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-        <div className={formContentClass} {...(!isPage ? { 'data-lenis-prevent': true } : {})}>
-          {errors.submit && (
-            <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold flex items-center">
-              <AlertCircle size={18} className="mr-3 shrink-0" /> {errors.submit}
+      <form onSubmit={handleSubmit} className="space-y-6">
+        {/* ── Personal Info Card matching Screenshot 1 ── */}
+        <div className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">
+                First Name <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="First Name *"
+                value={formData.firstName}
+                onChange={e => handleChange('firstName', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all placeholder:text-slate-400"
+              />
             </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Student Name <span className="text-rose-400">*</span></label>
-              <input type="text" maxLength={80}
-                className={`w-full px-4 py-3.5 bg-slate-50 border ${errors.name ? 'border-rose-500/60' : 'border-slate-100'} rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all`}
-                placeholder="Aryan Sharma" value={formData.name} onChange={e => handleChange('name', e.target.value)} />
-              {errors.name && <p className="text-[10px] text-rose-400 font-semibold uppercase tracking-widest ml-1">{errors.name}</p>}
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">Middle Name</label>
+              <input
+                type="text"
+                placeholder="Middle Name"
+                value={formData.middleName}
+                onChange={e => handleChange('middleName', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all placeholder:text-slate-400"
+              />
             </div>
-            <div className="space-y-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Age</label>
-              <input type="number" min={3} max={120}
-                className={`w-full px-4 py-3.5 bg-slate-50 border ${errors.age ? 'border-rose-500/60' : 'border-slate-100'} rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all`}
-                placeholder="10" value={formData.age} onChange={e => handleChange('age', e.target.value)} />
-              {errors.age && <p className="text-[10px] text-rose-400 font-bold uppercase tracking-widest ml-1">{errors.age}</p>}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Parent Name</label>
-            <input type="text" maxLength={80}
-              className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 placeholder:text-slate-400 transition-all"
-              placeholder="Parent's Name" value={formData.parent_name} onChange={e => handleChange('parent_name', e.target.value)} />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Phone / WhatsApp <span className="text-rose-400">*</span></label>
-              <input type="tel" maxLength={15}
-                className={`w-full px-4 py-3.5 bg-slate-50 border ${errors.phone ? 'border-rose-500/60' : 'border-slate-100'} rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 placeholder:text-slate-400 transition-all`}
-                placeholder="Phone number" value={formData.phone} onChange={e => handleChange('phone', e.target.value)} />
-              {errors.phone && <p className="text-[10px] text-rose-400 font-bold uppercase tracking-widest ml-1">{errors.phone}</p>}
-            </div>
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Lichess Username</label>
-              <input type="text" maxLength={20}
-                className={`w-full px-4 py-3.5 bg-slate-50 border ${errors.lichess_username ? 'border-rose-500/60' : 'border-slate-100'} rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 placeholder:text-slate-400 transition-all`}
-                placeholder="MagnusCarlsen" value={formData.lichess_username} onChange={e => handleChange('lichess_username', e.target.value)} />
-              {errors.lichess_username && <p className="text-[10px] text-rose-400 font-bold uppercase tracking-widest ml-1">{errors.lichess_username}</p>}
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">
+                Last Name <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="Last Name *"
+                value={formData.lastName}
+                onChange={e => handleChange('lastName', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all placeholder:text-slate-400"
+              />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">FIDE ID</label>
-              <input type="text" maxLength={8} inputMode="numeric"
-                className={`w-full px-4 py-3.5 bg-slate-50 border ${errors.fide_id ? 'border-rose-500/60' : 'border-slate-100'} rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 placeholder:text-slate-400 transition-all`}
-                placeholder="e.g. 1503014" value={formData.fide_id} onChange={e => handleChange('fide_id', e.target.value.replace(/\D/g, ''))} />
-              {errors.fide_id && <p className="text-[10px] text-rose-400 font-bold uppercase tracking-widest ml-1">{errors.fide_id}</p>}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">Date of Birth</label>
+              <input
+                type="text"
+                placeholder="DD/MM/YYYY"
+                value={formData.dob}
+                onChange={e => handleChange('dob', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all placeholder:text-slate-400"
+              />
             </div>
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">FIDE Rating</label>
-              <input type="number" min={100} max={3500}
-                className={`w-full px-4 py-3.5 bg-slate-50 border ${errors.rating ? 'border-rose-500/60' : 'border-slate-100'} rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 transition-all`}
-                placeholder="800" value={formData.rating} onChange={e => handleChange('rating', e.target.value)} />
-              {errors.rating && <p className="text-[10px] text-rose-400 font-bold uppercase tracking-widest ml-1">{errors.rating}</p>}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Select Batch</label>
-              <select className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 transition-all appearance-none"
-                value={formData.batch_id} onChange={e => handleChange('batch_id', e.target.value)}>
-                <option value="">No Batch</option>
-                {batches.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Select Coach</label>
-              <select className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 transition-all appearance-none"
-                value={formData.coach_id} onChange={e => handleChange('coach_id', e.target.value)}>
-                <option value="">No Coach</option>
-                {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Select Branch</label>
-            <select className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 transition-all appearance-none"
-              value={formData.branch_id} onChange={e => handleChange('branch_id', e.target.value)}>
-              <option value="">No Branch</option>
-              {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </div>
-
-          <div className="p-4 bg-blue-50/50 rounded-2xl border border-blue-100/50 space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest ml-1">Fees Discount</label>
-                <input type="number" min={0}
-                  className="w-full px-4 py-3 bg-white border border-blue-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 placeholder:text-slate-400 transition-all"
-                  placeholder="0.00" value={formData.scholarship_amount} onChange={e => handleChange('scholarship_amount', e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-blue-600 uppercase tracking-widest ml-1">Type</label>
-                <select className="w-full px-4 py-3 bg-white border border-blue-100 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none text-sm font-bold text-slate-900 transition-all appearance-none"
-                  value={formData.discount_type} onChange={e => handleChange('discount_type', e.target.value)}>
-                  <option value="NONE">None</option>
-                  <option value="PERCENTAGE">%</option>
-                  <option value="FIXED">₹</option>
-                  <option value="SCHOLARSHIP">Full</option>
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">
+                Gender <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <select
+                  value={formData.gender}
+                  onChange={e => handleChange('gender', e.target.value)}
+                  className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all text-slate-800 appearance-none cursor-pointer"
+                >
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
                 </select>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                  <ChevronDown size={16} />
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="p-6 sm:p-8 flex flex-col sm:flex-row justify-end gap-3 border-t border-slate-100 shrink-0 bg-white">
-          <button type="button" onClick={onClose} className="w-full sm:w-auto px-6 py-4 sm:py-3.5 text-[11px] font-semibold text-slate-400 uppercase tracking-widest hover:text-slate-600 hover:bg-slate-50 rounded-2xl transition-all focus:ring-4 focus:ring-slate-50 outline-none">Cancel</button>
-          <button type="submit" disabled={isSubmitting} className="w-full sm:w-auto px-8 py-4 sm:py-3.5 bg-blue-600 text-white text-[11px] font-semibold uppercase tracking-widest rounded-2xl hover:bg-blue-500 active:scale-95 transition-all shadow-xl shadow-blue-900/10 disabled:opacity-50 focus:ring-4 focus:ring-blue-600/10 outline-none flex items-center justify-center min-w-[120px]">
-            {isSubmitting ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Save Student'}
-          </button>
+        {/* ── Credentials & Contact Card matching Screenshot 2 ── */}
+        <div className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm space-y-6">
+          <div className="space-y-2">
+            <label className="block text-xs font-extrabold text-slate-700">
+              Login Username <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              placeholder=""
+              value={formData.username}
+              onChange={e => handleChange('username', e.target.value)}
+              className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-extrabold text-slate-700">
+              Email Address <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="email"
+              required
+              placeholder=""
+              value={formData.email}
+              onChange={e => handleChange('email', e.target.value)}
+              className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+            {/* Phone Number */}
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">
+                Phone Number <span className="text-rose-500">*</span>
+              </label>
+              <div className="flex gap-3">
+                <div className="relative w-28 shrink-0">
+                  <select
+                    value={formData.phoneCode}
+                    onChange={e => handleChange('phoneCode', e.target.value)}
+                    className="w-full px-4 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all appearance-none cursor-pointer"
+                  >
+                    <option value="+91">+91</option>
+                    <option value="+1">+1</option>
+                    <option value="+44">+44</option>
+                    <option value="+971">+971</option>
+                  </select>
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                    <ChevronDown size={14} />
+                  </div>
+                </div>
+                <input
+                  type="tel"
+                  required
+                  placeholder="9876543210"
+                  value={formData.phone}
+                  onChange={e => handleChange('phone', e.target.value)}
+                  className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all placeholder:text-slate-300 font-mono"
+                />
+              </div>
+            </div>
+
+            {/* Account Active Card */}
+            <div
+              onClick={() => handleChange('isActive', !formData.isActive)}
+              className="bg-white border border-slate-200 rounded-2xl p-5 flex items-center justify-between cursor-pointer hover:border-slate-300 transition-all"
+            >
+              <div>
+                <p className="text-sm font-extrabold text-slate-900">Account Active</p>
+                <p className="text-xs font-semibold text-slate-400 mt-1">
+                  Archived students stay in history and can be reactivated later.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={formData.isActive}
+                onChange={() => {}}
+                className="w-5 h-5 accent-blue-600 rounded cursor-pointer shrink-0 ml-4"
+              />
+            </div>
+          </div>
+
+          {/* ROLES section matching Screenshot 2 */}
+          <div className="space-y-3 pt-2">
+            <p className="text-[11px] font-extrabold text-slate-400 uppercase tracking-widest">ROLES</p>
+            <div className="flex flex-wrap gap-3">
+              {['ADMIN', 'MANAGER', 'COACH', 'STUDENT'].map(r => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => handleChange('role', r)}
+                  className={`px-6 py-2.5 rounded-full text-xs font-extrabold tracking-wider transition-all cursor-pointer ${
+                    formData.role === r
+                      ? 'bg-purple-600 text-white shadow-md shadow-purple-500/20'
+                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Email Sign-in Link Checkbox matching Screenshot 2 */}
+          <div className="flex items-center gap-3 pt-2">
+            <input
+              type="checkbox"
+              id="emailLink"
+              checked={formData.useEmailLink}
+              onChange={e => handleChange('useEmailLink', e.target.checked)}
+              className="w-4 h-4 accent-blue-600 rounded cursor-pointer"
+            />
+            <label htmlFor="emailLink" className="text-xs font-semibold text-slate-700 cursor-pointer">
+              Email sign-in link (they set their own password)
+            </label>
+          </div>
+        </div>
+
+        {/* ── Password Fields Card matching Screenshot 3 (if sign-in link unchecked) ── */}
+        {!formData.useEmailLink && (
+          <div className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm space-y-6">
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">
+                Login Password <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="password"
+                required
+                value={formData.password}
+                onChange={e => handleChange('password', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">
+                Confirm Login Password <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="password"
+                required
+                value={formData.confirmPassword}
+                onChange={e => handleChange('confirmPassword', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* ── ADDRESS Section Card matching Screenshots 3 & 4 ── */}
+        <div className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm space-y-6">
+          <p className="text-sm font-extrabold text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-3">
+            ADDRESS
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">Address Line 1</label>
+              <input
+                type="text"
+                placeholder="e.g. 42, MG Road"
+                value={formData.addressLine1}
+                onChange={e => handleChange('addressLine1', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all placeholder:text-slate-400"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">Address Line 2</label>
+              <input
+                type="text"
+                placeholder="Flat / Floor / Building (optional)"
+                value={formData.addressLine2}
+                onChange={e => handleChange('addressLine2', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all placeholder:text-slate-400"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">Country</label>
+              <input
+                type="text"
+                value={formData.country}
+                onChange={e => handleChange('country', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all text-slate-800"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">Province / Region</label>
+              <div className="relative">
+                <select
+                  value={formData.province}
+                  onChange={e => handleChange('province', e.target.value)}
+                  className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all text-slate-800 appearance-none cursor-pointer"
+                >
+                  <option value="">Select Province / Region</option>
+                  <option value="Maharashtra">Maharashtra</option>
+                  <option value="Karnataka">Karnataka</option>
+                  <option value="Delhi">Delhi</option>
+                  <option value="Tamil Nadu">Tamil Nadu</option>
+                </select>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                  <ChevronDown size={16} />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">City / Municipality</label>
+              <div className="relative">
+                <select
+                  value={formData.city}
+                  onChange={e => handleChange('city', e.target.value)}
+                  className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all text-slate-800 appearance-none cursor-pointer"
+                >
+                  <option value="">Select Province / Region first</option>
+                  <option value="Mumbai">Mumbai</option>
+                  <option value="Bengaluru">Bengaluru</option>
+                  <option value="Pune">Pune</option>
+                  <option value="Delhi">Delhi</option>
+                </select>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                  <ChevronDown size={16} />
+                </div>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">Postcode</label>
+              <input
+                type="text"
+                placeholder="e.g. 560001"
+                value={formData.postcode}
+                onChange={e => handleChange('postcode', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all placeholder:text-slate-400"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">Latitude (optional)</label>
+              <input
+                type="text"
+                placeholder=""
+                value={formData.latitude}
+                onChange={e => handleChange('latitude', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="block text-xs font-extrabold text-slate-700">Longitude (optional)</label>
+              <input
+                type="text"
+                placeholder=""
+                value={formData.longitude}
+                onChange={e => handleChange('longitude', e.target.value)}
+                className="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-semibold outline-none focus:ring-4 focus:ring-purple-500/10 focus:border-purple-300 transition-all"
+              />
+            </div>
+          </div>
+
+          <p className="text-xs font-semibold text-slate-500 pt-2">
+            If you enter any address field, please fill at least <span className="font-extrabold text-slate-700">Country</span> and <span className="font-extrabold text-slate-700">City</span>. Postcode, Province, and Lat/Lng are optional.
+          </p>
+        </div>
+
+        {/* Action Button matching Screenshot 4 */}
+        <div className="flex justify-end pt-2">
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            type="submit"
+            disabled={isSubmitting}
+            className="px-8 py-3.5 bg-purple-600 text-white rounded-2xl font-extrabold text-xs shadow-lg shadow-purple-500/20 hover:bg-purple-700 disabled:opacity-50 transition-all cursor-pointer"
+          >
+            {isSubmitting ? 'Creating...' : 'Create Student'}
+          </motion.button>
         </div>
       </form>
     </div>
   );
 
-  if (isPage) {
-    return formMarkup;
-  }
+  if (isPage) return formMarkup;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 animate-in fade-in duration-300">
-      {/* Backdrop */}
-      <div 
-        className="absolute inset-0 bg-slate-900/60 backdrop-blur-md"
-        onClick={onClose}
-      />
-
-      {/* Modal Container */}
-      {formMarkup}
-
-      <style>{`
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.05); border-radius: 10px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.1); }
-      `}</style>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs overflow-y-auto">
+      <div className="w-full max-w-5xl my-8">
+        {formMarkup}
+      </div>
     </div>
   );
 };

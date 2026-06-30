@@ -4,6 +4,7 @@ import { triggerDemoWhatsApp, triggerCoachDemoReminder, triggerAutoFollowUp, sen
 import { generateMonthlyReport } from './services/reportGenerationService';
 import { generateAllCoachSlots } from './services/slotGenerationService';
 import { processReminders }      from './services/demoReminderService';
+import { generateSessionsForMonth } from './services/sessionGenerationService';
 import { logCronRun } from './utils/cronLogger';
 import { triggerPaymentReminderWhatsApp } from './utils/whatsapp';
 
@@ -638,6 +639,34 @@ export const initSpeedToLeadCron = () => {
       const errMsg = err instanceof Error ? err.message : String(err);
       console.error('[cron ERROR]: Speed-to-lead check failed:', errMsg);
       await logCronRun('SPEED_TO_LEAD', 'error', 0, errMsg, Date.now() - start);
+    }
+  });
+};
+
+/**
+ * Cron 13: Monthly Session Generation (Runs on the 25th of every month at 2 AM UTC / 7:30 AM IST)
+ * Automatically pre-generates PENDING attendance sessions for all active batches for the next month
+ */
+export const initMonthlySessionGenerationCron = () => {
+  console.log('[cron]: Monthly batch sessions auto-generation scheduled (25th of month 2 AM UTC / 7:30 AM IST)');
+
+  cron.schedule('0 2 25 * *', async () => {
+    const start = Date.now();
+    try {
+      const now = new Date();
+      // Calculate next month (handling year boundary automatically)
+      const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      const targetYearMonth = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}`;
+
+      console.log(`[cron]: Running automatic monthly session generation for ${targetYearMonth}...`);
+      
+      const stats = await generateSessionsForMonth(targetYearMonth);
+      
+      console.log(`[cron]: Session generation complete — created ${stats.sessionsCreated} sessions for ${stats.batchesProcessed} batches.`);
+      await logCronRun('MONTHLY_SESSIONS_GEN', stats.sessionsCreated > 0 ? 'success' : 'no_work', stats.sessionsCreated, undefined, Date.now() - start);
+    } catch (err: any) {
+      console.error('[cron ERROR]: Monthly session generation failed:', err.message);
+      await logCronRun('MONTHLY_SESSIONS_GEN', 'error', 0, err.message, Date.now() - start);
     }
   });
 };

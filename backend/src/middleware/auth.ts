@@ -21,7 +21,7 @@ if (!JWT_SECRET) {
 const userCache = new Map<string, { user: User; expiry: number }>();
 const CACHE_TTL = 30000; // 30 seconds
 
-export type UserRole = 'Owner' | 'Admin' | 'Sales Person' | 'Coach' | 'Parent' | 'super_admin';
+export type UserRole = 'Owner' | 'Admin' | 'Sales Person' | 'Coach' | 'Manager' | 'Student' | 'Parent' | 'super_admin';
 
 const ROLE_DEFAULTS: Record<string, string[]> = {
   'Owner': ['*'],
@@ -29,11 +29,16 @@ const ROLE_DEFAULTS: Record<string, string[]> = {
     'Dashboard', 'Dashboard: AI', 'Dashboard: Stats', 'Dashboard: Revenue', 'Dashboard: Analytics', 'Dashboard: Tasks', 'Dashboard: Operations',
     'Leads', 'Demo Management', 'Automation', 'Messages', 'Students', 'Batches', 'Attendance', 'Homework', 'Coaches', 'Coach Intelligence', 'Staff Members', 'Fees & Payments', 'Academy Plan', 'Syllabus', 'Reports', 'Emergency Logs', 'Extra Sessions', 'Enrollments', 'Managers'
   ],
+  'Manager': [
+    'Dashboard', 'Dashboard: Stats', 'Dashboard: Operations', 'Dashboard: Analytics', 'Dashboard: Tasks',
+    'Branches', 'Levels', 'Batches', 'Coaches', 'Students', 'Fees & Payments', 'Enrollments', 'Sessions', 'Calendar', 'Reports'
+  ],
   'Sales Person': ['Leads', 'Demo Management', 'Messages', 'Automation', 'Dashboard', 'Enrollments', 'Managers'],
   'Coach': [
     'Students', 'Batches', 'Attendance', 'Homework', 'Syllabus', 
     'Extra Sessions', 'Coach Intelligence', 'Availability', 'Enrollments'
   ],
+  'Student': ['Dashboard', 'Sessions', 'Calendar', 'Enrollments', 'Reports', 'Payments', 'Wallet', 'Homework', 'Attendance', 'Syllabus'],
   'Parent': ['Homework', 'Attendance', 'Syllabus']
 };
 

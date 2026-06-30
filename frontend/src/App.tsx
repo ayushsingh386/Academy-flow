@@ -19,8 +19,6 @@ import AddLeadModal from './components/AddLeadModal';
 import ImportLeadsModal from './components/ImportLeadsModal';
 import ScrapeLeadsModal from './components/ScrapeLeadsModal';
 import LeadProfileModal from './components/LeadProfileModal';
-import AddStudentModal from './components/AddStudentModal';
-import ImportStudentsModal from './components/ImportStudentsModal';
 import AddPaymentModal from './components/AddPaymentModal';
 
 
@@ -57,6 +55,7 @@ const CommunicationsPage = lazy(() => import('./pages/CommunicationsPage'));
 const AutomationPage = lazy(() => import('./pages/AutomationPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const ParentPortalPage = lazy(() => import('./pages/ParentPortalPage'));
+const StudentPortal = lazy(() => import('./pages/student/StudentPortal'));
 const AttendanceCheckInPage = lazy(() => import('./pages/AttendanceCheckInPage'));
 const AttendancePage = lazy(() => import('./pages/AttendancePage'));
 const SessionsPage = lazy(() => import('./pages/SessionsPage'));
@@ -76,6 +75,9 @@ const NewBranchPage = lazy(() => import('./pages/NewBranchPage'));
 const LevelsPage = lazy(() => import('./pages/LevelsPage'));
 const NewLevelPage = lazy(() => import('./pages/NewLevelPage'));
 const CallLogPage = lazy(() => import('./pages/CallLogPage'));
+const AtRiskStudentsPage = lazy(() => import('./pages/AtRiskStudentsPage'));
+const AddStudentPage = lazy(() => import('./pages/AddStudentPage'));
+const ImportStudentsPage = lazy(() => import('./pages/ImportStudentsPage'));
 
 // Super Admin Pages
 const SuperAdminLayout = lazy(() => import('./pages/super-admin/SuperAdminLayout'));
@@ -109,15 +111,7 @@ const LeadProfilePage = () => {
   return <LeadProfileModal isOpen={true} onClose={() => navigate('/leads')} leadId={id || ''} isPage={true} />;
 };
 
-const AddStudentPage = () => {
-  const navigate = useNavigate();
-  return <AddStudentModal isOpen={true} onClose={() => navigate('/students')} onSuccess={() => navigate('/students')} isPage={true} />;
-};
 
-const ImportStudentsPage = () => {
-  const navigate = useNavigate();
-  return <ImportStudentsModal isOpen={true} onClose={() => navigate('/students')} onSuccess={() => navigate('/students')} isPage={true} />;
-};
 const AddPaymentPage = () => {
   const navigate = useNavigate();
   return (
@@ -236,10 +230,12 @@ const App: React.FC = () => {
           </Route>
 
           {/* Academy Roles Area */}
-          <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
+          <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach', 'Manager', 'Student', 'Parent']} />}>
             <Route element={<Layout><Outlet /></Layout>}>
               
-              <Route element={<ProtectedRoute requiredPermission="Dashboard" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
+              <Route path="/student" element={<StudentPortal />} />
+
+              <Route element={<ProtectedRoute requiredPermission="Dashboard" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach', 'Manager']} />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
               </Route>
 
@@ -247,18 +243,18 @@ const App: React.FC = () => {
                 <Route path="/staff" element={<Navigate to="/settings?tab=users" replace />} />
               </Route>
               
-              <Route element={<ProtectedRoute requiredPermission="Reports" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Reports" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach', 'Manager']} />}>
                 <Route path="/reports" element={<ReportsPage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Batches" allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Batches" allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person', 'Manager']} />}>
                 <Route path="/batches" element={<BatchesPage />} />
                 <Route path="/batches/add" element={<NewBatchPage />} />
                 <Route path="/batches/:id/edit" element={<NewBatchPage />} />
                 <Route path="/batches/:id" element={<BatchDetailPage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Coaches" allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Coaches" allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person', 'Manager']} />}>
                 <Route path="/coaches" element={<CoachesPage />} />
                 <Route path="/coaches/add" element={<NewCoachPage />} />
                 <Route path="/coaches/:id/edit" element={<NewCoachPage />} />
@@ -274,7 +270,7 @@ const App: React.FC = () => {
               
               <Route path="/settings" element={<SettingsPage />} />
               
-              <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin']} />}>
+              <Route element={<ProtectedRoute allowedRoles={['Owner', 'Admin', 'Manager']} />}>
                 <Route path="/branches" element={<BranchesPage />} />
                 <Route path="/branches/new" element={<NewBranchPage />} />
                 <Route path="/branches/:id/edit" element={<NewBranchPage />} />
@@ -287,7 +283,7 @@ const App: React.FC = () => {
                 <Route path="/subscription" element={<Navigate to="/settings?tab=billing" replace />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Fees & Payments" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Fees & Payments" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach', 'Manager']} />}>
                 <Route path="/payments" element={<PaymentsPage />} />
                 <Route path="/payments/add" element={<AddPaymentPage />} />
                 <Route path="/payments/:id/edit" element={<EditPaymentPage />} />
@@ -297,7 +293,7 @@ const App: React.FC = () => {
                 <Route path="/admin/fee-reminders" element={<FeeRemindersPage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Enrollments" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Enrollments" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach', 'Manager']} />}>
                 <Route path="/enrollments" element={<EnrollmentsPage />} />
                 <Route path="/enrollments/new" element={<NewEnrollmentPage />} />
                 <Route path="/enrollments/:id/edit" element={<NewEnrollmentPage />} />
@@ -307,7 +303,7 @@ const App: React.FC = () => {
                 <Route path="/attendance-monthly" element={<AttendancePage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Sessions" allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Sessions" allowedRoles={['Owner', 'Admin', 'Coach', 'Sales Person', 'Manager']} />}>
                 <Route path="/sessions" element={<SessionsPage />} />
               </Route>
 
@@ -323,8 +319,18 @@ const App: React.FC = () => {
                 <Route path="/emergency-log" element={<EmergencyLogPage />} />
               </Route>
 
-              <Route element={<ProtectedRoute requiredPermission="Students" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
+              <Route element={<ProtectedRoute requiredPermission="Students" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach', 'Manager']} />}>
                 <Route path="/students" element={<StudentsPage />} />
+                <Route path="/coach/students" element={<StudentsPage />} />
+                <Route path="/coach" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/coach/dashboard" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/coach/levels" element={<Navigate to="/levels" replace />} />
+                <Route path="/coach/sessions" element={<Navigate to="/sessions" replace />} />
+                <Route path="/coach/calendar" element={<Navigate to="/attendance-monthly" replace />} />
+                <Route path="/coach/enrollments" element={<Navigate to="/enrollments" replace />} />
+                <Route path="/coach/reports" element={<Navigate to="/reports" replace />} />
+                <Route path="/coach/faq" element={<Navigate to="/settings" replace />} />
+                <Route path="/students/at-risk" element={<AtRiskStudentsPage />} />
                 <Route path="/students/add" element={<AddStudentPage />} />
                 <Route path="/students/import" element={<ImportStudentsPage />} />
                 <Route path="/students/:id" element={<StudentProfile />} />

@@ -64,7 +64,8 @@ import {
   initExtraSessionReminderCron, 
   initMonthlyReportCron, 
   initSlotGenerationCron,
-  initSpeedToLeadCron
+  initSpeedToLeadCron,
+  initMonthlySessionGenerationCron
 } from './cron';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -223,6 +224,7 @@ initHomeworkAlertCron();
 initExtraSessionReminderCron();
 initMonthlyReportCron();
 initSlotGenerationCron();
+initMonthlySessionGenerationCron();
 startAnalyticsCron();
 startAutomationProcessor();
 setupAutomationJobs();

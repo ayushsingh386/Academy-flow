@@ -57,34 +57,77 @@ router.get('/', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res:
     if (req.role === 'Coach' && req.user) {
       const { data: staffData } = await req.supabase!
         .from('staff')
-        .select('username')
+        .select('username, email')
         .eq('id', req.user.id)
         .maybeSingle();
 
       const username = staffData?.username || req.user.username || (req.user as any).email?.split('@')[0];
+      const userEmail = staffData?.email || req.user.email;
+      
+      let coach: { id: string } | null = null;
       if (username) {
-        const { data: coach } = await req.supabase!
+        const { data } = await req.supabase!
           .from('coaches')
           .select('id')
           .match({ username, academy_id: academyId })
           .maybeSingle();
-        if (coach) {
-          const { data: coachBatches } = await req.supabase!
-            .from('batches')
-            .select('id')
-            .eq('coach_id', coach.id);
-          const batchIds = (coachBatches || []).map(b => b.id);
-          
-          if (batchIds.length > 0) {
-            query = query.or(`coach_id.eq.${coach.id},batch_id.in.(${batchIds.join(',')})`);
-          } else {
-            query = query.eq('coach_id', coach.id);
-          }
+        coach = data;
+      }
+      if (!coach && userEmail) {
+        const { data } = await req.supabase!
+          .from('coaches')
+          .select('id')
+          .match({ email: userEmail, academy_id: academyId })
+          .maybeSingle();
+        coach = data;
+      }
+
+      if (coach) {
+        const { data: coachBatches } = await req.supabase!
+          .from('batches')
+          .select('id')
+          .eq('coach_id', coach.id);
+        const batchIds = (coachBatches || []).map(b => b.id);
+        
+        if (batchIds.length > 0) {
+          query = query.or(`coach_id.eq.${coach.id},batch_id.in.(${batchIds.join(',')})`);
         } else {
-          return sendSuccess(res, [], 'No students found for this coach');
+          query = query.eq('coach_id', coach.id);
         }
       } else {
         return sendSuccess(res, [], 'No students found for this coach');
+      }
+    }
+
+    if (req.role === 'Manager' && req.user) {
+      const { data: allBranches } = await req.supabase!
+        .from('branches')
+        .select('id, address')
+        .eq('academy_id', academyId);
+      
+      const managerBranchIds = (allBranches || []).filter((b: any) => {
+        if (!b.address) return false;
+        try {
+          const addr = typeof b.address === 'string' ? JSON.parse(b.address) : b.address;
+          return addr.manager_id === req.user.id;
+        } catch { return false; }
+      }).map((b: any) => b.id);
+
+      if (managerBranchIds.length === 0) {
+        return sendSuccess(res, [], 'No students found for this manager');
+      }
+
+      const { data: managerBatches } = await req.supabase!
+        .from('batches')
+        .select('id')
+        .in('branch_id', managerBranchIds);
+      
+      const batchIds = (managerBatches || []).map(b => b.id);
+
+      if (batchIds.length > 0) {
+        query = query.or(`branch_id.in.(${managerBranchIds.join(',')}),batch_id.in.(${batchIds.join(',')})`);
+      } else {
+        query = query.in('branch_id', managerBranchIds);
       }
     }
 
@@ -111,34 +154,77 @@ router.get('/archived', requireAuth, cacheMiddleware(300), async (req: AuthReque
     if (req.role === 'Coach' && req.user) {
       const { data: staffData } = await req.supabase!
         .from('staff')
-        .select('username')
+        .select('username, email')
         .eq('id', req.user.id)
         .maybeSingle();
 
       const username = staffData?.username || req.user.username || (req.user as any).email?.split('@')[0];
+      const userEmail = staffData?.email || req.user.email;
+
+      let coach: { id: string } | null = null;
       if (username) {
-        const { data: coach } = await req.supabase!
+        const { data } = await req.supabase!
           .from('coaches')
           .select('id')
           .match({ username, academy_id: academyId })
           .maybeSingle();
-        if (coach) {
-          const { data: coachBatches } = await req.supabase!
-            .from('batches')
-            .select('id')
-            .eq('coach_id', coach.id);
-          const batchIds = (coachBatches || []).map(b => b.id);
-          
-          if (batchIds.length > 0) {
-            query = query.or(`coach_id.eq.${coach.id},batch_id.in.(${batchIds.join(',')})`);
-          } else {
-            query = query.eq('coach_id', coach.id);
-          }
+        coach = data;
+      }
+      if (!coach && userEmail) {
+        const { data } = await req.supabase!
+          .from('coaches')
+          .select('id')
+          .match({ email: userEmail, academy_id: academyId })
+          .maybeSingle();
+        coach = data;
+      }
+
+      if (coach) {
+        const { data: coachBatches } = await req.supabase!
+          .from('batches')
+          .select('id')
+          .eq('coach_id', coach.id);
+        const batchIds = (coachBatches || []).map(b => b.id);
+        
+        if (batchIds.length > 0) {
+          query = query.or(`coach_id.eq.${coach.id},batch_id.in.(${batchIds.join(',')})`);
         } else {
-          return sendSuccess(res, [], 'No students found for this coach');
+          query = query.eq('coach_id', coach.id);
         }
       } else {
         return sendSuccess(res, [], 'No students found for this coach');
+      }
+    }
+
+    if (req.role === 'Manager' && req.user) {
+      const { data: allBranches } = await req.supabase!
+        .from('branches')
+        .select('id, address')
+        .eq('academy_id', academyId);
+      
+      const managerBranchIds = (allBranches || []).filter((b: any) => {
+        if (!b.address) return false;
+        try {
+          const addr = typeof b.address === 'string' ? JSON.parse(b.address) : b.address;
+          return addr.manager_id === req.user.id;
+        } catch { return false; }
+      }).map((b: any) => b.id);
+
+      if (managerBranchIds.length === 0) {
+        return sendSuccess(res, [], 'No students found for this manager');
+      }
+
+      const { data: managerBatches } = await req.supabase!
+        .from('batches')
+        .select('id')
+        .in('branch_id', managerBranchIds);
+      
+      const batchIds = (managerBatches || []).map(b => b.id);
+
+      if (batchIds.length > 0) {
+        query = query.or(`branch_id.in.(${managerBranchIds.join(',')}),batch_id.in.(${batchIds.join(',')})`);
+      } else {
+        query = query.in('branch_id', managerBranchIds);
       }
     }
 

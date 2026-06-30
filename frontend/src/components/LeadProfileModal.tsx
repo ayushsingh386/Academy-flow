@@ -68,6 +68,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
             : a.activity_type === 'CALL' ? 'Call'
             : a.activity_type === 'WHATSAPP_SENT' ? 'WhatsApp'
             : a.activity_type === 'CALLBACK_SCHEDULED' ? 'Callback'
+            : (a.activity_type === 'STAGE_CHANGE' || a.activity_type === 'STAGE_CHANGED') ? 'Status Change'
             : 'Activity',
           details: a.content,
           timestamp: a.created_at

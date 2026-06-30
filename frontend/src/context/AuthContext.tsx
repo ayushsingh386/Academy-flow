@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 import type { User } from '@supabase/supabase-js';
 
-export type Role = 'Owner' | 'Admin' | 'Sales Person' | 'Coach' | 'Parent' | 'super_admin';
+export type Role = 'Owner' | 'Admin' | 'Sales Person' | 'Coach' | 'Manager' | 'Student' | 'Parent' | 'super_admin';
 
 
 export interface AcademyInfo {

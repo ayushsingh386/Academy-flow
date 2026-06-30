@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { supabase as supabaseAdmin } from '../config/supabase';
 import { AuthRequest, requireAuth } from '../middleware/auth';
 import { sendSuccess, sendError } from '../utils/response';
+import { generateSessionsForMonth } from '../services/sessionGenerationService';
 
 const router = Router();
 
@@ -311,6 +312,35 @@ router.post('/pin-checkin', async (req: Request, res: Response) => {
     }, 'Check-in successful! Your attendance has been recorded.');
   } catch (err: unknown) {
     sendError(res, err instanceof Error ? err.message : 'Check-in failed', 500);
+  }
+});
+
+// ─── POST manually generate monthly sessions for active batches ───────────
+router.post('/generate-monthly', requireAuth, async (req: AuthRequest, res: Response) => {
+  try {
+    const { academyId } = req;
+    
+    if (req.role !== 'Owner' && req.role !== 'Admin') {
+      return sendError(res, 'Unauthorized to trigger manual session generation', 403);
+    }
+
+    let { month } = req.body as { month?: string };
+
+    if (!month) {
+      // Default to next month
+      const now = new Date();
+      const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      month = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return sendError(res, 'Invalid month format (must be YYYY-MM)', 400);
+    }
+
+    const stats = await generateSessionsForMonth(month, academyId);
+    sendSuccess(res, stats, `Successfully generated ${stats.sessionsCreated} sessions for ${month}`);
+  } catch (err: unknown) {
+    sendError(res, err instanceof Error ? err.message : 'Failed to generate sessions', 500);
   }
 });
 

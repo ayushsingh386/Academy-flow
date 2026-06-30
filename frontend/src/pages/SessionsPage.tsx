@@ -88,8 +88,9 @@ const STATUS_BADGE: Record<string, string> = {
 // ── Main Component ──────────────────────────────────────────────────────────
 
 const SessionsPage: React.FC = () => {
-  const { academy } = useAuth();
+  const { academy, role } = useAuth();
   const { toast } = useToast();
+  const [generatingMonthly, setGeneratingMonthly] = useState(false);
 
   // Data lists
   const [sessions, setSessions]   = useState<UnifiedSession[]>([]);
@@ -701,6 +702,22 @@ const SessionsPage: React.FC = () => {
     } finally { setSubmitting(false); }
   };
 
+  const handleGenerateMonthly = async () => {
+    if (!window.confirm("Pre-generate all class sessions for the next calendar month?")) return;
+    setGeneratingMonthly(true);
+    try {
+      const res = await fetchWithAuth<{ sessionsCreated: number }>('/attendance-sessions/generate-monthly', {
+        method: 'POST',
+      });
+      toast(`Successfully generated ${res.sessionsCreated || 0} sessions for next month!`, 'success');
+      loadSessionsList();
+    } catch (err: any) {
+      toast(err.message || 'Failed to generate sessions', 'error');
+    } finally {
+      setGeneratingMonthly(false);
+    }
+  };
+
   // ── Edit Session Submit ──────────────────────────────────────────────────
 
   const handleEditSession = async (e: React.FormEvent) => {
@@ -1145,6 +1162,20 @@ const SessionsPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 shrink-0 relative z-10">
+          {(role === 'Owner' || role === 'Admin') && (
+            <button
+              onClick={handleGenerateMonthly}
+              disabled={generatingMonthly}
+              className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white rounded-full font-semibold text-sm transition-all shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer"
+            >
+              {generatingMonthly ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <RefreshCw size={16} />
+              )}
+              Generate Next Month's Sessions
+            </button>
+          )}
           <button
             onClick={openWalkinModal}
             className="flex items-center gap-2 px-6 py-2.5 bg-[#0097a7] hover:bg-[#00838f] text-white rounded-full font-semibold text-sm transition-all shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer"

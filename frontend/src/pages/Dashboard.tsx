@@ -133,7 +133,7 @@ const SubscriptionBanner: React.FC = () => {
 const DashboardPage = () => {
   const { role, academy, permissions } = useAuth();
   const hasPermission = (p: string) => {
-    if (role === 'Owner') return true;
+    if (role === 'Owner' || role === 'Admin' || role === 'Manager') return true;
     if (!permissions || permissions.length === 0) return false;
     if (permissions.includes('*')) return true;
     if (permissions.includes(p)) return true;
@@ -157,6 +157,7 @@ const DashboardPage = () => {
     pendingFollowUps: number; openEmergencies: number;
     extraSessionsUpcoming: number;
     coachesCount: number; batchesCount: number;
+    atRiskCount?: number;
   } | null>(null);
 
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
@@ -164,13 +165,14 @@ const DashboardPage = () => {
 
   const loadERP = useCallback(async () => {
     try {
-      const [demos, followUps, emergencies, sessions, coaches, batches] = await Promise.all([
+      const [demos, followUps, emergencies, sessions, coaches, batches, atRisk] = await Promise.all([
         fetchWithAuth('/demos').catch(() => []),
         fetchWithAuth('/follow-ups?status=pending').catch(() => []),
         fetchWithAuth('/emergency-logs/open-count').catch(() => ({ count: 0 })),
         fetchWithAuth('/extra-sessions?status=SCHEDULED').catch(() => []),
         fetchWithAuth('/coaches').catch(() => []),
         fetchWithAuth('/batches').catch(() => []),
+        fetchWithAuth('/students/at-risk').catch(() => null),
       ]);
       const demoArr: { status: string }[] = Array.isArray(demos) ? demos : [];
       setErpStats({
@@ -181,6 +183,7 @@ const DashboardPage = () => {
         extraSessionsUpcoming: Array.isArray(sessions) ? sessions.length : 0,
         coachesCount: Array.isArray(coaches) ? coaches.length : 0,
         batchesCount: Array.isArray(batches) ? batches.length : 0,
+        atRiskCount: atRisk?.atRiskStudents ? atRisk.atRiskStudents.length : 0,
       });
     } catch { /* ignore */ }
   }, []);
@@ -209,7 +212,7 @@ const DashboardPage = () => {
       { title: 'Total Students',     value: dbStats?.studentCount ?? '0',    change: '+0%', isPositive: true,  icon: GraduationCap, color: 'bg-blue-500',    lightColor: 'bg-blue-50', path: '/students' },
       { title: 'Active Branches',    value: erpStats?.batchesCount ?? '0',   change: '+0%', isPositive: true,  icon: Building2,     color: 'bg-emerald-500', lightColor: 'bg-emerald-50', path: '/batches' },
       { title: 'Active Coaches',     value: erpStats?.coachesCount ?? '0',   change: '+0%', isPositive: true,  icon: Users,         color: 'bg-amber-500',   lightColor: 'bg-amber-50', path: '/coaches' },
-      { title: 'At-Risk Students',   value: erpStats?.openEmergencies ?? '0',change: '+0%', isPositive: false, icon: AlertTriangle, color: 'bg-red-500',     lightColor: 'bg-red-50', path: '/emergency-log' },
+      { title: 'At-Risk Students',   value: erpStats?.atRiskCount ?? '0',    change: '+0%', isPositive: false, icon: AlertTriangle, color: 'bg-red-500',     lightColor: 'bg-red-50', path: '/students/at-risk' },
       { title: 'Active Enrollments', value: dbStats?.studentCount ?? '0',    change: '+0%', isPositive: true,  icon: FileText,      color: 'bg-purple-500',  lightColor: 'bg-purple-50', path: '/enrollments' },
     ] : []),
   ];

@@ -120,7 +120,7 @@ router.get('/', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res:
 
     const dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dayOfWeek];
 
-    const enrichedCoaches = (coaches || []).map(coach => {
+    let enrichedCoaches = (coaches || []).map(coach => {
       // Respect manual status if set to something restrictive
       let currentStatus = coach.availability_status || 'Available';
       
@@ -165,6 +165,35 @@ router.get('/', requireAuth, cacheMiddleware(300), async (req: AuthRequest, res:
       
       return { ...coach, availability_status: currentStatus, role };
     });
+
+    if (req.role === 'Manager' && req.user) {
+      const { data: allBranches } = await req.supabase!
+        .from('branches')
+        .select('id, address')
+        .eq('academy_id', academyId);
+      
+      const managerBranchIds = (allBranches || []).filter((b: any) => {
+        if (!b.address) return false;
+        try {
+          const addr = typeof b.address === 'string' ? JSON.parse(b.address) : b.address;
+          return addr.manager_id === req.user.id;
+        } catch { return false; }
+      }).map((b: any) => b.id);
+
+      if (managerBranchIds.length > 0) {
+        const { data: managerBatches } = await req.supabase!
+          .from('batches')
+          .select('coach_id')
+          .in('branch_id', managerBranchIds);
+        const coachIdsFromBatches = (managerBatches || []).map(b => b.coach_id).filter(Boolean);
+
+        enrichedCoaches = enrichedCoaches.filter(c => 
+          (c.branch_id && managerBranchIds.includes(c.branch_id)) || coachIdsFromBatches.includes(c.id)
+        );
+      } else {
+        enrichedCoaches = [];
+      }
+    }
 
     sendSuccess(res, enrichedCoaches);
   } catch (err: any) {
