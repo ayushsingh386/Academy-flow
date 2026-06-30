@@ -494,7 +494,7 @@ const AddStudentModal: React.FC<Props> = ({ isOpen, onClose, onSuccess, isPage }
   if (isPage) return formMarkup;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 bg-black/50 backdrop-blur-xs overflow-y-auto">
       <div className="w-full max-w-5xl my-8">
         {formMarkup}
       </div>
