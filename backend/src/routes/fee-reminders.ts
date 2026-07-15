@@ -9,6 +9,27 @@ import { appendReminderLogToSheet } from '../services/gsheets-reminders';
 const cronRouter = express.Router();
 const adminRouter = express.Router();
 
+function calculateNextDueDate(currentDueDateStr: string, billingMode: string | null | undefined): string {
+  if (!currentDueDateStr) {
+    return new Date().toISOString().split('T')[0];
+  }
+  const [year, month, day] = currentDueDateStr.split('-').map(Number);
+  const date = new Date(year, month - 1, day); // month is 0-indexed
+
+  const mode = (billingMode || '').toLowerCase();
+  if (mode === 'yearly') {
+    date.setFullYear(date.getFullYear() + 1);
+  } else {
+    // default to monthly
+    date.setMonth(date.getMonth() + 1);
+  }
+
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 // ── CRON ROUTER ──
 cronRouter.get('/', async (req, res: Response) => {
   const authHeader = req.headers.authorization;
@@ -83,13 +104,58 @@ adminRouter.post('/enrollments', requireAuth, requireRole('COACH'), async (req: 
       .single();
 
     if (error) throw error;
+
+    // --- Sync with payments table ---
+    if (student_id) {
+      const dbStatus = fee_paid ? 'COMPLETED' : 'PENDING';
+      await req.supabase!
+        .from('payments')
+        .insert([{
+          student_id,
+          amount: fee_amount,
+          status: dbStatus,
+          due_date: fee_due_date,
+          reference_id: `ENROLL_${data.id}`,
+          notes: `Enrollment payment for program: ${program}`,
+          academy_id: req.academyId,
+          payment_date: fee_paid ? new Date().toISOString() : null
+        }]);
+
+      if (fee_paid) {
+        const nextDueDate = calculateNextDueDate(fee_due_date, billing_mode);
+        // Reset enrollment to next unpaid cycle
+        await req.supabase!
+          .from('student_enrollments')
+          .update({
+            fee_paid: false,
+            fee_paid_at: null,
+            fee_due_date: nextDueDate,
+            updated_at: new Date().toISOString()
+          })
+          .match({ id: data.id, academy_id: req.academyId });
+
+        // Insert new pending payment record for next cycle
+        await req.supabase!
+          .from('payments')
+          .insert([{
+            student_id,
+            amount: fee_amount,
+            status: 'PENDING',
+            due_date: nextDueDate,
+            reference_id: `ENROLL_${data.id}_RECURR`,
+            notes: `Recurring payment for program: ${program}`,
+            academy_id: req.academyId,
+            payment_date: null
+          }]);
+      }
+    }
+
     sendSuccess(res, data, 'Enrollment created successfully', 201);
   } catch (err: any) {
     sendError(res, err.message, 500);
   }
 });
 
-// PUT Enrollment
 adminRouter.put('/enrollments/:id', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
@@ -97,6 +163,13 @@ adminRouter.put('/enrollments/:id', requireAuth, requireRole('COACH'), async (re
       student_name, mobile, email, program, fee_amount, fee_due_date, fee_paid,
       student_id, level, branch_id, coach_id, enrolling_person, billing_mode
     } = req.body;
+
+    // Fetch old enrollment to detect status transition
+    const { data: oldEnrollment } = await req.supabase!
+      .from('student_enrollments')
+      .select('*')
+      .match({ id, academy_id: req.academyId })
+      .single();
 
     const updateData: any = {
       student_name,
@@ -119,6 +192,61 @@ adminRouter.put('/enrollments/:id', requireAuth, requireRole('COACH'), async (re
       updateData.fee_paid_at = fee_paid ? new Date().toISOString() : null;
     }
 
+    const activeStudentId = student_id || oldEnrollment?.student_id;
+
+    if (activeStudentId) {
+      // Transition from unpaid to paid
+      if (fee_paid && (!oldEnrollment || !oldEnrollment.fee_paid)) {
+        // Complete current pending payment
+        await req.supabase!
+          .from('payments')
+          .update({
+            status: 'COMPLETED',
+            payment_date: new Date().toISOString(),
+            amount: fee_amount !== undefined ? fee_amount : oldEnrollment.fee_amount,
+            due_date: fee_due_date !== undefined ? fee_due_date : oldEnrollment.fee_due_date
+          })
+          .match({ academy_id: req.academyId, student_id: activeStudentId, status: 'PENDING' })
+          .like('reference_id', `ENROLL_${id}%`);
+
+        // Calculate next cycle due date
+        const finalDueDate = fee_due_date !== undefined ? fee_due_date : oldEnrollment.fee_due_date;
+        const finalBillingMode = billing_mode !== undefined ? billing_mode : oldEnrollment.billing_mode;
+        const nextDueDate = calculateNextDueDate(finalDueDate, finalBillingMode);
+
+        updateData.fee_paid = false;
+        updateData.fee_paid_at = null;
+        updateData.fee_due_date = nextDueDate;
+
+        // Insert new PENDING payment record for next cycle
+        await req.supabase!
+          .from('payments')
+          .insert([{
+            student_id: activeStudentId,
+            amount: fee_amount !== undefined ? fee_amount : oldEnrollment.fee_amount,
+            status: 'PENDING',
+            due_date: nextDueDate,
+            reference_id: `ENROLL_${id}_RECURR`,
+            notes: `Recurring payment for program: ${program || oldEnrollment.program}`,
+            academy_id: req.academyId,
+            payment_date: null
+          }]);
+      } else if (!fee_paid) {
+        // Just sync fee_amount or fee_due_date modifications to pending transaction
+        const syncData: any = {};
+        if (fee_amount !== undefined) syncData.amount = fee_amount;
+        if (fee_due_date !== undefined) syncData.due_date = fee_due_date;
+
+        if (Object.keys(syncData).length > 0) {
+          await req.supabase!
+            .from('payments')
+            .update(syncData)
+            .match({ academy_id: req.academyId, student_id: activeStudentId, status: 'PENDING' })
+            .like('reference_id', `ENROLL_${id}%`);
+        }
+      }
+    }
+
     const { data, error } = await req.supabase!
       .from('student_enrollments')
       .update(updateData)
@@ -137,6 +265,14 @@ adminRouter.put('/enrollments/:id', requireAuth, requireRole('COACH'), async (re
 adminRouter.delete('/enrollments/:id', requireAuth, requireRole('COACH'), async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
+
+    // Delete any pending payments associated with this enrollment
+    await req.supabase!
+      .from('payments')
+      .delete()
+      .match({ academy_id: req.academyId, status: 'PENDING' })
+      .like('reference_id', `ENROLL_${id}%`);
+
     const { error } = await req.supabase!
       .from('student_enrollments')
       .delete()
