@@ -313,7 +313,19 @@ router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
     const { academyId } = req;
     const { password, available_start_time, available_end_time, role, ...updates } = req.body;
 
-    const { data: coach } = await req.supabase!.from('coaches').select('username, first_name, middle_name, last_name, name').match({ id, academy_id: academyId }).single();
+    let resolvedId = id;
+    const { data: directCoach } = await req.supabase!.from('coaches').select('id').match({ id, academy_id: academyId }).maybeSingle();
+    if (!directCoach) {
+      const { data: staff } = await req.supabase!.from('staff').select('username').match({ id, academy_id: academyId }).maybeSingle();
+      if (staff) {
+        const { data: coachByUsername } = await req.supabase!.from('coaches').select('id').match({ username: staff.username, academy_id: academyId }).maybeSingle();
+        if (coachByUsername) {
+          resolvedId = coachByUsername.id;
+        }
+      }
+    }
+
+    const { data: coach } = await req.supabase!.from('coaches').select('username, first_name, middle_name, last_name, name').match({ id: resolvedId, academy_id: academyId }).single();
     if (!coach) return sendError(res, 'Coach not found', 404);
 
     if (password) {
@@ -335,7 +347,7 @@ router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
 
     const { data, error } = await req.supabase!.from('coaches')
       .update(updates)
-      .match({ id, academy_id: academyId })
+      .match({ id: resolvedId, academy_id: academyId })
       .select('*')
       .single();
     if (error) throw error;
@@ -364,9 +376,9 @@ router.patch('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest,
     }
 
     if (available_start_time && available_end_time) {
-      await req.supabase!.from('coach_availability').delete().match({ coach_id: id, academy_id: academyId });
+      await req.supabase!.from('coach_availability').delete().match({ coach_id: resolvedId, academy_id: academyId });
       const avails = Array.from({length: 7}).flatMap((_, i) => 
-        generate30MinSlotsHelper((academyId as string) || '', id as string, i, available_start_time, available_end_time)
+        generate30MinSlotsHelper((academyId as string) || '', resolvedId as string, i, available_start_time, available_end_time)
       );
       await req.supabase!.from('coach_availability').insert(avails);
     }
@@ -385,7 +397,19 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
     const { academyId } = req;
     const { password, available_start_time, available_end_time, role, ...updates } = req.body;
     
-    const { data: coach } = await req.supabase!.from('coaches').select('username, first_name, middle_name, last_name, name').match({ id, academy_id: academyId }).single();
+    let resolvedId = id;
+    const { data: directCoach } = await req.supabase!.from('coaches').select('id').match({ id, academy_id: academyId }).maybeSingle();
+    if (!directCoach) {
+      const { data: staff } = await req.supabase!.from('staff').select('username').match({ id, academy_id: academyId }).maybeSingle();
+      if (staff) {
+        const { data: coachByUsername } = await req.supabase!.from('coaches').select('id').match({ username: staff.username, academy_id: academyId }).maybeSingle();
+        if (coachByUsername) {
+          resolvedId = coachByUsername.id;
+        }
+      }
+    }
+
+    const { data: coach } = await req.supabase!.from('coaches').select('username, first_name, middle_name, last_name, name').match({ id: resolvedId, academy_id: academyId }).single();
     if (!coach) return sendError(res, 'Coach not found', 404);
 
     // Reconstruct name if name components present
@@ -399,7 +423,7 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
     // 1. Update coaches table
     const { data, error } = await req.supabase!.from('coaches')
       .update(updates)
-      .match({ id, academy_id: academyId })
+      .match({ id: resolvedId, academy_id: academyId })
       .select('*')
       .single();
     
@@ -443,9 +467,9 @@ router.put('/:id', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, r
     // 3. Update coach_availability if times provided
     if (available_start_time && available_end_time) {
       // Re-insert 7-day default availability
-      await req.supabase!.from('coach_availability').delete().match({ coach_id: id, academy_id: academyId });
+      await req.supabase!.from('coach_availability').delete().match({ coach_id: resolvedId, academy_id: academyId });
       const avails = Array.from({length: 7}).flatMap((_, i) => 
-        generate30MinSlotsHelper((academyId as string) || '', id as string, i, available_start_time, available_end_time)
+        generate30MinSlotsHelper((academyId as string) || '', resolvedId as string, i, available_start_time, available_end_time)
       );
       await req.supabase!.from('coach_availability').insert(avails);
     }

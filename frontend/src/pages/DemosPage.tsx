@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { 
@@ -10,7 +11,6 @@ import {
 import ConversionDecisionModal from '../components/ConversionDecisionModal';
 import { useToast } from '../context/ToastContext';
 import { cn, getWhatsAppLink } from '../lib/utils';
-import ScheduleDemoModal from '../components/ScheduleDemoModal';
 
 interface Demo {
   id: string; lead_id: string; coach_id: string;
@@ -133,15 +133,14 @@ const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose, selected
 };
 
 const DemosPage: React.FC = () => {
+  const navigate = useNavigate();
   const { user, role } = useAuth();
   const { toast } = useToast();
   const [demos, setDemos] = useState<Demo[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isConversionOpen, setIsConversionOpen] = useState(false);
   const [selectedDemo, setSelectedDemo] = useState<Demo | null>(null);
-  const [editingDemo, setEditingDemo] = useState<Demo | null>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<'all' | 'my'>(role === 'Coach' ? 'my' : 'all');
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'SCHEDULED' | 'COMPLETED' | 'CANCELLED'>('ALL');
@@ -184,8 +183,8 @@ const DemosPage: React.FC = () => {
     return result;
   }, [demos, filterMode, filterStatus, searchQuery, user?.email]);
 
-  const openEdit = (demo: any) => { setEditingDemo(demo); setIsScheduleOpen(true); setActiveMenu(null); };
-  const openNew  = () => { setEditingDemo(null); setIsScheduleOpen(true); };
+  const openEdit = (demo: any) => { navigate(`/demos/${demo.id}/edit`); };
+  const openNew  = () => { navigate('/demos/add'); };
 
   const handleDelete = async (demo: any) => {
     if (!window.confirm(`Permanently purge demo session record for ${demo.leads.student_name}?`)) return;
@@ -491,7 +490,6 @@ const DemosPage: React.FC = () => {
       </div>
 
       <FeedbackModal isOpen={isFeedbackOpen} onClose={() => setIsFeedbackOpen(false)} selectedDemo={selectedDemo} onSuccess={loadDemos} />
-      <ScheduleDemoModal isOpen={isScheduleOpen} onClose={() => setIsScheduleOpen(false)} editingDemo={editingDemo} onSuccess={loadDemos} />
       <ConversionDecisionModal
         isOpen={isConversionOpen}
         onClose={() => setIsConversionOpen(false)}

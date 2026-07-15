@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useLeads } from '../hooks/useLeads';
-import { X, PhoneCall, CalendarPlus, Edit3, User, Mail, Plus, Users, MessageSquare, XCircle, Clock, AlertTriangle, AlertCircle, CheckCircle, Loader2, Sparkles } from 'lucide-react';
+import { X, PhoneCall, CalendarPlus, Edit3, User, Mail, Plus, Users, MessageSquare, XCircle, Clock, AlertTriangle, CheckCircle, Loader2, Sparkles } from 'lucide-react';
 import { format } from 'date-fns';
 import { STAGES, type Lead } from '../types';
 import { fetchWithAuth } from '../lib/api';
 import { getWhatsAppLink } from '../lib/utils';
 import SalesCallModal from './SalesCallModal';
 import FollowUpSchedulerModal from './FollowUpSchedulerModal';
-import ScheduleDemoModal from './ScheduleDemoModal';
 
 interface Props {
   isOpen: boolean;
@@ -19,6 +19,7 @@ interface Props {
 type ActiveAction = null | 'demo' | 'lost' | 'whatsapp';
 
 const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) => {
+  const navigate = useNavigate();
   const { leads, updateLeadStage, addNote, logCall, refreshLeads } = useLeads();
   const [localLead, setLocalLead] = useState<Lead | null>(null);
 
@@ -29,11 +30,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const [demoCoachId, setDemoCoachId] = useState('');
-  const [demoTime, setDemoTime] = useState('');
-  const [demoLink, setDemoLink] = useState('');
-  const [demoNotes, setDemoNotes] = useState('');
-  const [coachesList, setCoachesList] = useState<any[]>([]);
+
 
   const [lostReason, setLostReason] = useState('');
   const [waMessage, setWaMessage] = useState('');
@@ -42,17 +39,12 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
   const [linkedCoach, setLinkedCoach] = useState<any | null>(null);
   const [linkedBatch, setLinkedBatch] = useState<any | null>(null);
   const [linkedLoading, setLinkedLoading] = useState(false);
-  const [conflictReason, setConflictReason] = useState<string | null>(null);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [availableCoaches, setAvailableCoaches] = useState<any[]>([]);
-  const [isValidating, setIsValidating] = useState(false);
   const [isScoring, setIsScoring] = useState(false);
 
 
   // New modal states
   const [isSalesCallOpen, setIsSalesCallOpen] = useState(false);
   const [isFollowUpOpen, setIsFollowUpOpen] = useState(false);
-  const [isScheduleDemoOpen, setIsScheduleDemoOpen] = useState(false);
   const [followUps, setFollowUps] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<'note' | 'call'>('note');
 
@@ -113,7 +105,6 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
 
           const student = (students || [])[0] || null;
           fetchWithAuth(`/coaches`).then((coaches: any[]) => {
-            setCoachesList(coaches || []);
             if (student?.coach_id) {
               setLinkedCoach(coaches?.find((c: any) => c.id === student.coach_id) || null);
             }
@@ -127,49 +118,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
     }
   }, [isOpen, leadId, leads, fetchActivities, fetchFollowUps]);
 
-  useEffect(() => {
-    if (activeAction === 'demo') {
-      // Logic for fetching demos if needed later
-    }
-  }, [activeAction]);
 
-  // selectedCoach removed as it was unused
-  
-  useEffect(() => {
-    if (demoCoachId && demoTime && activeAction === 'demo') {
-      const checkConflict = async () => {
-        setIsValidating(true);
-        setConflictReason(null);
-        setAvailableCoaches([]);
-        try {
-          const res = await fetchWithAuth(`/coaches/${demoCoachId}/availability-check?time=${demoTime}`);
-          if (!res.available) {
-            setConflictReason(res.reason);
-            // Fetch both suggestions and alternative coaches in parallel
-            const [suggs, avails] = await Promise.all([
-              fetchWithAuth(`/coaches/${demoCoachId}/suggestions`).catch(() => []),
-              fetchWithAuth(`/coaches/available-at-time?time=${demoTime}`).catch(() => [])
-            ]);
-            setSuggestions(suggs || []);
-            // Filter out current coach from alternative list just in case
-            setAvailableCoaches((avails || []).filter((c: any) => c.id !== demoCoachId));
-          } else {
-            setSuggestions([]);
-            setAvailableCoaches([]);
-          }
-        } catch (err) {
-          console.error('Conflict check failed:', err);
-        } finally {
-          setIsValidating(false);
-        }
-      };
-      checkConflict();
-    } else {
-      setConflictReason(null);
-      setSuggestions([]);
-      setAvailableCoaches([]);
-    }
-  }, [demoCoachId, demoTime, activeAction]);
 
   if (!isOpen || !localLead) return null;
 
@@ -189,39 +138,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
 
   // ─── Action Handlers ───
 
-  const handleScheduleDemo = async () => {
-    if (!demoTime || !demoCoachId) return;
 
-    if (conflictReason) {
-      showError(conflictReason);
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      await fetchWithAuth(`/demos`, {
-        method: 'POST',
-        body: JSON.stringify({
-          lead_id: lead.id,
-          coach_id: demoCoachId,
-          demo_time: demoTime,
-          demo_link: demoLink,
-          notes: demoNotes
-        })
-      });
-      // Optionally update lead stage to Demo Scheduling
-      await updateLeadStage(lead.id, 'Demo Scheduling');
-      setActiveAction(null);
-      setDemoTime(''); setDemoCoachId(''); setDemoLink(''); setDemoNotes('');
-      await refreshLeads();
-      await fetchActivities();
-      showSuccess('Demo scheduled successfully!');
-    } catch (err: any) {
-      showError(err.message || 'Failed to schedule demo.');
-    } finally {
-      setActionLoading(false);
-    }
-  };
 
   const handleMarkLost = async () => {
     setActionLoading(true);
@@ -296,142 +213,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
 
   // ─── Sub-panel renders ───
 
-  const renderDemoPanel = () => (
-    <div className="mt-3 p-4 bg-blue-50 rounded-2xl border border-blue-100 space-y-3 animate-in slide-in-from-top-2 duration-200">
-      <p className="text-xs font-bold text-blue-700 uppercase tracking-wider flex items-center gap-1.5"><CalendarPlus size={12} /> Schedule Demo</p>
-      
-      {isValidating && (
-        <div className="p-2.5 bg-blue-50/50 border border-blue-100 rounded-xl flex items-center gap-2 text-blue-600 text-[10px] font-bold">
-          <Loader2 size={12} className="animate-spin" /> Validating coach availability...
-        </div>
-      )}
 
-      {conflictReason && (
-        <div className="space-y-2">
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2">
-            <AlertCircle className="text-amber-600 shrink-0 mt-0.5" size={14} />
-            <div className="flex-1">
-              <p className="text-[10px] font-bold text-amber-900 uppercase tracking-tight">Scheduling Conflict</p>
-              <p className="text-[10px] text-amber-700 font-bold leading-tight">
-                {conflictReason}
-              </p>
-            </div>
-          </div>
-          
-          {suggestions.length > 0 && (
-            <div className="p-3 bg-indigo-50 border border-indigo-100 rounded-xl">
-              <p className="text-[10px] font-bold text-indigo-700 uppercase tracking-wider mb-2 flex items-center gap-1">
-                <CheckCircle size={10} /> Smart Suggestions
-              </p>
-              <div className="grid grid-cols-1 gap-1.5">
-                {suggestions.map((s, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => {
-                      const d = new Date(s);
-                      const localVal = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-                      setDemoTime(localVal);
-                    }}
-                    className="text-[10px] font-bold text-indigo-600 bg-white border border-indigo-200 py-1.5 px-3 rounded-lg hover:bg-indigo-600 hover:text-white transition-all text-left flex justify-between items-center"
-                  >
-                    {format(new Date(s), 'eeee, MMM d @ h:mm a')}
-                    <span className="text-[8px] uppercase opacity-70">Use this slot →</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {availableCoaches.length > 0 && (
-            <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-xl">
-              <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-2 flex items-center gap-1">
-                <Users size={12} className="text-emerald-600" /> Alternative Available Coaches
-              </p>
-              <div className="grid grid-cols-1 gap-1.5">
-                {availableCoaches.map((c: any) => (
-                  <button
-                    key={c.id}
-                    onClick={() => setDemoCoachId(c.id)}
-                    className="text-[10px] font-bold text-emerald-600 bg-white border border-emerald-200 py-1.5 px-3 rounded-lg hover:bg-emerald-600 hover:text-white transition-all text-left flex justify-between items-center"
-                  >
-                    {c.name}
-                    <span className="text-[8px] uppercase opacity-70">Assign →</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      <select
-        className="w-full text-sm p-2.5 border border-blue-200 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white font-medium"
-        value={demoCoachId}
-        onChange={e => setDemoCoachId(e.target.value)}
-      >
-        <option value="">Select Coach *</option>
-        {coachesList.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-
-      <input
-        type="datetime-local"
-        className="w-full text-sm p-2.5 border border-blue-200 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white font-medium"
-        value={demoTime}
-        min={new Date().toISOString().slice(0, 16)}
-        onChange={e => setDemoTime(e.target.value)}
-      />
-
-      <input
-        type="url"
-        placeholder="Demo Link (optional)"
-        className="w-full text-sm p-2.5 border border-blue-200 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white font-medium"
-        value={demoLink}
-        onChange={e => setDemoLink(e.target.value)}
-      />
-
-      <textarea
-        placeholder="Notes (optional)..."
-        className="w-full text-sm p-2.5 border border-blue-200 rounded-xl focus:ring-2 focus:ring-blue-500 bg-white resize-none"
-        rows={2}
-        value={demoNotes}
-        onChange={e => setDemoNotes(e.target.value)}
-      />
-      {demoCoachId && (() => {
-        const selectedCoach = coachesList.find(c => c.id === demoCoachId);
-        if (selectedCoach && selectedCoach.calendly_link) {
-          const prefilledUrl = `${selectedCoach.calendly_link}?name=${encodeURIComponent(lead.parentName)}&email=${encodeURIComponent(lead.email || '')}&a1=${encodeURIComponent(lead.phone)}`;
-          return (
-            <a
-              href={prefilledUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-center text-xs font-bold uppercase tracking-wider block shadow-md flex items-center justify-center gap-2"
-            >
-              📅 Schedule via Calendly
-            </a>
-          );
-        }
-        return null;
-      })()}
-
-      <div className="flex gap-2">
-        <button onClick={() => setActiveAction(null)} className="flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 bg-white border border-gray-200 rounded-xl transition-colors">Cancel</button>
-        <button
-          onClick={handleScheduleDemo}
-          disabled={actionLoading || !demoTime || !demoCoachId || !!conflictReason || isValidating}
-          className={`flex-1 py-2 text-sm font-bold text-white rounded-xl transition-all disabled:opacity-50 flex items-center justify-center gap-1.5 ${
-            conflictReason 
-              ? 'bg-gray-400 cursor-not-allowed' 
-              : 'bg-blue-600 hover:bg-blue-700'
-          }`}
-          title={conflictReason || ''}
-        >
-          {actionLoading ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={14} />}
-          {conflictReason ? 'Slot Blocked' : 'Schedule'}
-        </button>
-      </div>
-    </div>
-  );
 
   const renderLostPanel = () => (
     <div className="mt-3 p-4 bg-red-50 rounded-2xl border border-red-100 space-y-3 animate-in slide-in-from-top-2 duration-200">
@@ -564,17 +346,14 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => {
+                  onClose();
                   if (linkedDemo) {
-                    setIsScheduleDemoOpen(true);
+                    navigate(`/demos/${linkedDemo.id}/edit`);
                   } else {
-                    setActiveAction(activeAction === 'demo' ? null : 'demo');
+                    navigate(`/demos/add?leadId=${lead.id}`);
                   }
                 }}
-                className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border transition-all text-xs font-bold ${
-                  activeAction === 'demo'
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-lg shadow-blue-200'
-                    : 'bg-white text-blue-600 border-blue-100 hover:bg-blue-50'
-                }`}
+                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border transition-all text-xs font-bold bg-white text-blue-600 border-blue-100 hover:bg-blue-50"
               >
                 <CalendarPlus size={16} />
                 {linkedDemo ? 'Reschedule Demo' : 'Demo Schedule'}
@@ -610,7 +389,6 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
               </button>
             </div>
 
-            {activeAction === 'demo' && renderDemoPanel()}
             {activeAction === 'lost' && renderLostPanel()}
             {activeAction === 'whatsapp' && renderWhatsAppPanel()}
 
@@ -865,23 +643,6 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
         leadName={localLead?.studentName || ''}
         followUps={followUps}
         onRefresh={fetchFollowUps}
-      />
-      
-      <ScheduleDemoModal 
-        isOpen={isScheduleDemoOpen}
-        onClose={() => setIsScheduleDemoOpen(false)}
-        editingDemo={linkedDemo}
-        defaultLeadId={lead.id}
-        onSuccess={() => {
-          setLinkedLoading(true);
-          fetchWithAuth(`/demos?lead_id=${lead.id}`).then((demos) => {
-            const latestDemo = (demos || []).sort((a: any, b: any) =>
-              new Date(b.demo_time).getTime() - new Date(a.demo_time).getTime()
-            )[0] || null;
-            setLinkedDemo(latestDemo);
-          }).finally(() => setLinkedLoading(false));
-          fetchActivities();
-        }}
       />
     </>
   );

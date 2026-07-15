@@ -4,8 +4,6 @@ import { useLeads } from '../hooks/useLeads';
 import { STAGES } from '../types';
 import { Phone, Edit3, Calendar, Mail } from 'lucide-react';
 import LeadProfileModal from './LeadProfileModal';
-import AddLeadModal from './AddLeadModal';
-import ScheduleDemoModal from './ScheduleDemoModal';
 import { fetchWithAuth } from '../lib/api';
 import { type Lead } from '../types';
 
@@ -39,16 +37,11 @@ interface LeadsListViewProps {
 
 export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, statusFilter, onToggleFilter }) => {
   const navigate = useNavigate();
-  const { leads, refreshLeads } = useLeads();
+  const { leads } = useLeads();
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [editingLead, setEditingLead] = useState<Lead | null>(null);
-  const [isEditOpen, setIsEditOpen] = useState(false);
 
-  // States for direct rescheduling modal
-  const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
-  const [demoModalLeadId, setDemoModalLeadId] = useState<string | null>(null);
-  const [editingDemoForModal, setEditingDemoForModal] = useState<any>(null);
+
 
   // Filter and sort leads
   const filteredLeads = leads.filter(lead => {
@@ -84,8 +77,7 @@ export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, status
   };
 
   const handleEdit = (lead: Lead) => {
-    setEditingLead(lead);
-    setIsEditOpen(true);
+    navigate(`/leads/${lead.id}/edit`);
   };
 
   const handleRescheduleDemo = async (leadId: string) => {
@@ -95,13 +87,13 @@ export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, status
         new Date(b.demo_time).getTime() - new Date(a.demo_time).getTime()
       )[0] || null;
 
-      setDemoModalLeadId(leadId);
-      setEditingDemoForModal(latestDemo);
-      setIsDemoModalOpen(true);
+      if (latestDemo) {
+        navigate(`/demos/${latestDemo.id}/edit`);
+      } else {
+        navigate(`/demos/add?leadId=${leadId}`);
+      }
     } catch {
-      setDemoModalLeadId(leadId);
-      setEditingDemoForModal(null);
-      setIsDemoModalOpen(true);
+      navigate(`/demos/add?leadId=${leadId}`);
     }
   };
 
@@ -237,25 +229,8 @@ export const LeadsListView: React.FC<LeadsListViewProps> = ({ searchTerm, status
         />
       )}
 
-      {isEditOpen && editingLead && (
-        <AddLeadModal
-          isOpen={isEditOpen}
-          onClose={() => { setIsEditOpen(false); setEditingLead(null); }}
-          editingLead={editingLead}
-        />
-      )}
 
-      {isDemoModalOpen && (
-        <ScheduleDemoModal
-          isOpen={isDemoModalOpen}
-          onClose={() => { setIsDemoModalOpen(false); setDemoModalLeadId(null); setEditingDemoForModal(null); }}
-          editingDemo={editingDemoForModal}
-          defaultLeadId={demoModalLeadId || undefined}
-          onSuccess={async () => {
-            await refreshLeads();
-          }}
-        />
-      )}
+
     </div>
   );
 };

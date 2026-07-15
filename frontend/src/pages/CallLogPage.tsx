@@ -390,12 +390,12 @@ const CallLogPage: React.FC = () => {
                   <div className="space-y-3">
                     <div className={`p-3 border rounded-xl text-xs font-medium flex items-start gap-2 ${OUTCOME_CONFIG[selectedOutcome].bg} ${OUTCOME_CONFIG[selectedOutcome].borderColor} ${OUTCOME_CONFIG[selectedOutcome].color}`}>
                       <Clock size={14} className="mt-0.5 shrink-0" />
-                      Please set a follow-up date for this lead.
+                      Please set a follow-up date and time for this lead.
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Follow-up date *</label>
-                      <input type="date" value={followUpDate} onChange={e => setFollowUpDate(e.target.value)}
-                        min={new Date().toISOString().split('T')[0]}
+                      <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Follow-up Date & Time *</label>
+                      <input type="datetime-local" value={followUpDate} onChange={e => setFollowUpDate(e.target.value)}
+                        min={new Date().toISOString().slice(0, 16)}
                         className="w-full p-3 border border-gray-200 rounded-xl text-sm font-medium focus:ring-2 outline-none"
                       />
                     </div>

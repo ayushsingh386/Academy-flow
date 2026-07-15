@@ -263,6 +263,57 @@ export async function sendWhatsAppTemplate(
   }
 }
 
+/**
+ * Core: Send a message using a custom Interakt template directly
+ */
+export async function sendInteraktTemplateDirect(
+  to: string,
+  templateName: string,
+  bodyValues: string[]
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  if (!INTERAKT_API_KEY) {
+    return { success: false, error: 'Interakt API Key is not configured' };
+  }
+
+  const { countryCode, phoneNumber } = parseRecipientPhone(to);
+  try {
+    const payload = {
+      countryCode,
+      phoneNumber,
+      type: 'Template',
+      template: {
+        name: templateName,
+        languageCode: 'en',
+        bodyValues
+      }
+    };
+
+    const response = await fetch('https://api.interakt.ai/v1/public/message/', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Basic ${Buffer.from(INTERAKT_API_KEY + ':').toString('base64')}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json() as { result?: boolean; id?: string; message?: string };
+
+    if (!response.ok || (data && data.result === false)) {
+      console.error(`[Interakt Template ${templateName} Error]`, JSON.stringify(data));
+      return { success: false, error: data?.message || `Interakt returned HTTP ${response.status}` };
+    }
+
+    console.log(`[Interakt Template SENT] To: ${countryCode}${phoneNumber}, Template: ${templateName}, ID: ${data.id}`);
+    return { success: true, messageId: data.id };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'Unknown network error';
+    console.error(`[Interakt Template ${templateName} Network Error]`, errorMsg);
+    return { success: false, error: errorMsg };
+  }
+}
+
+
 // ─── Utility: Log WhatsApp activity to DB ───
 async function logWhatsAppActivity(academyId: string, leadId: string | null, _type: string, content: string) {
   if (leadId) {
@@ -343,6 +394,22 @@ export async function triggerNewLeadWhatsApp(leadId: string) {
 
   const academyName = (lead.academies as any)?.academy_name || DEFAULT_ACADEMY_NAME;
   
+  // 1. Custom Interakt Template check
+  const templateName = process.env.INTERAKT_TEMPLATE_NEW_LEAD || '';
+  if (INTERAKT_API_KEY && templateName) {
+    const result = await sendInteraktTemplateDirect(
+      lead.phone,
+      templateName,
+      [lead.parent_name, academyName, lead.student_name]
+    );
+    if (result.success) {
+      await logWhatsAppActivity(lead.academy_id, lead.id, 'NEW_LEAD_WELCOME', `Welcome template (${templateName}) sent to ${lead.phone}`);
+      return result;
+    } else {
+      await logWhatsAppFailure(lead.academy_id, 'NEW_LEAD', lead.phone, result.error || 'Unknown');
+    }
+  }
+
   // Try DB template first, fallback to hardcoded welcome
   const result = await sendWhatsAppViaTemplate(
     lead.academy_id, 'NEW_LEAD', lead.phone,
@@ -375,12 +442,27 @@ export async function triggerAutoFollowUp(leadId: string) {
 
   const academyName = (lead.academies as any)?.academy_name || DEFAULT_ACADEMY_NAME;
 
-  // Send to lead: "Book a slot" nudge
-  const leadMsg = `Hi ${lead.parent_name}! 👋\n\nThis is a reminder from ${academyName}. We noticed you registered your interest for ${lead.student_name}'s chess journey.\n\nPlease choose a convenient time slot for a free demo session by replying to this message or calling us.\n\n📞 We'd love to hear from you!\n\n♟️ ${academyName}`;
-  
-  const result = await sendWhatsAppMessage(lead.phone, leadMsg);
-  if (result.success) {
-    await logWhatsAppActivity(lead.academy_id, lead.id, 'AUTO_FOLLOWUP', `24hr auto follow-up sent to ${lead.phone}`);
+  // 1. Custom Interakt Template check
+  const templateName = process.env.INTERAKT_TEMPLATE_AUTO_FOLLOWUP || '';
+  if (INTERAKT_API_KEY && templateName) {
+    const result = await sendInteraktTemplateDirect(
+      lead.phone,
+      templateName,
+      [lead.parent_name, academyName, lead.student_name]
+    );
+    if (result.success) {
+      await logWhatsAppActivity(lead.academy_id, lead.id, 'AUTO_FOLLOWUP', `Auto follow-up template (${templateName}) sent to ${lead.phone}`);
+    } else {
+      await logWhatsAppFailure(lead.academy_id, 'AUTO_FOLLOWUP', lead.phone, result.error || 'Unknown');
+    }
+  } else {
+    // Send to lead: "Book a slot" nudge
+    const leadMsg = `Hi ${lead.parent_name}! 👋\n\nThis is a reminder from ${academyName}. We noticed you registered your interest for ${lead.student_name}'s chess journey.\n\nPlease choose a convenient time slot for a free demo session by replying to this message or calling us.\n\n📞 We'd love to hear from you!\n\n♟️ ${academyName}`;
+    
+    const result = await sendWhatsAppMessage(lead.phone, leadMsg);
+    if (result.success) {
+      await logWhatsAppActivity(lead.academy_id, lead.id, 'AUTO_FOLLOWUP', `24hr auto follow-up sent to ${lead.phone}`);
+    }
   }
 
   // Notify admin
@@ -412,6 +494,22 @@ export async function triggerDemoWhatsApp(demoId: string, type: 'NEW_LEAD' | 'DE
   });
 
   if (type === 'DEMO_REMINDER') {
+    // 1. Custom Interakt Template check
+    const templateName = process.env.INTERAKT_TEMPLATE_DEMO_REMINDER || '';
+    if (INTERAKT_API_KEY && templateName) {
+      const result = await sendInteraktTemplateDirect(
+        lead.phone,
+        templateName,
+        [lead.parent_name, lead.student_name, demoTime, demo.demo_link || '', academyName]
+      );
+      if (result.success) {
+        await logWhatsAppActivity(lead.academy_id, lead.id, 'DEMO_REMINDER', `Demo reminder template (${templateName}) sent to ${lead.phone}`);
+        return result;
+      } else {
+        await logWhatsAppFailure(lead.academy_id, 'DEMO_REMINDER', lead.phone, result.error || 'Unknown');
+      }
+    }
+
     const msg = `Hi ${lead.parent_name}! 🎯\n\n` +
       `This is a reminder that ${lead.student_name}'s chess demo session is coming up!\n\n` +
       `📅 *${demoTime}*\n` +
@@ -422,8 +520,25 @@ export async function triggerDemoWhatsApp(demoId: string, type: 'NEW_LEAD' | 'DE
     if (result.success) {
         await logWhatsAppActivity(lead.academy_id, lead.id, 'DEMO_REMINDER', `Demo reminder sent for demo at ${demoTime}`);
     }
+    return result;
   } else {
     // NEW_LEAD type — welcome + demo scheduled confirmation
+    // 1. Custom Interakt Template check
+    const templateName = process.env.INTERAKT_TEMPLATE_DEMO_CONFIRMATION || '';
+    if (INTERAKT_API_KEY && templateName) {
+      const result = await sendInteraktTemplateDirect(
+        lead.phone,
+        templateName,
+        [lead.parent_name, lead.student_name, academyName, demoTime]
+      );
+      if (result.success) {
+        await logWhatsAppActivity(lead.academy_id, lead.id, 'NEW_LEAD_WELCOME', `Demo confirmation template (${templateName}) sent to ${lead.phone}`);
+        return result;
+      } else {
+        await logWhatsAppFailure(lead.academy_id, 'DEMO_CONFIRMATION', lead.phone, result.error || 'Unknown');
+      }
+    }
+
     const result = await sendWhatsAppViaTemplate(
       lead.academy_id, 'NEW_LEAD', lead.phone,
       { parent_name: lead.parent_name, student_name: lead.student_name, academy_name: academyName, demo_link: demo.demo_link || '', lead_id: lead.id }
@@ -460,6 +575,17 @@ export async function triggerCoachDemoReminder(demoId: string) {
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
   });
 
+  // 1. Custom Interakt Template check
+  const templateName = process.env.INTERAKT_TEMPLATE_COACH_DEMO_REMINDER || '';
+  if (INTERAKT_API_KEY && templateName) {
+    const result = await sendInteraktTemplateDirect(
+      coach.phone,
+      templateName,
+      [coach.name, lead?.student_name || 'Unknown', lead?.parent_name || 'Unknown', demoTime, demo.demo_link || '', demo.notes || '']
+    );
+    if (result.success) return result;
+  }
+
   const msg = `Hi Coach ${coach.name}! 📋\n\n` +
     `You have an upcoming demo session:\n\n` +
     `👤 Student: *${lead?.student_name || 'Unknown'}*\n` +
@@ -469,7 +595,7 @@ export async function triggerCoachDemoReminder(demoId: string) {
     (demo.notes ? `📝 Notes: ${demo.notes}\n` : '') +
     `\nPlease be prepared. Good luck! ♟️`;
 
-  await sendWhatsAppMessage(coach.phone, msg);
+  return sendWhatsAppMessage(coach.phone, msg);
 }
 
 /**
@@ -486,9 +612,26 @@ export async function triggerPaymentReminderWhatsApp(paymentId: string) {
 
   const student = payment.students as any;
   const academyName = student.academies?.academy_name || DEFAULT_ACADEMY_NAME;
+  const dueDate = new Date(payment.due_date).toLocaleDateString('en-IN');
+
+  // 1. Custom Interakt Template check
+  const templateName = process.env.INTERAKT_TEMPLATE_PAYMENT_REMINDER || '';
+  if (INTERAKT_API_KEY && templateName) {
+    const result = await sendInteraktTemplateDirect(
+      student.phone || '',
+      templateName,
+      [student.parent_name || 'Parent', String(payment.amount), student.name, academyName, dueDate]
+    );
+    if (result.success) {
+      await logWhatsAppActivity(student.academy_id, null, 'PAYMENT_REMINDER', `Payment reminder template (${templateName}) sent to ${student.phone}`);
+      return result;
+    } else {
+      await logWhatsAppFailure(student.academy_id, 'PAYMENT_REMINDER', student.phone || '', result.error || 'Unknown');
+    }
+  }
 
   const msg = `Hi ${student.parent_name || 'Parent'}! 💰\n\n` +
-    `This is a friendly reminder that a payment of *₹${payment.amount}* for ${student.name}'s classes at ${academyName} is due on *${new Date(payment.due_date).toLocaleDateString('en-IN')}*.\n\n` +
+    `This is a friendly reminder that a payment of *₹${payment.amount}* for ${student.name}'s classes at ${academyName} is due on *${dueDate}*.\n\n` +
     `Please arrange the payment at your earliest convenience.\n\n♟️ ${academyName}`;
   return sendWhatsAppMessage(student.phone || '', msg);
 }
@@ -508,6 +651,22 @@ export async function triggerInvoiceWhatsApp(paymentId: string) {
   const student = payment.students as any;
   const academyName = student.academies?.academy_name || DEFAULT_ACADEMY_NAME;
   const monthName = new Date(payment.due_date).toLocaleString('default', { month: 'long', year: 'numeric' });
+
+  // 1. Custom Interakt Template check
+  const templateName = process.env.INTERAKT_TEMPLATE_INVOICE || '';
+  if (INTERAKT_API_KEY && templateName) {
+    const result = await sendInteraktTemplateDirect(
+      student.phone || '',
+      templateName,
+      [student.parent_name, student.name, monthName, String(payment.session_count || 'N/A'), String(payment.amount), payment.invoice_url || '', academyName]
+    );
+    if (result.success) {
+      await logWhatsAppActivity(student.academy_id, null, 'INVOICE_SENT', `Invoice template (${templateName}) sent to ${student.phone}`);
+      return result;
+    } else {
+      await logWhatsAppFailure(student.academy_id, 'INVOICE_SENT', student.phone || '', result.error || 'Unknown');
+    }
+  }
 
   const msg = `Hi ${student.parent_name}! 👋\n\n` +
     `Your invoice for ${student.name}'s chess sessions in *${monthName}* is ready.\n\n` +

@@ -4,7 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { fetchWithAuth } from '../../lib/api';
 import { useToast } from '../../context/ToastContext';
 import { 
-  FileText, CheckCircle2, Calendar, Clock, RefreshCw, 
+  FileText, CheckCircle2, Calendar, Clock, 
   Search, ArrowLeft, Download, Send
 } from 'lucide-react';
 
@@ -55,8 +55,6 @@ const StudentPortal: React.FC = () => {
   const studentName = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Ayush';
 
   // Data states
-  const [loading, setLoading] = useState(false);
-  const [walletBalance, setWalletBalance] = useState<number>(0);
   const [enrollments, setEnrollments] = useState<EnrollmentItem[]>([]);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const attendanceRate = '0%';
@@ -69,17 +67,8 @@ const StudentPortal: React.FC = () => {
   const [emailInput, setEmailInput] = useState('');
 
   const loadStudentData = useCallback(async () => {
-    setLoading(true);
     try {
-      const [studentsData, sessionsData] = await Promise.all([
-        fetchWithAuth('/students').catch(() => []),
-        fetchWithAuth('/attendance-sessions').catch(() => [])
-      ]);
-
-      const currentStudent = Array.isArray(studentsData) ? studentsData[0] : null;
-      if (currentStudent) {
-        setWalletBalance(currentStudent.scholarship_amount || 0);
-      }
+      const sessionsData = await fetchWithAuth('/attendance-sessions').catch(() => []);
 
       // Mock or map sessions to match exact table layout
       if (Array.isArray(sessionsData) && sessionsData.length > 0) {
@@ -110,19 +99,12 @@ const StudentPortal: React.FC = () => {
       ]);
     } catch (err) {
       console.error('Failed to load student portal data', err);
-    } finally {
-      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadStudentData();
   }, [loadStudentData]);
-
-  const handleRefresh = () => {
-    toast('Refreshing wallet balance and details...', 'info');
-    loadStudentData();
-  };
 
   const handlePayOnline = (item: EnrollmentItem) => {
     toast(`Redirecting to payment checkout for ${item.batch}...`, 'info');
@@ -165,7 +147,7 @@ const StudentPortal: React.FC = () => {
                 Welcome, {studentName}
               </h1>
               <p className="text-base font-semibold text-slate-500 mt-2.5">
-                Track your progress, view upcoming sessions, and manage your wallet balance.
+                Track your progress and view upcoming sessions.
               </p>
             </div>
 
@@ -236,25 +218,6 @@ const StudentPortal: React.FC = () => {
                 </div>
                 <h3 className="text-5xl font-extrabold tracking-tighter">—</h3>
               </motion.div>
-            </div>
-
-            {/* Wallet Balance Card */}
-            <div className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Wallet Balance</p>
-                  <h2 className="text-3xl font-extrabold text-slate-900 mt-1">₹{walletBalance.toFixed(2)}</h2>
-                </div>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={handleRefresh}
-                  className="px-5 py-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700 transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-                </motion.button>
-              </div>
-              <p className="text-xs font-semibold text-slate-400">No transactions yet.</p>
             </div>
 
             {/* Upcoming Sessions Section */}
@@ -595,45 +558,7 @@ const StudentPortal: React.FC = () => {
           </motion.div>
         )}
 
-        {/* ── 5. MY WALLET VIEW ── */}
-        {activeTab === 'wallet' && (
-          <motion.div
-            key="wallet"
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -15 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="space-y-6"
-          >
-            <motion.button
-              whileHover={{ x: -3 }}
-              onClick={() => changeTab('dashboard')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl font-bold text-xs text-slate-700 shadow-sm transition-all cursor-pointer"
-            >
-              <ArrowLeft size={16} /> Back
-            </motion.button>
 
-            <div className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm border-t-4 border-t-purple-600">
-              <h1 className="text-3xl font-extrabold text-purple-600 tracking-tight">My Wallet</h1>
-              <p className="text-xs font-semibold text-slate-500 mt-2">
-                View your wallet balance and transactions.
-              </p>
-            </div>
-
-            <div className="bg-white rounded-3xl border border-slate-100 p-8 shadow-sm space-y-4">
-              <div className="flex justify-between items-center">
-                <div>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Wallet Balance</p>
-                  <h2 className="text-4xl font-extrabold text-slate-900 mt-1">₹{walletBalance.toFixed(2)}</h2>
-                </div>
-                <button onClick={handleRefresh} className="px-5 py-2.5 bg-slate-50 border rounded-2xl text-xs font-bold">
-                  Refresh
-                </button>
-              </div>
-              <p className="text-xs font-semibold text-slate-400">No transactions recorded.</p>
-            </div>
-          </motion.div>
-        )}
 
         {/* ── 6. CALENDAR VIEW ── */}
         {activeTab === 'calendar' && (

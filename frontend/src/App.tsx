@@ -15,7 +15,6 @@ import { fetchWithAuth } from './lib/api';
 import { useAuth } from './hooks/useAuth';
 
 // Modal imports for routing
-import AddLeadModal from './components/AddLeadModal';
 import ImportLeadsModal from './components/ImportLeadsModal';
 import ScrapeLeadsModal from './components/ScrapeLeadsModal';
 import LeadProfileModal from './components/LeadProfileModal';
@@ -37,6 +36,7 @@ const Login = lazy(() => import('./pages/Login'));
 const Signup = lazy(() => import('./pages/Signup'));
 const LeadsPage = lazy(() => import('./pages/LeadsPage'));
 const DemosPage = lazy(() => import('./pages/DemosPage'));
+const NewDemoPage = lazy(() => import('./pages/NewDemoPage'));
 const StudentsPage = lazy(() => import('./pages/StudentsPage'));
 const BatchesPage = lazy(() => import('./pages/BatchesPage'));
 const NewBatchPage = lazy(() => import('./pages/NewBatchPage'));
@@ -78,6 +78,10 @@ const CallLogPage = lazy(() => import('./pages/CallLogPage'));
 const AtRiskStudentsPage = lazy(() => import('./pages/AtRiskStudentsPage'));
 const AddStudentPage = lazy(() => import('./pages/AddStudentPage'));
 const ImportStudentsPage = lazy(() => import('./pages/ImportStudentsPage'));
+const EditStudentPage = lazy(() => import('./pages/EditStudentPage'));
+const NewLeadPage = lazy(() => import('./pages/NewLeadPage'));
+const NewHomeworkPage = lazy(() => import('./pages/NewHomeworkPage'));
+const QuickAssignPage = lazy(() => import('./pages/QuickAssignPage'));
 
 // Super Admin Pages
 const SuperAdminLayout = lazy(() => import('./pages/super-admin/SuperAdminLayout'));
@@ -90,10 +94,7 @@ const SuperAdminLogs = lazy(() => import('./pages/super-admin/Logs'));
 const SuperAdminSettings = lazy(() => import('./pages/super-admin/Settings'));
 
 // --- Page wrappers for routed modals ---
-const AddLeadPage = () => {
-  const navigate = useNavigate();
-  return <AddLeadModal isOpen={true} onClose={() => navigate('/leads')} isPage={true} />;
-};
+
 
 const ImportLeadsPage = () => {
   const navigate = useNavigate();
@@ -334,6 +335,8 @@ const App: React.FC = () => {
                 <Route path="/students/add" element={<AddStudentPage />} />
                 <Route path="/students/import" element={<ImportStudentsPage />} />
                 <Route path="/students/:id" element={<StudentProfile />} />
+                <Route path="/students/:id/edit" element={<EditStudentPage />} />
+                <Route path="/students/:id/assign" element={<QuickAssignPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="Syllabus" allowedRoles={['Owner', 'Admin', 'Sales Person', 'Coach']} />}>
@@ -342,6 +345,8 @@ const App: React.FC = () => {
 
               <Route element={<ProtectedRoute requiredPermission="Homework" allowedRoles={['Owner', 'Admin', 'Coach']} />}>
                 <Route path="/assignments" element={<AssignmentsPage />} />
+                <Route path="/assignments/add" element={<NewHomeworkPage />} />
+                <Route path="/assignments/:id/edit" element={<NewHomeworkPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="Extra Sessions" allowedRoles={['Owner', 'Admin', 'Coach']} />}>
@@ -352,7 +357,8 @@ const App: React.FC = () => {
 
               <Route element={<ProtectedRoute requiredPermission="Leads" allowedRoles={['Owner', 'Admin', 'Sales Person']} />}>
                 <Route path="/leads" element={<LeadsPage />} />
-                <Route path="/leads/add" element={<AddLeadPage />} />
+                <Route path="/leads/add" element={<NewLeadPage />} />
+                <Route path="/leads/:id/edit" element={<NewLeadPage />} />
                 <Route path="/leads/import" element={<ImportLeadsPage />} />
                 <Route path="/leads/scrape" element={<ScrapeLeadsPage />} />
                 <Route path="/leads/:id/profile" element={<LeadProfilePage />} />
@@ -361,6 +367,8 @@ const App: React.FC = () => {
               
               <Route element={<ProtectedRoute requiredPermission="Demo Management" allowedRoles={['Owner', 'Admin', 'Sales Person']} />}>
                 <Route path="/demos" element={<DemosPage />} />
+                <Route path="/demos/add" element={<NewDemoPage />} />
+                <Route path="/demos/:id/edit" element={<NewDemoPage />} />
               </Route>
 
               <Route element={<ProtectedRoute requiredPermission="Availability" allowedRoles={['Owner', 'Admin', 'Coach']} />}>

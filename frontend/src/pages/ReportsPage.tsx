@@ -537,10 +537,7 @@ const ReportsPage: React.FC = () => {
     }, 850);
   };
 
-  // Handler: Send Report Reminder
-  const handleSendReminder = (studentName: string) => {
-    toast(`Payment reminder sent successfully to ${studentName}!`, 'success');
-  };
+
 
   // Helper: Get CSV Content based on active report
   const getCSVDataString = () => {
@@ -763,17 +760,6 @@ const ReportsPage: React.FC = () => {
             )}
           >
             Student Attendance Summary
-          </button>
-          <button
-            onClick={() => setActiveTab('payments_due')}
-            className={cn(
-              'px-6 py-3 rounded-xl font-bold text-sm transition-all border outline-none text-center cursor-pointer shadow-sm',
-              activeTab === 'payments_due'
-                ? 'bg-purple-600 border-purple-600 text-white shadow-purple-200 shadow-md'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-            )}
-          >
-            Payments Due
           </button>
           <button
             onClick={() => setActiveTab('data_export')}
@@ -1212,57 +1198,7 @@ const ReportsPage: React.FC = () => {
                     </table>
                   )}
 
-                  {/* Tab 6: Payments Due */}
-                  {activeTab === 'payments_due' && (
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                          <th className="px-6 py-4">Student Name</th>
-                          <th className="px-6 py-4">Contact Phone</th>
-                          <th className="px-6 py-4">Training Batch</th>
-                          <th className="px-6 py-4 text-right">Outstanding Amount</th>
-                          <th className="px-6 py-4">Due Date</th>
-                          <th className="px-6 py-4 text-center">Status</th>
-                          <th className="px-6 py-4 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-sm">
-                        {paymentsDueData.map(row => (
-                          <tr key={row.studentId} className="hover:bg-slate-50/50 transition-colors">
-                            <td className="px-6 py-4 font-bold text-slate-900">{row.studentName}</td>
-                            <td className="px-6 py-4 font-semibold text-slate-500">{row.phone}</td>
-                            <td className="px-6 py-4 font-semibold text-slate-500">{row.batchName}</td>
-                            <td className="px-6 py-4 text-right font-extrabold text-rose-600">₹{row.pendingAmount.toLocaleString('en-IN')}</td>
-                            <td className="px-6 py-4 font-semibold text-slate-600">{row.dueDate}</td>
-                            <td className="px-6 py-4 text-center">
-                              <span className={cn(
-                                'px-2.5 py-1 rounded-full text-[10px] font-black uppercase border',
-                                row.status === 'Overdue'
-                                  ? 'bg-rose-50 text-rose-600 border-rose-100'
-                                  : 'bg-amber-50 text-amber-600 border-amber-100'
-                              )}>
-                                {row.status}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleSendReminder(row.studentName)}
-                                className="px-3.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer"
-                              >
-                                Send Reminder
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                        {paymentsDueData.length === 0 && (
-                          <tr>
-                            <td colSpan={7} className="text-center py-10 font-bold text-slate-400 italic">No pending payments matching filters.</td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  )}
+                    {/* Tab 6: Payments Due Removed */}
                 </div>
               </div>
             )

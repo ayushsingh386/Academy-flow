@@ -4,7 +4,7 @@ import {
   Users, UserPlus, Zap,
   Sparkles, BookOpen, TrendingUp, MessageSquare, CreditCard, ChevronRight, Loader2,
   Calendar, Clock, Shield, Plus, CheckCircle,
-  GraduationCap, Building2, AlertTriangle, FileText, Wallet
+  GraduationCap, Building2, AlertTriangle, FileText
 } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
@@ -15,7 +15,6 @@ import { SkeletonStat, SkeletonChart } from '../components/Skeleton';
 import { useAuth } from '../hooks/useAuth';
 import { fetchWithAuth } from '../lib/api';
 import { useNavigate } from 'react-router-dom';
-import AddLeadModal from '../components/AddLeadModal';
 import AddStudentModal from '../components/AddStudentModal';
 
 // ── AI Quick Action Widget ──────────────────────────────────────────────
@@ -160,7 +159,6 @@ const DashboardPage = () => {
     atRiskCount?: number;
   } | null>(null);
 
-  const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false);
 
   const loadERP = useCallback(async () => {
@@ -279,7 +277,7 @@ const DashboardPage = () => {
       {hasPermission('Dashboard: Operations') && (
         <div className="mt-8 mb-4">
           <h2 className="text-xl font-bold text-slate-900 mb-4">Quick Actions</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <button 
               onClick={() => setIsAddStudentOpen(true)}
               className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-2xl hover:border-blue-200 hover:shadow-lg transition-all group"
@@ -308,21 +306,6 @@ const DashboardPage = () => {
                 </div>
               </div>
               <ChevronRight size={18} className="text-slate-300 group-hover:text-emerald-500" />
-            </button>
-
-            <button 
-              onClick={() => navigate('/payments')}
-              className="flex items-center justify-between p-5 bg-white border border-slate-100 rounded-2xl hover:border-purple-200 hover:shadow-lg transition-all group"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-purple-500 flex items-center justify-center text-white transition-all shadow-sm shadow-purple-500/20">
-                  <Wallet size={20} />
-                </div>
-                <div className="text-left">
-                  <p className="text-base font-bold text-slate-900">Wallet Top-up</p>
-                </div>
-              </div>
-              <ChevronRight size={18} className="text-slate-300 group-hover:text-purple-500" />
             </button>
           </div>
         </div>
@@ -491,7 +474,6 @@ const DashboardPage = () => {
       </div>
 
       {/* Modals */}
-      <AddLeadModal isOpen={isAddLeadOpen} onClose={() => setIsAddLeadOpen(false)} />
       <AddStudentModal isOpen={isAddStudentOpen} onClose={() => setIsAddStudentOpen(false)} onSuccess={() => { setIsAddStudentOpen(false); loadERP(); }} />
     </motion.div>
   );

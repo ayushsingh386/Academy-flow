@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { LeadsListView } from '../components/LeadsListView';
-import AddLeadModal from '../components/AddLeadModal';
 import ImportLeadsModal from '../components/ImportLeadsModal';
 import ScrapeLeadsModal from '../components/ScrapeLeadsModal';
 import { Plus, Users, Search, AlertCircle, RefreshCcw, Upload, Filter, DownloadCloud, CheckSquare, Square } from 'lucide-react';
@@ -10,7 +10,7 @@ import { ImageWithLoader } from '../components/ImageWithLoader';
 
 
 const LeadsPage: React.FC = () => {
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const navigate = useNavigate();
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isScrapeModalOpen, setIsScrapeModalOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
@@ -67,7 +67,7 @@ const LeadsPage: React.FC = () => {
             Import CSV
           </button>
           <button 
-            onClick={() => setIsAddModalOpen(true)}
+            onClick={() => navigate('/leads/add')}
             className="flex items-center px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95 group"
           >
             <Plus size={14} className="mr-2 group-hover:rotate-90 transition-transform" /> 
@@ -169,7 +169,7 @@ const LeadsPage: React.FC = () => {
                <p className="text-[11px] font-medium text-slate-400 mb-8 leading-relaxed max-w-[300px] mx-auto">There are no new inquiries right now. Add your first inquiry to start tracking or sync from Sheets.</p>
                <div className="flex gap-4 justify-center">
                  <button 
-                   onClick={() => setIsAddModalOpen(true)}
+                   onClick={() => navigate('/leads/add')}
                    className="px-8 py-3.5 bg-slate-900 text-white rounded-2xl font-bold text-[10px] uppercase tracking-widest shadow-xl hover:bg-slate-800 transition-all active:scale-95"
                  >
                    Add First Lead
@@ -189,8 +189,7 @@ const LeadsPage: React.FC = () => {
         )}
       </div>
 
-      <AddLeadModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} />
-      <ImportLeadsModal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} />
+       <ImportLeadsModal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} />
       <ScrapeLeadsModal isOpen={isScrapeModalOpen} onClose={() => setIsScrapeModalOpen(false)} />
     </div>
   );

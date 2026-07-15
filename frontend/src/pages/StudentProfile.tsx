@@ -9,7 +9,6 @@ import StudentLichessPanel from '../components/StudentLichessPanel';
 import AiInsightsPanel from '../components/AiInsightsPanel';
 import ChessIntelligencePanel from '../components/ChessIntelligencePanel';
 import ParentAccessModal from '../components/ParentAccessModal';
-import EditStudentModal from '../components/EditStudentModal';
 import { fetchWithAuth } from '../lib/api';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
@@ -62,7 +61,6 @@ const StudentProfile: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'syllabus' | 'lichess' | 'ai' | 'attendance' | 'intelligence' | 'reports'>(initialTab);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [showPortalModal, setShowPortalModal] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
   
   const [showAssignModal, setShowAssignModal] = useState<'batch' | 'coach' | null>(null);
   const [options, setOptions] = useState<{ id: string; name: string }[]>([]);
@@ -165,14 +163,6 @@ const StudentProfile: React.FC = () => {
     <div className="max-w-6xl mx-auto space-y-8 pb-20 animate-in fade-in slide-in-from-bottom-4 duration-700">
       {showPortalModal && <ParentAccessModal studentId={id!} studentName={student.name} currentEmail={student.email} onClose={() => setShowPortalModal(false)} />}
       
-      {isEditing && (
-        <EditStudentModal
-          student={student}
-          onClose={() => setIsEditing(false)}
-          onSuccess={loadData}
-        />
-      )}
-      
       {/* Assignment Modal */}
       {showAssignModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-300" onClick={() => setShowAssignModal(null)}>
@@ -224,7 +214,7 @@ const StudentProfile: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3 relative">
-          <button onClick={() => setIsEditing(true)} className="flex items-center gap-2 px-5 py-2.5 bg-purple-600 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-purple-700 transition-all shadow-lg active:scale-95">
+          <button onClick={() => navigate(`/students/${id}/edit`)} className="flex items-center gap-2 px-5 py-2.5 bg-purple-600 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-purple-700 transition-all shadow-lg active:scale-95">
             <Edit2 size={14}/> Edit Profile
           </button>
           <button onClick={() => setShowPortalModal(true)} className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95">

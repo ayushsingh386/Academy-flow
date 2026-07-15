@@ -278,7 +278,7 @@ router.get('/:id', requireAuth, cacheMiddleware(300), async (req: AuthRequest, r
   } catch (err: unknown) {
     console.error('[Lead GET Error]', err);
     const status = (err as any)?.code === 'PGRST116' ? 404 : 500;
-    sendError(res, status === 404 ? 'Lead not found.' : 'Unable to load lead details.', status);
+    sendError(res, status === 404 ? 'Lead not found.' : ((err as any)?.message || 'Unable to load lead details.'), status);
   }
 });
 

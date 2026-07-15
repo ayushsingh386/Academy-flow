@@ -1,7 +1,8 @@
  
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  BookOpen, Plus, CheckCircle2, Clock, X, Save,
+  BookOpen, Plus, CheckCircle2, Clock, X,
   Loader2, Filter, Link2, FileText, Video,
   Puzzle, Swords, Star, Users, RefreshCw, MoreVertical, Trash2, MessageCircle, UserCircle, Edit2
 } from 'lucide-react';
@@ -12,7 +13,6 @@ import { useToast } from '../context/ToastContext';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 interface Batch { id: string; name: string; }
-interface Coach { id: string; name: string; }
 interface Student { id: string; name: string; }
 
 interface Assignment {
@@ -43,202 +43,16 @@ const TYPE_META: Record<string, { label: string; icon: React.FC<{ size?: number;
   pgn:          { label: 'PGN Upload',     icon: FileText,  color: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
 };
 
-// ── Create/Edit Assignment Modal ───────────────────────────────────────────
-interface AssignmentFormProps {
-  onClose: () => void;
-  onSuccess: () => void;
-  batches: Batch[];
-  coaches: Coach[];
-  students: Student[];
-  editing?: Assignment | null;
-}
-
-const AssignmentForm: React.FC<AssignmentFormProps> = ({ onClose, onSuccess, batches, coaches, students, editing }) => {
-  const [form, setForm] = useState({
-    title: editing?.title || '',
-    description: editing?.description || '',
-    assignment_type: editing?.assignment_type || 'puzzle',
-    batch_id: editing?.batch_id || '',
-    student_id: editing?.student_id || '',
-    coach_id: editing?.coach_id || '',
-    due_date: editing?.due_date || '',
-    resource_url: editing?.resource_url || '',
-    pgn_content: editing?.pgn_content || '',
-    scope: editing?.student_id ? 'individual' : 'batch',
-  });
-  const [saving, setSaving] = useState(false);
-  const { toast } = useToast();
-
-  const handleSubmit = async () => {
-    if (!form.title.trim()) { toast('Title is required', 'error'); return; }
-    setSaving(true); 
-    try {
-      const payload: Record<string, any> = {
-        title: form.title.trim(),
-        description: form.description.trim() || undefined,
-        assignment_type: form.assignment_type,
-        batch_id: form.scope === 'batch' && form.batch_id ? form.batch_id : undefined,
-        student_id: form.scope === 'individual' && form.student_id ? form.student_id : undefined,
-        coach_id: form.coach_id || undefined,
-        due_date: form.due_date || undefined,
-        resource_url: form.resource_url.trim() || undefined,
-        pgn_content: form.pgn_content.trim() || undefined,
-      };
-      if (editing) {
-        await fetchWithAuth(`/assignments/${editing.id}`, { method: 'PUT', body: JSON.stringify(payload) });
-      } else {
-        await fetchWithAuth('/assignments', { method: 'POST', body: JSON.stringify(payload) });
-      }
-      onSuccess();
-      onClose();
-    } catch (e: unknown) {
-      toast(e instanceof Error ? e.message : 'Failed to save assignment', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={onClose}>
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300" onClick={e => e.stopPropagation()}>
-        <div className="px-8 py-5 bg-slate-900 rounded-t-3xl flex justify-between items-center shrink-0">
-          <div>
-            <h3 className="text-lg font-bold text-white">{editing ? 'Edit Homework' : 'Add Homework'}</h3>
-            <p className="text-xs text-slate-400 font-medium">Create homework or practice task</p>
-          </div>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-full transition-all"><X size={20} /></button>
-        </div>
-
-        <div className="p-8 space-y-5 overflow-y-auto flex-1 custom-scrollbar" data-lenis-prevent>
-
-          {/* Title */}
-          <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Title *</label>
-            <input value={form.title} onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
-              placeholder="e.g. Tactical Puzzles Set #12"
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all" />
-          </div>
-
-          {/* Type */}
-          <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-2">Type</label>
-            <div className="grid grid-cols-3 gap-2">
-              {Object.entries(TYPE_META).map(([key, meta]) => (
-                <button key={key} onClick={() => setForm(p => ({ ...p, assignment_type: key as Assignment['assignment_type'] }))}
-                  className={cn('flex flex-col items-center gap-1 p-3 rounded-2xl border text-xs font-bold transition-all', form.assignment_type === key ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300')}>
-                  <meta.icon size={16} />
-                  {meta.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Scope — Batch or Individual */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Assign To</label>
-              <select value={form.scope} onChange={e => setForm(p => ({ ...p, scope: e.target.value }))}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all appearance-none">
-                <option value="batch">Full Batch</option>
-                <option value="individual">Individual Student</option>
-              </select>
-            </div>
-            <div>
-              {form.scope === 'batch' ? (
-                <>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Batch</label>
-                  <select value={form.batch_id} onChange={e => setForm(p => ({ ...p, batch_id: e.target.value }))}
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all appearance-none">
-                    <option value="">All batches</option>
-                    {batches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-                  </select>
-                </>
-              ) : (
-                <>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Student</label>
-                  <select value={form.student_id} onChange={e => setForm(p => ({ ...p, student_id: e.target.value }))}
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all appearance-none">
-                    <option value="">Select student</option>
-                    {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Coach + Due Date */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Assigned Coach</label>
-              <select value={form.coach_id} onChange={e => setForm(p => ({ ...p, coach_id: e.target.value }))}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all appearance-none">
-                <option value="">Any coach</option>
-                {coaches.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Due Date</label>
-              <input type="date" value={form.due_date} onChange={e => setForm(p => ({ ...p, due_date: e.target.value }))}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all" />
-            </div>
-          </div>
-
-          {/* Resource URL */}
-          <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Batch Link / Material <span className="normal-case font-normal text-slate-400">(Lichess study, YouTube, etc.)</span></label>
-            <div className="relative">
-              <Link2 size={15} className="absolute left-4 top-3.5 text-slate-400" />
-              <input type="url" value={form.resource_url} onChange={e => setForm(p => ({ ...p, resource_url: e.target.value }))}
-                placeholder="https://..."
-                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all" />
-            </div>
-          </div>
-
-          {/* Description */}
-          <div>
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Coach's Notes</label>
-            <textarea value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
-              placeholder="What should students focus on?"
-              rows={3}
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all resize-none" />
-          </div>
-
-          {/* PGN content if type is pgn */}
-          {form.assignment_type === 'pgn' && (
-            <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-1">Chess Moves (PGN)</label>
-              <textarea value={form.pgn_content} onChange={e => setForm(p => ({ ...p, pgn_content: e.target.value }))}
-                placeholder="Paste PGN here..."
-                rows={4}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all resize-none" />
-            </div>
-          )}
-        </div>
-
-        <div className="px-8 py-5 flex gap-3 border-t border-slate-100 shrink-0">
-          <button onClick={onClose} className="flex-1 py-3 bg-slate-100 text-slate-700 rounded-2xl font-bold text-sm hover:bg-slate-200 transition-all">Cancel</button>
-          <button onClick={handleSubmit} disabled={saving}
-            className="flex-1 py-3 bg-blue-600 text-white rounded-2xl font-bold text-sm flex items-center justify-center gap-2 hover:bg-blue-700 disabled:opacity-50 transition-all">
-            {saving ? <><Loader2 size={14} className="animate-spin" />Saving...</> : <><Save size={14} />Save Homework</>}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 // ── Main Page ──────────────────────────────────────────────────────────────
 const AssignmentsPage: React.FC = () => {
+  const navigate = useNavigate();
   const { academy } = useAuth();
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
-  const [coaches, setCoaches] = useState<Coach[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
   
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState<Assignment | null>(null);
   const [filterType, setFilterType] = useState('');
   const [filterBatch, setFilterBatch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -252,15 +66,13 @@ const AssignmentsPage: React.FC = () => {
       if (filterType) params.set('type', filterType);
       if (filterBatch) params.set('batch_id', filterBatch);
 
-      const [asgn, batchData, coachData, studentData] = await Promise.all([
+      const [asgn, batchData, studentData] = await Promise.all([
         fetchWithAuth(`/assignments${params.toString() ? '?' + params : ''}`),
         fetchWithAuth('/batches'),
-        fetchWithAuth('/coaches'),
         fetchWithAuth('/students'),
       ]);
       setAssignments(asgn || []);
       setBatches(batchData || []);
-      setCoaches(coachData || []);
       setStudents(studentData || []);
     } catch (e: unknown) {
       toast(e instanceof Error ? e.message : 'Failed to load', 'error');
@@ -299,17 +111,6 @@ const AssignmentsPage: React.FC = () => {
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-700">
-      {(showForm || editing) && (
-        <AssignmentForm
-          onClose={() => { setShowForm(false); setEditing(null); }}
-          onSuccess={load}
-          batches={batches}
-          coaches={coaches}
-          students={students}
-          editing={editing}
-        />
-      )}
-
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-slate-50/50 rounded-full -mr-32 -mt-32 blur-3xl" />
@@ -320,7 +121,7 @@ const AssignmentsPage: React.FC = () => {
           </h1>
           <p className="text-[11px] font-medium text-slate-400 mt-1 ml-9">Homework and practice for students</p>
         </div>
-        <button onClick={() => setShowForm(true)}
+        <button onClick={() => navigate('/assignments/add')}
           className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-[11px] uppercase tracking-wider hover:bg-slate-800 transition-all shadow-lg active:scale-95 group relative overflow-hidden">
           <Plus size={14} className="group-hover:rotate-90 transition-transform" /> 
           Add Homework
@@ -361,7 +162,7 @@ const AssignmentsPage: React.FC = () => {
             <p className="font-bold text-slate-900">No homework yet</p>
             <p className="text-slate-400 text-sm mt-1">Create your first homework or practice task</p>
           </div>
-          <button onClick={() => setShowForm(true)} className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-2xl font-bold text-sm hover:bg-slate-800 transition-all">
+          <button onClick={() => navigate('/assignments/add')} className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-2xl font-bold text-sm hover:bg-slate-800 transition-all">
             <Plus size={14} /> Add Homework
           </button>
         </div>
@@ -467,7 +268,7 @@ const AssignmentsPage: React.FC = () => {
                               <MessageCircle size={16} />
                               WhatsApp Share
                             </button>
-                            <button onClick={() => { setEditing(a); setExpandedId(null); }}
+                            <button onClick={() => { navigate(`/assignments/${a.id}/edit`); setExpandedId(null); }}
                               className="w-full px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-slate-600 hover:text-blue-600 hover:bg-blue-50 flex items-center gap-3 transition-colors">
                               <Edit2 size={16} />
                               Edit Homework

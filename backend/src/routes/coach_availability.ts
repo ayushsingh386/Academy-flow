@@ -6,14 +6,48 @@ import { requireRole } from '../middleware/require-role';
 
 const router = Router();
 
+async function getCoachId(supabaseClient: any, id: string, academyId: string): Promise<string> {
+  // 1. Try to find if this id exists in coaches table
+  const { data: coach } = await supabaseClient
+    .from('coaches')
+    .select('id')
+    .match({ id, academy_id: academyId })
+    .maybeSingle();
+
+  if (coach) return coach.id;
+
+  // 2. If not found in coaches, check if it's a staff member's ID
+  const { data: staff } = await supabaseClient
+    .from('staff')
+    .select('username')
+    .match({ id, academy_id: academyId })
+    .maybeSingle();
+
+  if (staff) {
+    // Find the coach with the same username
+    const { data: coachByUsername } = await supabaseClient
+      .from('coaches')
+      .select('id')
+      .match({ username: staff.username, academy_id: academyId })
+      .maybeSingle();
+    
+    if (coachByUsername) return coachByUsername.id;
+  }
+
+  // 3. Fallback to the original id
+  return id;
+}
+
 /**
  * GET /api/coach-availability/:coachId
  * Returns the weekly availability schedule for a specific coach
  */
 router.get('/:coachId', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const { coachId } = req.params;
+    const { coachId: rawCoachId } = req.params;
     const { academyId } = req;
+
+    const coachId = await getCoachId(req.supabase!, rawCoachId as string, (academyId as string) || '');
 
     const { data, error } = await req.supabase!
       .from('coach_availability')
@@ -36,9 +70,11 @@ router.get('/:coachId', requireAuth, async (req: AuthRequest, res: Response) => 
  */
 router.put('/:coachId', requireAuth, requireRole('ADMIN'), async (req: AuthRequest, res: Response) => {
   try {
-    const { coachId } = req.params;
+    const { coachId: rawCoachId } = req.params;
     const { slots } = req.body;
     const { academyId } = req;
+
+    const coachId = await getCoachId(req.supabase!, rawCoachId as string, (academyId as string) || '');
 
     if (!Array.isArray(slots)) {
       return sendError(res, 'slots must be an array', 400);

@@ -25,8 +25,11 @@ const DAY_MAP: Record<string, number> = {
 const CoachAvailabilityPage: React.FC = () => {
   const { coachId: urlCoachId } = useParams<{ coachId?: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const isAdminOrOwner = role === 'Admin' || role === 'Owner';
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [grid, setGrid] = useState<Set<string>>(new Set());
   const [demoGrid, setDemoGrid] = useState<Set<string>>(new Set());
   const [classGrid, setClassGrid] = useState<Set<string>>(new Set());
@@ -36,6 +39,137 @@ const CoachAvailabilityPage: React.FC = () => {
   const { toast } = useToast();
 
   const slotKey = (day: number, start: string) => `${day}_${start.slice(0, 5)}`;
+
+  const toggleSlot = (day: number, start: string) => {
+    if (isFrozen) return;
+    const key = slotKey(day, start);
+    setGrid(prev => {
+      const next = new Set(prev);
+      const nextManual = new Set(manualClassGrid);
+      
+      if (next.has(key)) {
+        // Available -> Class
+        next.delete(key);
+        nextManual.add(key);
+      } else if (nextManual.has(key)) {
+        // Class -> Unavailable
+        nextManual.delete(key);
+      } else {
+        // Unavailable -> Available
+        next.add(key);
+      }
+      
+      setManualClassGrid(nextManual);
+      return next;
+    });
+    setSaved(false);
+  };
+
+  const toggleDay = (day: number) => {
+    if (isFrozen) return;
+    const dayKeys = TIME_SLOTS.map(ts => slotKey(day, ts.start));
+    const allAvailable = dayKeys.every(k => grid.has(k));
+    
+    setGrid(prev => {
+      const next = new Set(prev);
+      const nextManual = new Set(manualClassGrid);
+      dayKeys.forEach(k => {
+        if (allAvailable) {
+          next.delete(k);
+          nextManual.delete(k);
+        } else {
+          next.add(k);
+          nextManual.delete(k);
+        }
+      });
+      setManualClassGrid(nextManual);
+      return next;
+    });
+    setSaved(false);
+  };
+
+  const handleSave = async () => {
+    if (isFrozen) return;
+    setSaving(true);
+    let coachId = urlCoachId || user?.id;
+    const staffToken = localStorage.getItem('staff_token');
+    
+    if (!urlCoachId && staffToken) {
+      try {
+        const payload = JSON.parse(atob(staffToken.split('.')[1]));
+        coachId = payload.id;
+      } catch (e) {
+        console.error('Failed to parse staff token', e);
+      }
+    }
+
+    if (!coachId) return;
+    
+    try {
+      const slots: any[] = [];
+      TIME_SLOTS.forEach(ts => {
+        DAYS.forEach((_, day) => {
+          const key = slotKey(day, ts.start);
+          const isAvailable = grid.has(key);
+          const isClass = manualClassGrid.has(key);
+          
+          if (isAvailable || isClass) {
+            slots.push({ 
+              day_of_week: day, 
+              start_time: ts.start, 
+              end_time: ts.end, 
+              is_available: isAvailable,
+              is_class: isClass
+            });
+          }
+        });
+      });
+
+      await fetchWithAuth(`/coach-availability/${coachId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ slots }),
+      });
+
+      setSaved(true);
+      toast('Availability saved successfully', 'success');
+      setTimeout(() => setSaved(false), 2500);
+    } catch (err: any) {
+      toast(err.message || 'Failed to save', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleFreeze = async () => {
+    let coachId = urlCoachId || user?.id;
+    const staffToken = localStorage.getItem('staff_token');
+    
+    if (!urlCoachId && staffToken) {
+      try {
+        const payload = JSON.parse(atob(staffToken.split('.')[1]));
+        coachId = payload.id;
+      } catch (e) {
+        console.error('Failed to parse staff token', e);
+      }
+    }
+
+    if (!coachId) return;
+
+    try {
+      setSaving(true);
+      const nextFrozen = !isFrozen;
+      await fetchWithAuth(`/coaches/${coachId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ is_frozen: nextFrozen })
+      });
+      setIsFrozen(nextFrozen);
+      toast(`Availability ${nextFrozen ? 'frozen' : 'unfrozen'} successfully`, 'success');
+    } catch (err: any) {
+      toast(err.message || 'Failed to toggle freeze', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const loadData = useCallback(async () => {
     let coachId = urlCoachId || user?.id;
@@ -167,23 +301,60 @@ const CoachAvailabilityPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-blue-50 border border-blue-100 p-6 rounded-[2.5rem] flex items-start gap-4">
-        <div className="p-3 bg-white rounded-2xl text-blue-600 shadow-sm border border-blue-100">
-          <AlertCircle size={20} />
+      {isAdminOrOwner ? (
+        <div className="bg-indigo-50 border border-indigo-100 p-6 rounded-[2.5rem] flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className="p-3 bg-white rounded-2xl text-indigo-600 shadow-sm border border-indigo-100">
+              <Shield size={20} />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-indigo-900">Admin Control Panel</h3>
+              <p className="text-indigo-700/70 text-sm font-medium mt-1">
+                You can toggle time slots on the grid below. Click on the day headers to toggle the entire day.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button
+              onClick={toggleFreeze}
+              disabled={saving}
+              className={cn(
+                "px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 cursor-pointer",
+                isFrozen 
+                  ? "bg-emerald-600 text-white hover:bg-emerald-700" 
+                  : "bg-amber-600 text-white hover:bg-amber-700"
+              )}
+            >
+              {isFrozen ? 'Unfreeze Schedule' : 'Freeze Schedule'}
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={saving || isFrozen}
+              className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-blue-700 transition-all shadow-md active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving ? 'Saving...' : saved ? 'Saved!' : 'Save Schedule'}
+            </button>
+          </div>
         </div>
-        <div>
-          <h3 className="text-lg font-bold text-blue-900">Read-Only Access</h3>
-          <p className="text-blue-700/70 text-sm font-medium mt-1">
-            This schedule is managed by the Academy Administration. If you need to make changes, please contact your manager or report an absence.
-          </p>
-          <button 
-            onClick={() => window.location.href = 'mailto:admin@academy.com'}
-            className="mt-4 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-blue-700 transition-all shadow-lg active:scale-95 cursor-pointer"
-          >
-            Contact Administrator
-          </button>
+      ) : (
+        <div className="bg-blue-50 border border-blue-100 p-6 rounded-[2.5rem] flex items-start gap-4">
+          <div className="p-3 bg-white rounded-2xl text-blue-600 shadow-sm border border-blue-100">
+            <AlertCircle size={20} />
+          </div>
+          <div>
+            <h3 className="text-lg font-bold text-blue-900">Read-Only Access</h3>
+            <p className="text-blue-700/70 text-sm font-medium mt-1">
+              This schedule is managed by the Academy Administration. If you need to make changes, please contact your manager or report an absence.
+            </p>
+            <button 
+              onClick={() => window.location.href = 'mailto:admin@academy.com'}
+              className="mt-4 px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-blue-700 transition-all shadow-lg active:scale-95 cursor-pointer"
+            >
+              Contact Administrator
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-2xl shadow-slate-200/50 overflow-hidden">
         <div className="p-8 border-b border-slate-50 flex flex-wrap gap-6 items-center bg-slate-50/30">
@@ -212,9 +383,20 @@ const CoachAvailabilityPage: React.FC = () => {
               <thead>
                 <tr>
                   <th className="text-left text-[11px] font-black text-slate-300 uppercase tracking-widest p-4 bg-slate-50/50 rounded-2xl">Time</th>
-                  {DAYS.map(day => (
+                  {DAYS.map((day, dayIdx) => (
                     <th key={day} className="text-center text-[11px] font-black text-slate-400 uppercase tracking-widest p-4 bg-slate-50/50 rounded-2xl">
-                      {day}
+                      {isAdminOrOwner ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleDay(dayIdx)}
+                          disabled={isFrozen}
+                          className="hover:text-blue-600 font-bold uppercase transition-colors disabled:opacity-50 cursor-pointer outline-none"
+                        >
+                          {day}
+                        </button>
+                      ) : (
+                        day
+                      )}
                     </th>
                   ))}
                 </tr>
@@ -249,10 +431,18 @@ const CoachAvailabilityPage: React.FC = () => {
 
                       return (
                         <td key={dayIdx} className="p-0.5">
-                          <div className={cn(
-                            "w-full h-10 rounded-xl border text-[9px] font-black transition-all flex items-center justify-center cursor-default",
-                            cellStyle
-                          )}>
+                          <div 
+                            onClick={() => {
+                              if (isAdminOrOwner && !isFrozen) {
+                                toggleSlot(dayIdx, ts.start);
+                              }
+                            }}
+                            className={cn(
+                              "w-full h-10 rounded-xl border text-[9px] font-black transition-all flex items-center justify-center select-none",
+                              isAdminOrOwner && !isFrozen ? "cursor-pointer hover:opacity-80" : "cursor-default",
+                              cellStyle
+                            )}
+                          >
                             {label}
                           </div>
                         </td>

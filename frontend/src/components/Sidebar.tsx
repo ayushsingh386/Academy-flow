@@ -3,9 +3,9 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, BookOpen, X,
   PlusSquare, ChevronLeft, ChevronRight,
-  Layers, IndianRupee, Crown, Send, PieChart, CheckCircle2, AlertTriangle,
+  Layers, Crown, Send, PieChart, CheckCircle2, AlertTriangle,
   UserCheck, Magnet, ShieldCheck, LogOut, PlayCircle, Users, PenTool,
-  Building2, Zap, FileText, CalendarDays, Calendar, Wallet, Bell, HelpCircle
+  Building2, Zap, FileText, CalendarDays, Calendar, Bell, HelpCircle
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { ImageWithLoader } from './ImageWithLoader';
@@ -34,10 +34,9 @@ const NAV_ITEMS = [
   { to: '/reports',            icon: PieChart,        label: 'Reports',        section: 'reports' },
 
   // Finance
-  { to: '/payments',           icon: IndianRupee,     label: 'Fees & Payments', section: 'finance' },
   { to: '/admin/fee-reminders', icon: Send,            label: 'Fee Reminders',   section: 'finance' },
   { to: '/settings?tab=billing', icon: Crown,           label: 'Academy Plan',   section: 'finance' },
-  
+
   // Others
   { to: '/assignments',        icon: PenTool,         label: 'Homework',       section: 'operations' },
   { to: '/attendance-monthly', icon: CheckCircle2,    label: 'Attendance',     section: 'operations' },
@@ -264,13 +263,6 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose, collapsed, onToggleCol
           </NavLink>
         </div>
 
-        <div className="space-y-1 pt-2">
-          {!collapsed && <p className="px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">FINANCES</p>}
-          <NavLink to="/student?tab=wallet" className={() => getStudentLinkClass('wallet')}>
-            <Wallet size={18} />
-            {!collapsed && <span>My Wallet</span>}
-          </NavLink>
-        </div>
 
         <div className="space-y-1 pt-2">
           {!collapsed && <p className="px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">SETTINGS</p>}

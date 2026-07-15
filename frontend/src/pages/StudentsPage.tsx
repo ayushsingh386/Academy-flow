@@ -2,16 +2,13 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Search, Users, Plus, Edit2, 
-  Trash2, X,
+  Trash2, 
   MoreVertical, ExternalLink, Upload, 
   RefreshCw, Archive, ChevronLeft, Inbox
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { fetchWithAuth, getCachedData } from '../lib/api';
 import { useNavigate, useLocation } from 'react-router-dom';
-import AddStudentModal from '../components/AddStudentModal';
-import ImportStudentsModal from '../components/ImportStudentsModal';
-import EditStudentModal from '../components/EditStudentModal';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 
@@ -39,102 +36,7 @@ interface Student {
   is_archived?: boolean;
 }
 
-// ── Quick Assign Modal
-const QuickAssignModal: React.FC<{
-  student: Student;
-  type: 'coach' | 'batch';
-  onClose: () => void;
-  onSuccess: () => void;
-}> = ({ student, type, onClose, onSuccess }) => {
-  const [items, setItems] = useState<{ id: string; name: string }[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [selectedId, setSelectedId] = useState(
-    type === 'coach' ? student.coach_id || '' : student.batch_id || ''
-  );
-  const { toast } = useToast();
 
-  useEffect(() => {
-    const endpoint = type === 'coach' ? '/coaches' : '/batches';
-    fetchWithAuth(endpoint)
-      .then(data => setItems(data || []))
-      .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [type]);
-
-  const handleAssign = async () => {
-    setSaving(true);
-    try {
-      const body = type === 'coach' ? { coach_id: selectedId || null } : { batch_id: selectedId || null };
-      await fetchWithAuth(`/students/${student.id}`, {
-        method: 'PUT',
-        body: JSON.stringify(body),
-      });
-      onSuccess();
-      onClose();
-    } catch (e: unknown) {
-      toast(e instanceof Error ? e.message : 'Assignment failed', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[100] flex items-center justify-center p-4 animate-in fade-in duration-300" onClick={onClose}>
-      <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-sm flex flex-col overflow-hidden animate-in zoom-in-95 duration-300 border border-slate-100" onClick={e => e.stopPropagation()}>
-        <div className="px-8 py-6 bg-slate-900 text-white flex justify-between items-center">
-          <div>
-            <h3 className="text-lg font-bold uppercase tracking-tight italic">Quick Assign</h3>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">{type}</p>
-          </div>
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={onClose} className="p-2 hover:bg-white/10 rounded-xl transition-colors cursor-pointer"><X size={20} /></motion.button>
-        </div>
-        
-        <div className="p-8 space-y-6">
-          <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-2xl border border-slate-100">
-            <div className="w-10 h-10 rounded-xl bg-purple-600 flex items-center justify-center text-white font-bold text-lg">
-              {student.name[0]}
-            </div>
-            <div>
-              <p className="text-sm font-bold text-slate-900">{student.name}</p>
-              <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">{student.level}</p>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest ml-1">Select {type === 'coach' ? 'Coach' : 'Batch'}</label>
-            {loading ? (
-              <div className="h-12 bg-slate-50 rounded-2xl animate-pulse" />
-            ) : (
-              <select 
-                value={selectedId} 
-                onChange={e => setSelectedId(e.target.value)}
-                className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl font-bold text-sm outline-none focus:ring-4 focus:ring-purple-50 transition-all appearance-none cursor-pointer"
-              >
-                <option value="">No {type === 'coach' ? 'Coach' : 'Batch'} Assigned</option>
-                {items.map(item => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
-
-        <div className="p-8 pt-0 flex gap-3">
-          <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} onClick={onClose} className="flex-1 py-3.5 px-4 rounded-2xl font-bold text-sm text-slate-600 hover:bg-slate-50 transition-all cursor-pointer">Cancel</motion.button>
-          <motion.button 
-            whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}
-            onClick={handleAssign}
-            disabled={saving}
-            className="flex-[1.5] py-3.5 px-4 bg-purple-600 text-white rounded-2xl font-bold text-sm hover:bg-purple-700 shadow-lg shadow-purple-200 disabled:opacity-50 transition-all cursor-pointer"
-          >
-            {saving ? 'Updating...' : `Assign ${type === 'coach' ? 'Coach' : 'Batch'}`}
-          </motion.button>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 // ── Main StudentsPage
 const StudentsPage: React.FC = () => {
@@ -155,10 +57,6 @@ const StudentsPage: React.FC = () => {
   const { toast } = useToast();
   
   const [searchTerm, setSearchTerm] = useState('');
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
-  const [assigningMode, setAssigningMode] = useState<{ student: Student; type: 'coach' | 'batch' } | null>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const navigate = useNavigate();
 
@@ -248,23 +146,6 @@ const StudentsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-700 pb-12 font-sans max-w-6xl mx-auto">
-      {editingStudent && (
-        <EditStudentModal
-          student={editingStudent}
-          onClose={() => setEditingStudent(null)}
-          onSuccess={loadStudents}
-        />
-      )}
-
-      {assigningMode && (
-        <QuickAssignModal
-          student={assigningMode.student}
-          type={assigningMode.type}
-          onClose={() => setAssigningMode(null)}
-          onSuccess={loadStudents}
-        />
-      )}
-
       {/* Coach Role Specific Back Button & Header matching Screenshot 1 */}
       {isCoachRole ? (
         <div className="space-y-6">
@@ -305,14 +186,14 @@ const StudentsPage: React.FC = () => {
               <>
                 <motion.button 
                   whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
-                  onClick={() => setIsImportModalOpen(true)}
+                  onClick={() => navigate('/students/import')}
                   className="flex items-center gap-2 px-4 py-2 text-xs bg-indigo-50 text-indigo-600 rounded-lg font-bold hover:bg-indigo-100 transition-all border border-indigo-100 shadow-sm cursor-pointer"
                 >
                   <Upload size={14} /> Import CSV
                 </motion.button>
                 <motion.button 
                   whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
-                  onClick={() => setIsAddModalOpen(true)}
+                  onClick={() => navigate('/students/add')}
                   className="flex items-center gap-2 px-4 py-2 text-xs bg-purple-600 text-white rounded-lg font-bold hover:bg-purple-700 transition-all shadow-md cursor-pointer"
                 >
                   <Plus size={14} /> Add Student
@@ -330,9 +211,6 @@ const StudentsPage: React.FC = () => {
           </div>
         </header>
       )}
-
-      <AddStudentModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} onSuccess={() => { loadStudents(); setIsAddModalOpen(false); }} />
-      {isImportModalOpen && <ImportStudentsModal isOpen onClose={() => setIsImportModalOpen(false)} onSuccess={() => { loadStudents(); setIsImportModalOpen(false); }} />}
 
       {/* Main Container for Search & List matching Screenshot 1 */}
       <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-8 space-y-6">
@@ -428,7 +306,7 @@ const StudentsPage: React.FC = () => {
                     <td className="px-4 py-4">
                       <motion.button 
                         whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                        onClick={() => role !== 'Coach' && setAssigningMode({ student, type: 'batch' })}
+                        onClick={() => role !== 'Coach' && navigate(`/students/${student.id}/assign?type=batch`)}
                         className={cn(
                           "group flex items-center gap-1 px-2.5 py-1 rounded-lg border border-transparent transition-all",
                           role === 'Coach' ? "cursor-default" : "hover:bg-purple-50 cursor-pointer"
@@ -444,7 +322,7 @@ const StudentsPage: React.FC = () => {
                     <td className="px-4 py-4">
                       <motion.button 
                         whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                        onClick={() => role !== 'Coach' && setAssigningMode({ student, type: 'coach' })}
+                        onClick={() => role !== 'Coach' && navigate(`/students/${student.id}/assign?type=coach`)}
                         className={cn(
                           "group flex items-center gap-1 px-2.5 py-1 rounded-lg border border-transparent transition-all",
                           role === 'Coach' ? "cursor-default" : "hover:bg-purple-50 cursor-pointer"
@@ -489,7 +367,7 @@ const StudentsPage: React.FC = () => {
                               <>
                                 {viewMode === 'active' ? (
                                   <>
-                                    <motion.button whileHover={{ x: 3 }} onClick={() => { setEditingStudent(student); setActiveMenu(null); }}
+                                    <motion.button whileHover={{ x: 3 }} onClick={() => { navigate(`/students/${student.id}/edit`); setActiveMenu(null); }}
                                       className="w-full text-left px-3 py-2 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-purple-50 hover:text-purple-600 flex items-center gap-2 cursor-pointer">
                                       <Edit2 size={14} /> Edit
                                     </motion.button>
