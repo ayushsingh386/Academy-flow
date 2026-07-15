@@ -5,8 +5,6 @@ import {
   ChevronLeft, Calendar, X, Search, ChevronDown
 } from 'lucide-react';
 import { fetchWithAuth } from '../lib/api';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../context/ToastContext';
 import { cn } from '../lib/utils';
 
@@ -77,7 +75,6 @@ const NewEnrollmentPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { academy } = useAuth();
 
   const [dbStudents, setDbStudents] = useState<Student[]>([]);
   const [dbLevels,   setDbLevels]   = useState<Level[]>([]);
@@ -265,7 +262,6 @@ const NewEnrollmentPage: React.FC = () => {
           const sessionsToInsert = sessionPreviewDates.map((date, i) => {
             const dateStr = date.toISOString().split('T')[0];
             return {
-              academy_id:  academy?.id,
               batch_id:    batch.id,
               coach_id:    batch.coach_id || null,
               topic:       `Session ${i + 1}`,
@@ -278,9 +274,12 @@ const NewEnrollmentPage: React.FC = () => {
           });
 
           try {
-            await supabase.from('attendance_sessions').insert(sessionsToInsert);
-          } catch {
-            // silent catch for sessions insert
+            await fetchWithAuth('/attendance-sessions/bulk', {
+              method: 'POST',
+              body: JSON.stringify({ sessions: sessionsToInsert })
+            });
+          } catch (err) {
+            console.error('Failed to auto-create sessions:', err);
           }
         }
         toast('Enrollment created successfully!', 'success');
