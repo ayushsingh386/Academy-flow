@@ -131,16 +131,12 @@ export const LeadProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
     const dbStage = REVERSE_STAGE_MAP[stage] || stage;
     
-    try {
-      await fetchWithAuth(`/leads/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify({ stage: dbStage })
-      });
-      setLeads(prev => prev.map(l => l.id === id ? { ...l, stage } : l));
-    } catch (err) {
-      console.error('Failed to update stage:', err);
-      await fetchLeads();
-    }
+    await fetchWithAuth(`/leads/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ stage: dbStage })
+    });
+    // Update local state optimistically after successful API call
+    setLeads(prev => prev.map(l => l.id === id ? { ...l, stage } : l));
   };
 
   const addNote = async (lead_id: string, content: string) => {

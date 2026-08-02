@@ -29,6 +29,7 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
   const [activeAction, setActiveAction] = useState<ActiveAction>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isStageUpdating, setIsStageUpdating] = useState(false);
 
 
 
@@ -334,12 +335,29 @@ const LeadProfileModal: React.FC<Props> = ({ isOpen, onClose, leadId, isPage }) 
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold text-gray-400 tracking-wider uppercase">Pipeline Stage</h3>
               <select
-                className={`px-3 py-1.5 rounded-lg text-sm font-medium border-0 focus:ring-2 focus:ring-blue-500 ${currentStageInfo?.color}`}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium border-0 focus:ring-2 focus:ring-blue-500 ${currentStageInfo?.color} ${isStageUpdating ? 'opacity-60 cursor-not-allowed' : ''}`}
                 value={lead.stage}
-                onChange={(e) => updateLeadStage(lead.id, e.target.value as any)}
+                disabled={isStageUpdating}
+                onChange={async (e) => {
+                  const newStage = e.target.value as any;
+                  setIsStageUpdating(true);
+                  // Optimistically update local state immediately so dropdown doesn't snap back
+                  setLocalLead(prev => prev ? { ...prev, stage: newStage } : prev);
+                  try {
+                    await updateLeadStage(lead.id, newStage);
+                    showSuccess(`Stage updated to ${newStage}`);
+                  } catch (err: any) {
+                    // Revert local state on failure
+                    setLocalLead(prev => prev ? { ...prev, stage: lead.stage } : prev);
+                    showError(err.message || 'Failed to update stage. Please try again.');
+                  } finally {
+                    setIsStageUpdating(false);
+                  }
+                }}
               >
                 {STAGES.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
               </select>
+              {isStageUpdating && <span className="text-[10px] text-blue-500 font-bold animate-pulse ml-2">Saving...</span>}
             </div>
 
             {/* 4-col action grid */}

@@ -208,7 +208,11 @@ export const KanbanBoard: React.FC<{ statusFilter?: string; searchTerm?: string 
       }
     }
 
-    updateLeadStage(draggableId, destStage);
+    try {
+      await updateLeadStage(draggableId, destStage);
+    } catch {
+      showToast('Failed to update stage. Please try again.', 'error');
+    }
   };
 
   const getLeadsByStage = (stageId: LeadStage) => {
